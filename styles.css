@@ -697,6 +697,8 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .esc-sel button{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:transparent;color:var(--texto);font-weight:800;font-size:calc(14px * var(--esc))}
 .esc-sel button.activo{background:var(--pri);color:var(--pri-t)}
 /* Pestañas de Resumen: las 5 caben siempre, sin desplazar ni cortar texto */
-.mas-tabs{display:grid;grid-template-columns:repeat(var(--n,5),auto);gap:3px;padding:4px;overflow:visible}
-.mas-tabs button{flex:none;min-width:0;padding:0 2px;font-size:clamp(11px,3.25vw,calc(14px * min(var(--esc),1.1)));letter-spacing:-.01em;overflow:visible;text-overflow:clip}
+.mas-tabs{display:grid;grid-template-columns:repeat(var(--n,5),auto);gap:3px;padding:4px;overflow:hidden}
+.mas-tabs button{flex:none;min-width:0;padding:0 2px;font-size:var(--tab-fs,clamp(11px,3.25vw,calc(14px * min(var(--esc),1.1))));letter-spacing:-.01em;overflow:visible;text-overflow:clip}
 @media (min-width:600px){.mas-tabs button{padding:0 10px}}
+.esc-sel button{flex:0 1 auto;min-width:0}
+@media (max-width:379px){.esc-sel span{display:none}.esc-sel button{padding:0 14px}}

@@ -31,6 +31,7 @@ async function abrir(nav, disp, extra = {}) {
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
   await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false}, extra.ajustes || {}));
+  if (extra.fuente) await p.addInitScript(f => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = `body{font-family:${f}!important}`; document.head.appendChild(st); }), extra.fuente);
   await p.route(/openstreetmap|arcgisonline/, r => r.abort());
   await p.goto(`http://localhost:${PUERTO}/index.html`);
   await p.waitForFunction(() => document.getElementById('loader').hidden, null, {timeout: 60000});
@@ -119,7 +120,8 @@ async function suite(nav, disp, extra) {
 (async () => {
   const srv = await servidor(), nav = await chromium.launch();
   const confs = [{nombre: 'Pixel 7', disp: 'Pixel 7'}];
-  if (!process.argv.includes('--rapido')) confs.push({nombre: 'iPhone SE (320 px)', disp: 'iPhone SE', viewport: {width: 320, height: 568}});
+  if (!process.argv.includes('--rapido')) confs.push({nombre: 'iPhone SE (320 px)', disp: 'iPhone SE', viewport: {width: 320, height: 568}},
+    {nombre: 'iPhone SE (320 px) con letra del sistema ancha', disp: 'iPhone SE', viewport: {width: 320, height: 568}, fuente: '"DejaVu Sans","Verdana",sans-serif'}); // otras letras de teléfono ocupan más
   try { for (const c of confs) await suite(nav, c.disp, c); }
   catch (e) { fallas++; console.log('  ✗ FALLA inesperada: ' + e.message); }
   await nav.close(); srv.close();
