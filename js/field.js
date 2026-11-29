@@ -946,7 +946,7 @@ function aforoHtml() {
     <div id="aforoRes" class="lista-lotes"></div>
     <details class="aforo-det"${aforoAbierta ? ' open' : ''}><summary>${ico('file')} Tabla del aforo <small>${nf0.format(filas.length)} ${aforoGrupo === 'hacienda' ? 'fincas' : 'filas'} · área, toneladas y TCH</small></summary>
     <label class="campo">Agrupar por${sel('aforoGrupo', AFORO_GRUPOS, aforoGrupo)}</label>
-    <div class="tabla"><table><thead><tr><th>${(AFORO_GRUPOS.find(o => o[0] === aforoGrupo) || AFORO_GRUPOS[0])[1]}</th><th title="Área de molienda (ha)">Área (ha)</th><th title="Toneladas estimadas 26/27">Ton.</th><th title="TCH estimado 26/27 (t/ha)">TCH est.</th><th title="TCH optimista (t/ha)">TCH opt.</th></tr></thead><tbody id="aforoFilas">${filasAforo(aforoTodas ? filas : filas.slice(0, AFORO_TOP))}</tbody></table></div>
+    <div class="tabla"><table><thead><tr><th>${(AFORO_GRUPOS.find(o => o[0] === aforoGrupo) || AFORO_GRUPOS[0])[1]}</th><th title="Área de molienda (ha)">Área (ha)</th><th title="${tonTit()} 26/27">Ton.</th><th title="${tchTit()} (t/ha)">${esOpt() ? 'TCH opt.' : 'TCH est.'}</th><th title="${esOpt() ? 'TCH estimado' : 'TCH optimista'} (t/ha)">${esOpt() ? 'TCH est.' : 'TCH opt.'}</th></tr></thead><tbody id="aforoFilas">${filasAforo(aforoTodas ? filas : filas.slice(0, AFORO_TOP))}</tbody></table></div>
     ${filas.length > AFORO_TOP ? `<button type="button" class="btn ter ancho" id="aforoMas" aria-expanded="${aforoTodas}">${aforoTodas ? `${ico('chevUp')} Ver solo las ${AFORO_TOP} primeras` : `${ico('chevDown')} Ver las ${nf0.format(filas.length)} ${aforoGrupo === 'hacienda' ? 'fincas' : 'filas'}`}</button>` : ''}
     </details>`;
 }
@@ -957,6 +957,7 @@ function renderMas() {
   const tabs = MAS_VISTAS.filter(x => !(ancho && x[0] === 'panorama'));
   const cuerpo = v === 'panorama' ? P.panorama : v === 'zafra' ? P.zafra : v === 'fincas' ? P.ranking + aforoHtml() : v === 'analisis' ? analisisHtml() : '<div id="renovBox"></div>';
   $('tabMas').innerHTML = `<div class="marca"><img src="./assets/logo_casur.png" alt="CASUR"><div><b>CASUR Maps</b><span>Departamento de Negocios de Caña</span></div></div>
+    <div class="esc-sel" role="group" aria-label="Escenario de producción"><span>Escenario</span>${[['opt', 'Optimista'], ['est', 'Estimado']].map(([k, t]) => `<button type="button" class="${(k === 'opt') === esOpt() ? 'activo' : ''}" aria-pressed="${(k === 'opt') === esOpt()}" onclick="cambiarEscenario('${k}')">${t}</button>`).join('')}</div>
     <div class="mas-grid">${ancho ? `<div class="mas-c1">${P.panorama}</div>` : ''}<div class="mas-c2">
     <div class="mas-tabs" role="tablist" aria-label="Bloques del resumen">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x[0] === v}" class="${x[0] === v ? 'activo' : ''}" onclick="verMas('${x[0]}')">${x[1]}</button>`).join('')}</div>
     <div class="mas-cuerpo" role="tabpanel">${cuerpo}</div></div></div>`;
@@ -1043,6 +1044,7 @@ function renderAjustes() {
     <section class="aj-tarjeta" aria-labelledby="ajPerTit">
       <h3 id="ajPerTit">${ico('edit')} Mis preferencias</h3>
       <label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
+      <label class="campo">Escenario de producción${sel('ajEsc', [['opt', 'Optimista (principal)'], ['est', 'Estimado']], esOpt() ? 'opt' : 'est')}</label>
       <label class="campo">Tamaño de letra${sel('ajLetra', [['normal', 'Normal'], ['grande', 'Grande'], ['muygrande', 'Muy grande']], S.letra || 'normal')}</label>
       <label class="campo">Colores de pantalla${selA('ajTema', S.tema)}</label>
       <label class="interruptor"><input type="checkbox" id="ajTab" ${S.tableroAbrir ? 'checked' : ''}><span>Mostrar el tablero del día al abrir</span></label>
@@ -1070,6 +1072,7 @@ function renderAjustes() {
       <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>
     </details>`}`;
   $('ajTec').addEventListener('change', e => { S.tecnico = e.target.value.trim(); guardarAjustes(); });
+  $('ajEsc').addEventListener('change', e => cambiarEscenario(e.target.value));
   $('ajGps').addEventListener('change', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
   $('ajTema').addEventListener('change', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });
   $('ajLetra').addEventListener('change', e => { S.letra = e.target.value; guardarAjustes(); aplicarTema(); if (selCod) renderCard(); pintarLeyenda(); }); // la tarjeta vuelve a medir su alto
@@ -1094,10 +1097,10 @@ function renovacionHtml() {
   // Dos tablas: qué se espera ganar y qué dice el histórico. Para que quepan sin deslizar de lado en teléfonos de
   // hasta 419 px, ahí se ocultan «Plantillas» (está en la hoja de cada zona) y «Lotes» (col-plant y col-n, ver styles.css).
   return `<h3>Renovación propuesta</h3>
-    <div class="cifras c4">${cifra('Lotes', nf0.format(r.n))}${cifra('Hectáreas', nfHa.format(r.area))}${cifra('TCH estimado 26/27', nfTch.format(r.est))}${cifra('Ganancia esperada', conUnidad(signo(r.dEsp), ' t/ha'), 'c-est')}</div>
+    <div class="cifras c4">${cifra('Lotes', nf0.format(r.n))}${cifra('Hectáreas', nfHa.format(r.area))}${cifra(tchTit(), nfTch.format(r.est))}${cifra('Ganancia esperada', conUnidad(signo(r.dEsp), ' t/ha'), 'c-est')}</div>
     ${avisoValidar(r.validar)}
     <h4>Δ vs plantillas</h4>
-    <div class="tabla compacta"><table><thead><tr><th>Zona</th><th>ha</th><th title="TCH estimado 26/27 (t/ha)">TCH est.</th><th class="col-plant" title="TCH estimado de las plantillas de la zona (t/ha)">Plantillas</th><th title="Ganancia en t/ha">Δ t/ha</th><th title="Ganancia en toneladas">Δ ton.</th></tr></thead>
+    <div class="tabla compacta"><table><thead><tr><th>Zona</th><th>ha</th><th title="${tchTit()} (t/ha)">TCH ${esOpt() ? 'opt.' : 'est.'}</th><th class="col-plant" title="TCH ${escNom()} de las plantillas de la zona (t/ha)">Plantillas</th><th title="Ganancia en t/ha">Δ t/ha</th><th title="Ganancia en toneladas">Δ ton.</th></tr></thead>
       <tbody class="renov-filas">${r.filas.map(f => { const nv = f.lotes.filter(estValidar).length; return `<tr data-zona="${esc(f.zona)}" tabindex="0" role="button"><td>${esc(f.zona)}${nv ? ` <small class="marca-validar" title="${nv} lote(s) con TCH estimado a validar">${nv} a validar</small>` : ''}</td><td>${nfHa.format(f.area)}</td><td>${nfTch.format(f.est)}</td><td class="col-plant">${t(f.plant)}</td><td><b>${d(f.dEsp)}</b></td><td>${f.plant === null ? '—' : signo(f.tonEsp, nfT)}</td></tr>`; }).join('')}
       <tr class="total"><td>Total</td><td>${nfHa.format(r.area)}</td><td>${nfTch.format(r.est)}</td><td class="col-plant"></td><td><b>${signo(r.dEsp)}</b></td><td>${signo(r.tonEsp, nfT)}</td></tr></tbody></table></div>
     <h4>Δ vs máx. histórico</h4>
@@ -1136,13 +1139,13 @@ function abrirRenovZona(zona) {
   const val = f.lotes.filter(estValidar), vArea = val.reduce((s, l) => s + (l.areaAforo || 0), 0), vTon = val.reduce((s, l) => s + (deltaEsperado(l) || 0) * (l.areaAforo || 0), 0);
   const vz = {n: val.length, area: vArea, tonEsp: vTon, dEspSin: f.plant !== null && f.area - vArea > 0 ? (f.tonEsp - vTon) / (f.area - vArea) : null};
   abrirHoja(`Renovación · ${zona}`, `
-    <div class="cifras c4">${cifra('Lotes', nf0.format(f.n))}${cifra('Área', conUnidad(nfHa.format(f.area), ' ha'))}${cifra('TCH estimado 26/27', nfTch.format(f.est))}${f.dEsp === null ? cifraNd('Ganancia esperada', 'Sin dato', 'sin plantillas en la zona', 'c-est') : cifra('Ganancia esperada', conUnidad(signo(f.dEsp), ' t/ha'), 'c-est')}</div>
+    <div class="cifras c4">${cifra('Lotes', nf0.format(f.n))}${cifra('Área', conUnidad(nfHa.format(f.area), ' ha'))}${cifra(tchTit(), nfTch.format(f.est))}${f.dEsp === null ? cifraNd('Ganancia esperada', 'Sin dato', 'sin plantillas en la zona', 'c-est') : cifra('Ganancia esperada', conUnidad(signo(f.dEsp), ' t/ha'), 'c-est')}</div>
     ${avisoValidar(vz, true)}
     <p class="pie">Plantillas ${f.plant === null ? '—' : nfTch.format(f.plant)} · Máx. ${f.max === null ? '—' : nfTch.format(f.max)} t/ha</p>
     <div class="lista-lotes">${orden.map(filaRenovHtml).join('')}</div>`, 'alta');
 }
 function filasAforo(filas) {
-  return filas.map(x => `<tr ${aforoGrupo === 'hacienda' ? `data-finca="${esc(x.key)}" tabindex="0" role="button"` : ''}><td>${esc(x.key)}</td><td>${nfHa.format(x.area_ha)}</td><td>${nfT.format(x.toneladas)}</td><td><b>${x.area_ha ? nfTch.format(x.tch_ponderado) : '<small title="Sin área de molienda">sin área</small>'}</b></td><td>${x.area_ha ? nfTch.format(x.tch_opt_ponderado) : '<small title="Sin área de molienda">sin área</small>'}</td></tr>`).join('') || '<tr><td colspan="5">Sin coincidencias en esta agrupación.</td></tr>';
+  return filas.map(x => `<tr ${aforoGrupo === 'hacienda' ? `data-finca="${esc(x.key)}" tabindex="0" role="button"` : ''}><td>${esc(x.key)}</td><td>${nfHa.format(x.area_ha)}</td><td>${nfT.format(resEsc(x).ton)}</td><td><b>${x.area_ha ? nfTch.format(resEsc(x).tch) : '<small title="Sin área de molienda">sin área</small>'}</b></td><td>${x.area_ha ? nfTch.format(esOpt() ? x.tch_ponderado : x.tch_opt_ponderado) : '<small title="Sin área de molienda">sin área</small>'}</td></tr>`).join('') || '<tr><td colspan="5">Sin coincidencias en esta agrupación.</td></tr>';
 }
 /* Búsqueda dentro del resumen: fincas/productores con sus totales y lotes con su aforo. También filtra la tabla. */
 function buscarAforo(q) {
@@ -1152,8 +1155,8 @@ function buscarAforo(q) {
   if (!t) { res.innerHTML = ''; return; }
   const fincas = ((RESUMEN.resumen || {}).hacienda || []).filter(x => sinTildes(x.key).includes(t)).slice(0, 6);
   const lotes = Object.values(LOTES).filter(l => l.cod.startsWith(t)).sort((a, b) => a.cod.length - b.cod.length || a.cod.localeCompare(b.cod, 'es', {numeric: true})).slice(0, 8);
-  res.innerHTML = fincas.map(x => `<button type="button" data-finca="${esc(x.key)}"><b>${ico('home')}</b><span><strong>${esc(x.key)}</strong><br>${nfHa.format(x.area_ha)} ha de molienda · ${nfT.format(x.toneladas)} t · ${x.area_ha ? `TCH estimado ${nfTch.format(x.tch_ponderado)} · TCH optimista ${nfTch.format(x.tch_opt_ponderado)}` : 'sin área de molienda'}</span></button>`).join('') +
-    lotes.map(l => `<button type="button" data-lote="${esc(l.cod)}"><b>${esc(l.cod)}</b><span>${esc(l.hac)}<br>${resumenTchLote(l)}${l.conAforo && l.tchOpt > 0 ? ` · optimista ${nfTch.format(l.tchOpt)}` : ''}${l.tonEst > 0 ? ` · ${nfT.format(l.tonEst)} t` : ''}</span></button>`).join('') ||
+  res.innerHTML = fincas.map(x => `<button type="button" data-finca="${esc(x.key)}"><b>${ico('home')}</b><span><strong>${esc(x.key)}</strong><br>${nfHa.format(x.area_ha)} ha de molienda · ${nfT.format(resEsc(x).ton)} t · ${x.area_ha ? `TCH estimado ${nfTch.format(x.tch_ponderado)} · TCH optimista ${nfTch.format(x.tch_opt_ponderado)}` : 'sin área de molienda'}</span></button>`).join('') +
+    lotes.map(l => `<button type="button" data-lote="${esc(l.cod)}"><b>${esc(l.cod)}</b><span>${esc(l.hac)}<br>${resumenTchLote(l)}${l.conAforo && (esOpt() ? l.tchEstN : l.tchOptN) > 0 ? ` · ${esOpt() ? 'estimado' : 'optimista'} ${nfTch.format(esOpt() ? l.tchEstN : l.tchOptN)}` : ''}${l.tonEst > 0 ? ` · ${nfT.format(l.tonEst)} t` : ''}</span></button>`).join('') ||
     '<p class="vacio">Sin coincidencias. Pruebe con el código del lote o parte del nombre.</p>';
 }
 async function revisarDatos() { buscarActualizacion(await dataCache(), META, true); }
@@ -1294,6 +1297,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se muestran al actualizar y desde Ajustes). */
 const NOVEDADES = [
+  ['Escenario optimista', 'Toda la app muestra el aforo optimista como principal; el estimado queda a un toque en Resumen o en Ajustes.'],
   ['Análisis del aforo', 'Nueva pestaña en Resumen: TCH ponderado por variedad, riego, mes, tenencia, n.º de corte o administración; global, administración directa o por zona; con Excel listo para la junta.'],
   ['Modo vuelo', 'Para helicóptero: altura, velocidad, rumbo y el lote debajo; mapa que se adelanta al rumbo. Active «Preparar vuelo» antes de despegar. Graba el recorrido, marca lotes desde el aire y al aterrizar da el resumen.'],
   ['Leyenda más clara', '«Sin dato» se separa en «Fuera de molienda» (Semilla, Sin caña…) y la falta real de dato; los % suman 100 % sobre molienda.'],
@@ -1376,27 +1380,27 @@ function abrirGrupoAna(g) {
 }
 /* Lista de lotes en Excel (la usan la lista de la leyenda y el Análisis). */
 function excelLotes(titulo, ls, base) {
-  const hoja = {nombre: 'Lotes', titulo, sub: subXlsx(`${nf0.format(ls.length)} lotes`),
+  const hoja = {nombre: 'Lotes', titulo, sub: subXlsx(`${nf0.format(ls.length)} lotes · escenario ${escNom()}`),
     cols: [{t: 'Lote', w: 9}, {t: 'Finca', w: 30}, {t: 'Zona', w: 13}, {t: 'Variedad', w: 13}, {t: 'Riego', w: 12}, {t: 'Clasificación', w: 15}, {t: 'Corte', w: 8},
-      {t: 'Área (ha)', w: 10, f: 'd2'}, {t: 'TCH 25/26', w: 10, f: 'd1'}, {t: 'TCH est. 26/27', w: 11, f: 'd1'}, {t: 'Δ t/ha', w: 9, f: 'd1'}, {t: 'Toneladas est.', w: 13, f: 'int'}, {t: 'Cosecha programada', w: 13, f: 'fecha'}, {t: 'Semáforo', w: 11}],
+      {t: 'Área (ha)', w: 10, f: 'd2'}, {t: 'TCH 25/26', w: 10, f: 'd1'}, {t: 'TCH opt. 26/27', w: 11, f: 'd1'}, {t: 'TCH est. 26/27', w: 11, f: 'd1'}, {t: `Δ t/ha (${escNom()})`, w: 11, f: 'd1'}, {t: 'Toneladas opt.', w: 13, f: 'int'}, {t: 'Toneladas est.', w: 13, f: 'int'}, {t: 'Cosecha programada', w: 13, f: 'fecha'}, {t: `Semáforo (${escNom()})`, w: 13}],
     filas: ls.map(l => { const est = l.tchEst > 0 ? l.tchEst : null, prev = l.tchPrev > 0 ? l.tchPrev : null;
-      return [l.cod, l.hac, l.zona, rotulo(l.variedad), rotulo(l.riego), rotulo(l.clas), ncCorto(l), l.area || 0, prev, est, est !== null && prev !== null ? Math.round((est - prev) * 10) / 10 : null, l.tonEst || null, parseISO(l.fProg) || '', semaforoLote(l).txt]; }),
-    total: ['Total', `${ls.length} lotes`, '', '', '', '', '', 'sum', '', {f: 'IFERROR(L{r}/SUMIFS(H5:H{fin},J5:J{fin},">0"),"")'}, '', 'sum', '', '']};
+      return [l.cod, l.hac, l.zona, rotulo(l.variedad), rotulo(l.riego), rotulo(l.clas), ncCorto(l), l.area || 0, prev, l.tchOptN > 0 ? l.tchOptN : null, l.tchEstN > 0 ? l.tchEstN : null, est !== null && prev !== null ? Math.round((est - prev) * 10) / 10 : null, l.tonOptN || null, l.tonEstN || null, parseISO(l.fProg) || '', semaforoLote(l).txt]; }),
+    total: ['Total', `${ls.length} lotes`, '', '', '', '', '', 'sum', '', {f: 'IFERROR(M{r}/SUMIFS(H5:H{fin},J5:J{fin},">0"),"")'}, {f: 'IFERROR(N{r}/SUMIFS(H5:H{fin},K5:K{fin},">0"),"")'}, '', 'sum', 'sum', '', '']};
   const nom = `${String(base).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_')}_${fechaLocalTxt(new Date())}.xlsx`.replace(/_+/g, '_');
   descargarBlob(nom, crearXlsx([hoja]));
   toast(`Excel con ${nf0.format(ls.length)} lotes.`, {tipo: 'bien'});
 }
 /* Libro completo del análisis: una hoja por dimensión, con el global y cada zona en bloques (subtotal por bloque). */
 function excelAnalisis() {
-  const zonas = ['', AD, ...zonasAforo()], cols = [{t: 'Zona', w: 15}, {t: '', w: 22}, {t: 'Lotes', w: 8, f: 'int'}, {t: 'Área (ha)', w: 11, f: 'd1'}, {t: 'Toneladas est.', w: 14, f: 'int'}, {t: 'TCH 26/27', w: 11, f: 'd1'}, {t: 'TCH 25/26', w: 11, f: 'd1'}, {t: 'Δ t/ha', w: 9, f: 'd1'}, {t: '% del área', w: 10, f: 'd1'}];
+  const zonas = ['', AD, ...zonasAforo()], cols = [{t: 'Zona', w: 15}, {t: '', w: 22}, {t: 'Lotes', w: 8, f: 'int'}, {t: 'Área (ha)', w: 11, f: 'd1'}, {t: `Toneladas (${escNom()})`, w: 14, f: 'int'}, {t: 'TCH 26/27', w: 11, f: 'd1'}, {t: 'TCH 25/26', w: 11, f: 'd1'}, {t: 'Δ t/ha', w: 9, f: 'd1'}, {t: '% del área', w: 10, f: 'd1'}];
   const hojas = ANA_DIMS.map(([dim, nom]) => {
     const filas = [];
     (dim === 'admin' ? [''] : zonas).forEach(z => { const {filas: fs, total} = datosAna(z, dim);
       fs.forEach(f => filas.push([zonaTxt(z), rotuloAna(f.k, dim), f.n, f.area, f.ton, f.tch, f.prev, f.delta, total.area ? f.area / total.area * 100 : null]));
       filas.push({tot: true, v: [`Total ${z ? zonaTxt(z) : 'global'}`, '', total.n, total.area, total.ton, total.tch, total.prev, total.delta, 100]}); });
-    return {nombre: nom, titulo: `Aforo 26/27 por ${nom.toLowerCase()}`, sub: subXlsx('TCH ponderado = toneladas de molienda / ha de molienda · Δ en los mismos lotes vs 25/26'), cols: cols.map((c, i) => i === 1 ? Object.assign({}, c, {t: nom}) : c), filas};
+    return {nombre: nom, titulo: `Aforo 26/27 por ${nom.toLowerCase()}`, sub: subXlsx(`escenario ${escNom()} · TCH ponderado = toneladas de molienda / ha de molienda · Δ en los mismos lotes vs 25/26`), cols: cols.map((c, i) => i === 1 ? Object.assign({}, c, {t: nom}) : c), filas};
   });
-  descargarBlob(`analisis_aforo_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx(hojas));
+  descargarBlob(`analisis_aforo_${escNom()}_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx(hojas));
   toast('Excel del análisis generado.', {tipo: 'bien'});
 }
 /* ── Resumen ejecutivo: cómo vamos frente a 25/26, avance de zafra, ranking y preguntas rápidas ── */
@@ -1427,7 +1431,7 @@ function datosEjecutivo() {
 const deltaHtml = (d, base, u = ' t/ha') => d === null || base === null ? '' : `<b class="delta ${d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : ''}">${signo(d)}${u} (${signo(d / base * 100, nf0)} %)</b>`;
 function ejecutivoPartes() {
   const e = datosEjecutivo(); if (!e.mol.length) return {panorama: '', zafra: '', ranking: ''};
-  const g = (RESUMEN.resumen || {}).global || {};
+  const g = resEsc((RESUMEN.resumen || {}).global);
   const d = e.est !== null && e.prev !== null ? e.est - e.prev : null, maxT = Math.max(e.est || 0, e.prev || 0, 1);
   const pctCos = e.area ? e.aCos / e.area * 100 : 0, pctProg = e.area ? e.aProgHoy / e.area * 100 : 0;
   const maxMes = Math.max(...e.meses.map(m => m.area), 1);
@@ -1437,11 +1441,11 @@ function ejecutivoPartes() {
   const fincaFila = f => rankFila(f, maxF, `abrirFinca('${esc(f.k).replace(/'/g, '&#39;')}')`);
   const todos = Object.values(LOTES).filter(l => l.nPoly), w0 = SEMANAS_PROX[0];
   const preg = [
-    ['bajo40', ico('alert'), 'Lotes TCH < 40', todos.filter(l => esMolienda(l) && l.tchEst > 0 && l.tchEst < 40).length],
+    ['bajo40', ico('alert'), `Lotes TCH < 40`, todos.filter(l => esMolienda(l) && l.tchEst > 0 && l.tchEst < 40).length],
     ['prox', ico('calendar'), 'Corte de la próxima semana', w0 ? todos.filter(l => !l.cosechado && l.semProg && l.semProg.clave === w0.clave).length : 0],
     ['renov', ico('sprout'), 'Lotes a renovar', todos.filter(l => l.renovar === true).length],
     ['vencidos', ico('clock'), 'Lotes con fecha vencida de corte', todos.filter(corteVencido).length]];
-  const kpi = `<div class="cifras c4 kpi-pan">${cifra('Toneladas estimadas', conUnidad(nfT.format(g.toneladas || e.ton), ' t'))}${cifra('TCH estimado 26/27', fmtTch(g.tch_ponderado || e.tch), 'c-est', d !== null ? `<small class="kpi-d ${d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : ''}">${signo(d)} vs 25/26</small>` : '')}${cifra('Área molienda', conUnidad(nfHa.format(g.area_ha || e.area), ' ha'))}${cifra('Cosechado', nf0.format(pctCos) + ' %', '', `<small class="kpi-d">${nfHa.format(e.aCos)} ha</small>`)}</div>`;
+  const kpi = `<div class="cifras c4 kpi-pan">${cifra(tonTit(), conUnidad(nfT.format(g.ton || e.ton), ' t'))}${cifra(tchTit(), fmtTch(g.tch || e.tch), 'c-est', d !== null ? `<small class="kpi-d ${d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : ''}">${signo(d)} vs 25/26</small>` : '')}${cifra('Área molienda', conUnidad(nfHa.format(g.area || e.area), ' ha'))}${cifra('Cosechado', nf0.format(pctCos) + ' %', '', `<small class="kpi-d">${nfHa.format(e.aCos)} ha</small>`)}</div>`;
   return {
     panorama: `<section class="ejec" aria-labelledby="ejecTit"><h2 id="ejecTit">Cómo vamos · zafra 26/27</h2>
     ${kpi}
@@ -1458,9 +1462,9 @@ function ejecutivoPartes() {
     <button type="button" class="btn sec ancho" onclick="abrirTablero(true)">${ico('board')} Tablero de hoy</button>
   </section>`,
     ranking: `<section class="ejec"><h2>Zonas y fincas</h2><h3>TCH 26/27 vs 25/26</h3>
-    ${d !== null ? `<div class="comp" role="img" aria-label="TCH 25/26 ${nfTch.format(e.prev)} t/ha; TCH estimado 26/27 ${nfTch.format(e.est)} t/ha">
+    ${d !== null ? `<div class="comp" role="img" aria-label="TCH 25/26 ${nfTch.format(e.prev)} t/ha; ${tchTit()} ${nfTch.format(e.est)} t/ha">
       <div><span>Zafra 25/26</span><i style="width:${(e.prev / maxT * 100).toFixed(1)}%"></i><b>${nfTch.format(e.prev)}</b></div>
-      <div class="est"><span>Estimado 26/27</span><i style="width:${(e.est / maxT * 100).toFixed(1)}%"></i><b>${nfTch.format(e.est)}</b></div></div>
+      <div class="est"><span>${esOpt() ? 'Optimista' : 'Estimado'} 26/27</span><i style="width:${(e.est / maxT * 100).toFixed(1)}%"></i><b>${nfTch.format(e.est)}</b></div></div>
 ` : ''}
     <h3 class="h-ley">TCH por zona <span><i></i>26/27 <s></s>25/26</span></h3>
     <div class="rank">${e.zonas.map(z => rankFila(z, maxZ, `verZonaMapa('${esc(z.k).replace(/'/g, '&#39;')}')`)).join('')}</div>
@@ -1471,7 +1475,7 @@ function ejecutivoPartes() {
 }
 /* Pregunta rápida: pone la capa, filtra la clase, encuadra esos lotes en el mapa y ofrece la lista. */
 function preguntaRapida(q, sem = 0) {
-  const P = {bajo40: ['tchEst', '< 40', 'No hay lotes con TCH estimado bajo 40 t/ha.'], renov: ['renovacion', 'Renovar', 'No hay lotes propuestos para renovar.'],
+  const P = {bajo40: ['tchEst', '< 40', `No hay lotes con TCH ${escNom()} bajo 40 t/ha.`], renov: ['renovacion', 'Renovar', 'No hay lotes propuestos para renovar.'],
     vencidos: ['semana', 'Fecha vencida', 'No hay cortes vencidos: todas las fechas programadas están al día.'], prox: ['semana', null, 'No hay cortes programados en las próximas semanas.']}[q]; if (!P) return;
   cerrarHoja(); mostrarTab('mapa'); setColorear(P[0]);
   if (q === 'prox') { const a = temaLeyenda.filter(x => /^Sem\./.test(x.txt))[sem]; filtrarClase(a ? a.txt : null); }
@@ -1507,7 +1511,7 @@ function verListaFiltro() {
   const fila = temaLeyenda.find(x => x.txt === temaFiltro) || {}, gris = !fila.color;
   abrirHoja(`${rotulo(temaFiltro)}${T.u && T.cortes && !gris ? ' ' + T.u : ''} · ${T.t}`, `
     ${gris ? `<div class="cifras c2">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área', conUnidad(nfHa.format(area), ' ha'))}</div>${fila.det ? `<p class="pie">${esc(fila.det)}</p>` : ''}`
-      : `<div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área', conUnidad(nfHa.format(area), ' ha'))}${cifra('Toneladas est.', conUnidad(nfT.format(ton), ' t'))}${tch ? cifra('TCH estimado 26/27', nfTch.format(tch), 'c-est') : cifraNd('TCH estimado 26/27', 'Sin dato', '', 'c-est')}</div>`}
+      : `<div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área', conUnidad(nfHa.format(area), ' ha'))}${cifra(esOpt() ? 'Toneladas opt.' : 'Toneladas est.', conUnidad(nfT.format(ton), ' t'))}${tch ? cifra('TCH estimado 26/27', nfTch.format(tch), 'c-est') : cifraNd('TCH estimado 26/27', 'Sin dato', '', 'c-est')}</div>`}
     <div class="acciones"><button type="button" class="btn sec" onclick="cerrarHoja();encuadrarFiltro()">${ico('zoomIn')} Ver en el mapa</button><button type="button" class="btn ter" onclick="excelFiltro()">${ico('download')} Exportar Excel</button></div>
     <div class="lista-lotes">${ls.map(l => `<div class="fila-ir"><button type="button" onclick="cerrarHoja();seleccionarLote('${esc(l.cod)}',{zoom:true})"><b>${esc(l.cod)}</b><span>${esc(l.hac)} · ${resumenTchLote(l)}${l.fProg && !l.cosechado ? ' · corte ' + fechaCorta(l.fProg) : ''}</span></button>${llegarHtml(l.cod)}</div>`).join('')}</div>`);
 }

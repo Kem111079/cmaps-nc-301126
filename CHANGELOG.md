@@ -1,5 +1,11 @@
 # Cambios
 
+## V291126B · 29-nov-2026 · Escenario optimista como principal
+- **Selector de escenario** (Optimista | Estimado) arriba de Resumen y en Ajustes. Arranca en **Optimista** para todos; se recuerda en cada teléfono.
+- Toda la app sigue el escenario elegido: Panorama (597,888 t · 65.7 t/ha en optimista), Zafra, Fincas, Análisis, Renovación (ganancia esperada con el optimista), capa del mapa («TCH optimista 26/27»), semáforo y franja de la tarjeta, «Ver en el mapa» y listas.
+- La tarjeta del lote muestra el TCH del escenario como cifra principal y el del otro escenario al lado; en «Más», las toneladas de ambos.
+- Los Excel traen siempre las dos columnas (optimista y estimado) y dicen el escenario en el título. Si a un lote le faltara el optimista, se usa su estimado.
+
 ## V291126A · 29-nov-2026 · Nuevo ícono de inicio
 - Ícono del teléfono renovado (acabado metálico 3D): la C plateada, el campo verde y el pin dorado con sus anillos, sobre azul petróleo a sangre, sin recuadro blanco ni relieve en el borde. Versión adaptable para Android incluida.
 - Dentro de la app se mantiene el logo original de CASUR.

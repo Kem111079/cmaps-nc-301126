@@ -690,3 +690,9 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .mas-tabs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .mas-tabs::-webkit-scrollbar{display:none}
 .mas-tabs button{flex:1 0 auto;padding:0 10px}
+
+/* Selector de escenario (Resumen) */
+.esc-sel{display:flex;align-items:center;gap:6px;margin:0 auto 10px;padding:4px;border-radius:14px;background:var(--fondo);border:1px solid var(--linea);width:fit-content;max-width:100%}
+.esc-sel span{font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2);padding:0 6px 0 8px}
+.esc-sel button{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:transparent;color:var(--texto);font-weight:800;font-size:calc(14px * var(--esc))}
+.esc-sel button.activo{background:var(--pri);color:var(--pri-t)}

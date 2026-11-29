@@ -149,7 +149,7 @@ const CAT_NEUTROS = new Set(['', 'SIN DATO', 'SIN AFORO', 'VARIEDADES', 'SIN DEF
 const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
 const TEMAS = {
   ninguno: {t: 'Sin color'},
-  tchEst: {t: 'TCH estimado 26/27', u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
+  tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
   edad: {t: 'Edad desde el corte', u: 'meses', sin: 'Sin fecha de corte', val: edadMeses, cortes: [3, 6, 9, 12]},
   zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
   riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
@@ -419,7 +419,7 @@ function franjaLote(l, sem) {
   const est = esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, ton = est !== null ? (l.tonEst || est * (l.areaAforo || 0)) : null, prev = l.tchPrev > 0 ? l.tchPrev : null;
   const dato = (b, s, cls = '') => `<span class="fr-dato"><b class="${cls}">${b}</b><small>${s}</small></span>`;
   const datos = [];
-  if (ton) datos.push(dato(nbsp(nfT.format(ton) + ' t'), 'estimadas 26/27'));
+  if (ton) datos.push(dato(nbsp(nfT.format(ton) + ' t'), escNomPl() + ' 26/27'));
   if (est !== null && prev !== null) { const d = est - prev; datos.push(dato(nbsp(signo(d) + ' t/ha'), nbsp('vs 25/26 (' + nfTch.format(prev) + ')'), d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : '')); }
   if (l.cosechado) datos.push(dato('Cosechado', nbsp(fechaCorta(l.fCorte))));
   else if (l.fProg) { const d = diasPara(l.fProg); datos.push(dato(d < 0 ? 'Vencido' : d === 0 ? 'Hoy' : nbsp(d + ' días'), nbsp('corte ' + fechaCorta(l.fProg)) + (l.semProg ? ' · sem.&nbsp;' + l.semProg.sem : ''), d < 0 ? 'baja' : d <= 14 ? 'pronto' : '')); }
@@ -591,11 +591,12 @@ function cifrasLote(l, edad) {
     ? cifra('TCH zafra anterior', nfTch.format(l.tchAnt), '', chispa(l.cod) + (l.tchAntHist ? `<small class="cifra-origen">zafra ${esc(l.zafra)}</small>` : ''))
     : l.ultHist ? cifraNd('TCH zafra anterior', 'Sin dato reciente', 'último: ' + l.ultHist.zafra, '', chispa(l.cod))
     : cifraNd('TCH zafra anterior', 'Sin dato', HIST ? 'sin cosecha registrada' : 'histórico sin cargar', '', chispa(l.cod));
-  const est = sinCana ? cifraNd('TCH estimado 26/27', 'No aplica', 'Sin caña', 'c-est')
-    : l.tchEst > 0 ? cifra('TCH estimado 26/27', nfTch.format(l.tchEst), 'c-est' + (validar ? ' c-validar' : ''), validar ? '<small class="cifra-origen">a validar</small>' : '')
-    : cifraNd('TCH estimado 26/27', sinEst.txt, sinEst.det, 'c-est');
+  const est = sinCana ? cifraNd(tchTit(), 'No aplica', 'Sin caña', 'c-est')
+    : l.tchEst > 0 ? cifra(tchTit(), nfTch.format(l.tchEst), 'c-est' + (validar ? ' c-validar' : ''), validar ? '<small class="cifra-origen">a validar</small>' : l.optFalta ? '<small class="cifra-origen">sin optimista: estimado</small>' : '')
+    : cifraNd(tchTit(), sinEst.txt, sinEst.det, 'c-est');
   const opt = sinCana ? cifraNd('TCH optimista', 'No aplica', 'Sin caña')
-    : l.tchOpt > 0 ? cifra('TCH optimista', nfTch.format(l.tchOpt))
+    : esOpt() ? (l.tchEstN > 0 ? cifra('TCH estimado', nfTch.format(l.tchEstN)) : cifraNd('TCH estimado', 'Sin dato', 'en el aforo'))
+    : l.tchOptN > 0 ? cifra('TCH optimista', nfTch.format(l.tchOptN))
     : l.conAforo && esMolienda(l) ? cifraNd('TCH optimista', 'Sin dato', 'en el aforo') : cifraNd('TCH optimista', sinEst.txt, sinEst.det);
   const ed = sinCana ? cifraNd('Edad (meses)', 'No aplica', 'Sin caña')
     : edad === null ? cifraNd('Edad (meses)', 'Sin fecha', 'de corte') : cifra('Edad (meses)', nfTch.format(edad));
@@ -608,7 +609,7 @@ function renderCard() {
   const st = estadoLote(l), sem = semaforoLote(l), edad = edadMeses(l), c = centroideFeat(selFeat) || centroideLote(l);
   const fav = favoritos().includes(l.cod), enLista = typeof listaTiene === 'function' && listaTiene(l.cod), fijado = typeof GPS !== 'undefined' && GPS.fijado === l.cod;
   const llegar = c ? `https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}&travelmode=driving` : '';
-  const brecha = l.tchOpt > 0 && l.tchEst > 0 ? l.tchOpt - l.tchEst : null, validar = estValidar(l);
+  const brecha = l.tchOptN > 0 && l.tchEstN > 0 ? l.tchOptN - l.tchEstN : null, validar = estValidar(l);
   const hf = histFilas(l.cod), hMax = hf.length ? hf.reduce((a, r) => Number(r.tch) > Number(a.tch) ? r : a) : null, nz = n => n === 1 ? '1 zafra' : n + ' zafras';
   const obs = typeof obsDeLote === 'function' ? obsDeLote(l.cod) : [];
   const tab = porTablon(), pt = selFeat ? selFeat.properties : {}, aT = Number(pt.Area_Ha) || 0, corte = corteInfo(l);
@@ -649,8 +650,8 @@ function renderCard() {
         ${kv(`Promedio histórico (${nz(l.histN || hf.length)})`, l.histProm !== null ? `${nfTch.format(l.histProm)} t/ha${hf.length && hf.length === l.histN ? (hf.length === 1 ? ` · zafra ${hf[0].zafra}` : ` · ${hf[0].zafra} a ${hf[hf.length - 1].zafra}`) : ''}` : '')}${kv('Máximo histórico', l.histMax !== null ? nfTch.format(l.histMax) + ' t/ha' + (hMax && Math.abs(Number(hMax.tch) - l.histMax) < .05 ? ' · zafra ' + hMax.zafra : '') : '')}
         ${l.renovar && deltaEsperado(l) !== null ? kv('Al renovar, esperado', `${signo(deltaEsperado(l))} t/ha (plantillas de la zona: ${nfTch.format(PLANT_ZONA[l.zona])} t/ha)`) + kv('Al renovar, máximo', deltaTecho(l) === null ? '' : `${signo(deltaTecho(l))} t/ha (hasta su máximo histórico)`) : ''}
         ${kv('Corte programado', l.fProg ? `${fechaCorta(l.fProg)}${l.semProg ? ' · semana ' + l.semProg.sem : ''}` : '')}${kv('Último corte', l.fCorte ? `${fechaCorta(l.fCorte)}${l.zafra ? ' · zafra ' + l.zafra : ''}` : l.tchAntHist ? `Zafra ${l.zafra} · sin fecha registrada` : '')}${kv('Días desde el corte', diasDesde(l.fCorte) === null ? '' : nf0.format(diasDesde(l.fCorte)))}
-        ${kv('Toneladas estimadas 26/27', l.tonEst > 0 ? nfT.format(l.tonEst) + ' t' : '')}${kv('Toneladas optimistas', l.tonOpt > 0 ? nfT.format(l.tonOpt) + ' t' : '')}
-        ${kv('Diferencia con el TCH optimista', brecha === null ? '' : Math.abs(brecha) < .05 ? 'Ninguna: TCH estimado = TCH optimista' : signo(brecha) + ' t/ha')}
+        ${kv('Toneladas optimistas 26/27', l.tonOptN > 0 ? nfT.format(l.tonOptN) + ' t' : '')}${kv('Toneladas estimadas 26/27', l.tonEstN > 0 ? nfT.format(l.tonEstN) + ' t' : '')}
+        ${kv('Optimista − estimado', brecha === null ? '' : Math.abs(brecha) < .05 ? 'Ninguna: los dos escenarios coinciden' : signo(brecha) + ' t/ha')}
       </div>
       ${tab ? '<p class="pie">TCH, edad, variedad y aforo son datos del lote completo; los polígonos del mapa no los traen por tablón.</p>' : ''}
       ${tablones.length > 1 ? `<h4>Tablones del lote (${tablones.length})</h4><div class="tablones">${tablones.map(f => `<button type="button" class="${f === selFeat ? 'activo' : ''}" onclick="seleccionarTablon(${f._i})"><b>${esc(f.properties.Tablon || '—')}</b><span>${fmtHaLote(f.properties.Area_Ha)}</span></button>`).join('')}</div>` : ''}
@@ -714,13 +715,13 @@ function histSvg(cod) {
 function abrirFinca(nombre, zoom = false) {
   const f = FINCAS[nombre]; if (!f) return;
   const ls = f.lotes.map(c => LOTES[c]), mol = ls.filter(l => l.conAforo && esMolienda(l));
-  const area = mol.reduce((s, l) => s + (l.areaAforo || 0), 0), ton = mol.reduce((s, l) => s + (l.tonEst || 0), 0), tonOpt = mol.reduce((s, l) => s + (l.tonOpt || 0), 0);
+  const area = mol.reduce((s, l) => s + (l.areaAforo || 0), 0), ton = mol.reduce((s, l) => s + (l.tonEst || 0), 0), tonOtro = mol.reduce((s, l) => s + ((esOpt() ? l.tonEstN : l.tonOptN) || 0), 0);
   const areaTot = ls.reduce((s, l) => s + (l.area || 0), 0);
   const rojos = ls.filter(l => estadoLote(l).cls === 'mal');
   const orden = ls.slice().sort((a, b) => ({mal: 0, medio: 1}[estadoLote(a).cls] ?? 2) - ({mal: 0, medio: 1}[estadoLote(b).cls] ?? 2) || a.cod.localeCompare(b.cod, 'es', {numeric: true}));
   abrirHoja(nombre, `
-    <div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área molienda', conUnidad(nfHa.format(area), ' ha'))}${cifra('Toneladas', conUnidad(nfT.format(ton), ' t'))}${area ? cifra('TCH estimado 26/27', nfTch.format(ton / area), 'c-est') : cifraNd('TCH estimado 26/27', 'Sin dato', 'sin área de molienda', 'c-est')}</div>
-    <p class="pie">TCH en t/ha, ponderado por área de molienda. Área total ${nfHa.format(areaTot)} ha · TCH optimista ${area ? nfTch.format(tonOpt / area) + ' t/ha' : 'sin dato'} · ${rojos.length} lote(s) en prioridad alta${ls.some(estValidar) ? ` · ${ls.filter(estValidar).length} con TCH estimado a validar` : ''}${ls.some(l => l.renovar) ? ` · ${ls.filter(l => l.renovar).length} a renovar (${nfHa.format(ls.filter(l => l.renovar).reduce((s, l) => s + (l.area || 0), 0))} ha)` : ''}</p>
+    <div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área molienda', conUnidad(nfHa.format(area), ' ha'))}${cifra('Toneladas', conUnidad(nfT.format(ton), ' t'))}${area ? cifra(tchTit(), nfTch.format(ton / area), 'c-est') : cifraNd(tchTit(), 'Sin dato', 'sin área de molienda', 'c-est')}</div>
+    <p class="pie">TCH en t/ha, ponderado por área de molienda. Área total ${nfHa.format(areaTot)} ha · TCH ${esOpt() ? 'estimado' : 'optimista'} ${area ? nfTch.format(tonOtro / area) + ' t/ha' : 'sin dato'} · ${rojos.length} lote(s) en prioridad alta${ls.some(estValidar) ? ` · ${ls.filter(estValidar).length} con TCH estimado a validar` : ''}${ls.some(l => l.renovar) ? ` · ${ls.filter(l => l.renovar).length} a renovar (${nfHa.format(ls.filter(l => l.renovar).reduce((s, l) => s + (l.area || 0), 0))} ha)` : ''}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="verFincaEnMapa('${esc(nombre).replace(/'/g, '&#39;')}')">${ico('zoomIn')} Ver en mapa</button></div>
     <div class="lista-lotes">${orden.map(l => { const s = estadoLote(l); return `<div class="fila-ir"><button type="button" onclick="cerrarHoja();seleccionarLote('${esc(l.cod)}',{zoom:true})"><b>${esc(l.cod)}</b><span>${resumenTchLote(l)}</span><i class="chip est-${s.cls}">${esc(s.txt)}</i></button>${llegarHtml(l.cod)}</div>`; }).join('')}</div>`);
   if (zoom) verFincaEnMapa(nombre, false);
@@ -729,7 +730,7 @@ function abrirFinca(nombre, zoom = false) {
 function resumenTchLote(l) {
   const m = motivoSinEstimado(l);
   const ant = l.tchAnt > 0 ? `zafra anterior ${nfTch.format(l.tchAnt)}` : 'zafra anterior sin dato';
-  const est = esSinCana(l) ? 'sin caña' : l.tchEst > 0 ? `TCH estimado ${nfTch.format(l.tchEst)}${estValidar(l) ? ' (a validar)' : ''}` : (m.txt === 'No aplica' ? `no aplica: ${m.det}` : m.txt === 'Sin aforo' ? 'sin aforo 26/27' : 'sin estimado').toLowerCase();
+  const est = esSinCana(l) ? 'sin caña' : l.tchEst > 0 ? `TCH ${escNom()} ${nfTch.format(l.tchEst)}${estValidar(l) ? ' (a validar)' : ''}` : (m.txt === 'No aplica' ? `no aplica: ${m.det}` : m.txt === 'Sin aforo' ? 'sin aforo 26/27' : 'sin estimado').toLowerCase();
   return `${fmtHaLote(l.area)} · TCH ${ant} · ${est}`;
 }
 function verFincaEnMapa(nombre, cerrar = true) { const f = FINCAS[nombre]; if (cerrar) cerrarHoja(); mostrarTab('mapa'); if (f && f.bbox) { soltarSeguimiento(); if (selCod && LOTES[selCod] && LOTES[selCod].hac !== nombre) cerrarCard(); modoFinca(nombre); map.fitBounds(boundsDe(f.bbox), margenes(90, 40)); } }
