@@ -1,0 +1,22 @@
+# Corre las pruebas automáticas de la app en cada propuesta de cambio a main (y a mano desde Actions).
+# Si una comprobación falla, el PR queda marcado en rojo antes de publicar.
+name: Pruebas CASUR Maps
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save --no-package-lock playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - name: Pruebas en Pixel 7 e iPhone SE
+        run: node tests/pruebas.js

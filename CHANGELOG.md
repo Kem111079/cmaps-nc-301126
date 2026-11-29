@@ -1,5 +1,10 @@
 # Cambios
 
+## V291126C · 29-nov-2026 · Ajustes finales y pruebas automáticas
+- El reporte de visita, el aviso «Dato a validar» y la hoja de lotes a validar dicen el TCH del escenario elegido.
+- Tema oscuro revisado en 21 pantallas: sin cambios necesarios.
+- **Pruebas automáticas en el proyecto** (`tests/pruebas.js`): 30 comprobaciones por equipo en Pixel 7 e iPhone SE. Corren solas en GitHub en cada propuesta de cambio a main.
+
 ## V291126B · 29-nov-2026 · Escenario optimista como principal
 - **Selector de escenario** (Optimista | Estimado) arriba de Resumen y en Ajustes. Arranca en **Optimista** para todos; se recuerda en cada teléfono.
 - Toda la app sigue el escenario elegido: Panorama (597,888 t · 65.7 t/ha en optimista), Zafra, Fincas, Análisis, Renovación (ganancia esperada con el optimista), capa del mapa («TCH optimista 26/27»), semáforo y franja de la tarjeta, «Ver en el mapa» y listas.

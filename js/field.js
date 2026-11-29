@@ -921,7 +921,7 @@ async function reporteVisita(v) {
     <div class="k"><div><span>Inicio</span><b>${esc(new Date(v.inicio).toLocaleString('es-NI', {dateStyle: 'short', timeStyle: 'short'}))}</b></div><div><span>Duración</span><b>${fmtDur(fin - ini)}</b></div><div><span>Distancia</span><b>${fmtDist(v.dist || 0)}</b></div><div><span>Lotes / registros</span><b>${cods.length} / ${obs.length}</b></div></div>
     <p>${cods.length ? `Se visitaron ${cods.length} lote(s) y se dejaron ${obs.length} registro(s).` : 'No se registraron lotes visitados.'} ${alta.length ? `<b>${alta.length} de severidad alta</b>: ${alta.map(o => 'lote ' + esc(o.codlote) + ' (' + esc(o.categoria) + ')').join(', ')}.` : ''}</p>
     <h2>Recorrido</h2>${svgRuta(v) || '<p class="s">Sin puntos GPS.</p>'}
-    <h2>Lotes visitados</h2><table><thead><tr><th>Lote</th><th>Finca</th><th>Variedad</th><th>ha</th><th title="TCH zafra anterior (t/ha)">TCH zafra anterior</th><th title="TCH estimado 26/27 (t/ha)">TCH estimado 26/27</th><th>Estado</th><th>Registros</th></tr></thead><tbody>${filasL || '<tr><td colspan="8">Sin lotes.</td></tr>'}</tbody></table>
+    <h2>Lotes visitados</h2><table><thead><tr><th>Lote</th><th>Finca</th><th>Variedad</th><th>ha</th><th title="TCH zafra anterior (t/ha)">TCH zafra anterior</th><th title="${tchTit()} (t/ha)">${tchTit()}</th><th>Estado</th><th>Registros</th></tr></thead><tbody>${filasL || '<tr><td colspan="8">Sin lotes.</td></tr>'}</tbody></table>
     <h2>Registros</h2>${bloquesO || '<p class="s">Sin registros durante la visita.</p>'}</body></html>`;
   const blob = new Blob([html], {type: 'text/html;charset=utf-8'}), w = window.open(URL.createObjectURL(blob), '_blank');
   if (!w) descargarBlob(`reporte_visita_${v.id}.html`, blob);
@@ -1122,7 +1122,7 @@ function filaRenovHtml(l) {
 function verLotesValidar() {
   const v = resumenRenovacion().validar; if (!v.n) return;
   const orden = v.lotes.slice().sort((a, b) => (a.zona || '').localeCompare(b.zona || '', 'es', {numeric: true}) || a.cod.localeCompare(b.cod, 'es', {numeric: true}));
-  abrirHoja('TCH estimado a validar', `<p class="pie">TCH est. ≤ ${EST_VALIDAR_MAX} con histórico > ${EST_VALIDAR_REF} t/ha</p>
+  abrirHoja('TCH a validar', `<p class="pie">${tchTit()} ≤ ${EST_VALIDAR_MAX} con histórico > ${EST_VALIDAR_REF} t/ha</p>
     <div class="cifras c4">${cifra('Lotes', nf0.format(v.n))}${cifra('Área', conUnidad(nfHa.format(v.area), ' ha'))}${cifra('Aportan', conUnidad(signo(v.tonEsp, nfT), ' t'))}${v.dEspSin !== null ? cifra('Ganancia sin ellos', conUnidad(signo(v.dEspSin), ' t/ha'), 'c-est') : ''}</div>
     <div class="lista-lotes">${orden.map(filaRenovHtml).join('')}</div>`, 'alta');
 }
