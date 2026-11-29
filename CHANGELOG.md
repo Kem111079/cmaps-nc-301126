@@ -1,5 +1,9 @@
 # Cambios
 
+## V291126D · 29-nov-2026 · Corrección encontrada por las pruebas automáticas
+- En teléfonos de 320 px con una letra del sistema más ancha, el selector de escenario se salía 10 px de la pantalla. Ahora oculta la palabra «Escenario» en pantallas angostas, y las pestañas de Resumen achican su letra solas hasta caber completas con cualquier letra.
+- Las pruebas suman un tercer caso: iPhone SE con letra del sistema ancha (90 comprobaciones).
+
 ## V291126C · 29-nov-2026 · Ajustes finales y pruebas automáticas
 - El reporte de visita, el aviso «Dato a validar» y la hoja de lotes a validar dicen el TCH del escenario elegido.
 - Tema oscuro revisado en 21 pantallas: sin cambios necesarios.

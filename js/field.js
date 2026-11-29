@@ -950,6 +950,16 @@ function aforoHtml() {
     ${filas.length > AFORO_TOP ? `<button type="button" class="btn ter ancho" id="aforoMas" aria-expanded="${aforoTodas}">${aforoTodas ? `${ico('chevUp')} Ver solo las ${AFORO_TOP} primeras` : `${ico('chevDown')} Ver las ${nf0.format(filas.length)} ${aforoGrupo === 'hacienda' ? 'fincas' : 'filas'}`}</button>` : ''}
     </details>`;
 }
+/* Las 5 pestañas siempre caben completas: si con la letra del teléfono no entran, se achica la letra hasta que quepan. */
+function ajustarTabsMas() {
+  const el = document.querySelector('#tabMas .mas-tabs'); if (!el) return;
+  el.style.removeProperty('--tab-fs');
+  const b = el.querySelector('button'); if (!b) return;
+  let fs = parseFloat(getComputedStyle(b).fontSize), n = 0;
+  const r = el.getBoundingClientRect(), noCabe = () => [...el.querySelectorAll('button')].some(x => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > r.right - 3);
+  while (noCabe() && fs > 9 && n++ < 24) { fs -= .5; el.style.setProperty('--tab-fs', fs + 'px'); }
+}
+window.addEventListener('resize', () => { if (document.body.dataset.tab === 'mas') ajustarTabsMas(); });
 function renderMas() {
   const P = ejecutivoPartes(), ancho = masAncho();
   let v = MAS_VISTAS.some(x => x[0] === masVista) ? masVista : 'panorama';
@@ -961,6 +971,7 @@ function renderMas() {
     <div class="mas-grid">${ancho ? `<div class="mas-c1">${P.panorama}</div>` : ''}<div class="mas-c2">
     <div class="mas-tabs" role="tablist" aria-label="Bloques del resumen" style="--n:${tabs.length}">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x[0] === v}" class="${x[0] === v ? 'activo' : ''}" onclick="verMas('${x[0]}')">${x[1]}</button>`).join('')}</div>
     <div class="mas-cuerpo" role="tabpanel">${cuerpo}</div></div></div>`;
+  ajustarTabsMas();
   if (v === 'renov') pintarRenovBox();
   if (v === 'analisis') enlazarAnalisis();
   if (v === 'fincas') {
