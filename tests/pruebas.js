@@ -1,0 +1,128 @@
+/* Pruebas automáticas de CASUR Maps (Playwright, Chromium con perfil de teléfono).
+   Uso:  node tests/pruebas.js            → Pixel 7 e iPhone SE
+         node tests/pruebas.js --rapido   → solo Pixel 7
+   Sirve la app desde la carpeta del proyecto, bloquea los mapas de fondo y simula el GPS dentro de un lote.
+   Sale con código 1 si alguna comprobación falla (para usarlo antes de publicar o en GitHub Actions). */
+const {chromium, devices} = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const RAIZ = path.resolve(__dirname, '..'), PUERTO = Number(process.env.PUERTO || 8899);
+const GPS = {latitude: 11.479563, longitude: -85.841067, accuracy: 6};
+const TIPOS = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.geojson': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xlsx': 'application/octet-stream'};
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+function servidor() {
+  return new Promise(res => {
+    const s = http.createServer((req, rsp) => {
+      let f = decodeURIComponent(req.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html';
+      const ruta = path.join(RAIZ, f);
+      if (!ruta.startsWith(RAIZ) || !fs.existsSync(ruta) || fs.statSync(ruta).isDirectory()) { rsp.writeHead(404); rsp.end(); return; }
+      rsp.writeHead(200, {'Content-Type': TIPOS[path.extname(ruta)] || 'application/octet-stream'}); fs.createReadStream(ruta).pipe(rsp);
+    }).listen(PUERTO, () => res(s));
+  });
+}
+
+let fallas = 0, total = 0;
+function ok(nombre, cond, det = '') { total++; if (!cond) fallas++; console.log(`${cond ? '  ✓' : '  ✗ FALLA'} ${nombre}${det ? ' · ' + det : ''}`); }
+
+async function abrir(nav, disp, extra = {}) {
+  const ctx = await nav.newContext({...devices[disp], ...(extra.viewport ? {viewport: extra.viewport} : {}), geolocation: GPS, permissions: ['geolocation'], timezoneId: 'America/Managua', acceptDownloads: true});
+  const p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
+  await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false}, extra.ajustes || {}));
+  await p.route(/openstreetmap|arcgisonline/, r => r.abort());
+  await p.goto(`http://localhost:${PUERTO}/index.html`);
+  await p.waitForFunction(() => document.getElementById('loader').hidden, null, {timeout: 60000});
+  return {p, ctx, errs};
+}
+
+async function suite(nav, disp, extra) {
+  console.log(`\n■ ${extra.nombre}`);
+  const {p, ctx, errs} = await abrir(nav, disp, extra);
+  const desborde = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.scrollWidth - e.clientWidth : 0; }, sel);
+
+  // Datos y escenario
+  const g = await p.evaluate(() => ({esc: S.escenario, opt: datosAna('', 'variedad').total, glob: (RESUMEN.resumen || {}).global}));
+  ok('arranca en escenario optimista', g.esc === 'opt');
+  ok('optimista cuadra con el aforo', Math.abs(g.opt.ton - g.glob.toneladas_opt) < 1 && Math.abs(g.opt.tch - g.glob.tch_opt_ponderado) < 0.01, `${Math.round(g.opt.ton)} t · ${g.opt.tch.toFixed(2)}`);
+  const e = await p.evaluate(() => { cambiarEscenario('est'); const t = datosAna('', 'variedad').total; const r = {ton: t.ton, tch: t.tch, capa: TEMAS.tchEst.t}; cambiarEscenario('opt'); return r; });
+  ok('estimado cuadra con el aforo', Math.abs(e.ton - g.glob.toneladas) < 1 && Math.abs(e.tch - g.glob.tch_ponderado) < 0.01, `${Math.round(e.ton)} t · ${e.tch.toFixed(2)}`);
+  ok('la capa sigue el escenario', e.capa === 'TCH estimado 26/27');
+
+  // Resumen: 5 pestañas completas, sin desborde
+  await p.evaluate(() => { mostrarTab('mas'); verMas('panorama'); }); await espera(400);
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('.mas-tabs button')].map(b => [b.textContent, b.scrollWidth > b.clientWidth + 1]));
+  ok('pestañas de Resumen en orden', tabs.map(t => t[0]).join('-').endsWith('Análisis-Zafra-Fincas-Renovación'), tabs.map(t => t[0]).join('-'));
+  ok('ninguna pestaña cortada', tabs.every(t => !t[1]));
+  for (const v of ['panorama', 'analisis', 'zafra', 'fincas', 'renov']) { await p.evaluate(v => verMas(v), v); await espera(300); ok(`Resumen · ${v} sin desborde lateral`, await desborde('#tabMas') <= 0); }
+
+  // Análisis: todas las agrupaciones y administración directa
+  const an = await p.evaluate(() => ANA_DIMS.map(d => [d[0], datosAna('', d[0]).filas.length]).concat([['AD', datosAna(AD, 'variedad').total.n]]));
+  ok('Análisis: las 6 agrupaciones tienen filas', an.slice(0, 6).every(x => x[1] > 0), an.map(x => x.join(':')).join(' '));
+  ok('Análisis: administración directa excluye Productores', await p.evaluate(() => datosAna(AD, 'variedad').total.n === lotesAforo().filter(l => l.zona !== '5-Productores').length));
+
+  // Mapa, capas y leyenda
+  await p.evaluate(() => mostrarTab('mapa'));
+  await p.tap('#btnCapas'); await espera(800);
+  await p.tap('#opColor input[value=zona]', {force: true}); await espera(900);
+  ok('la hoja de capas se cierra al elegir', await p.evaluate(() => S.colorear === 'zona' && !$('hoja').classList.contains('abierta')));
+  const ley = await p.evaluate(() => { setColorear('tchEst'); const col = temaLeyenda.filter(x => x.color).reduce((s, x) => s + x.ha, 0); return {suma: temaLeyenda.filter(x => x.color).reduce((s, x) => s + Math.round(x.ha / col * 100), 0), fuera: temaLeyenda.some(x => x.txt === 'Fuera de molienda')}; });
+  ok('leyenda: % de clases con color ≈ 100', Math.abs(ley.suma - 100) <= 2, ley.suma + ' %');
+  ok('leyenda: separa «Fuera de molienda»', ley.fuera);
+  await p.evaluate(() => leyPlegar(true)); await espera(300);
+  const ab = await p.evaluate(() => { setColorear('zona'); setColorear('tchEst'); leyPlegar(true); return !!document.querySelector('#leyenda .ley-ab'); });
+  ok('leyenda plegada ofrece el botón ⇄', ab);
+
+  // Tarjeta del lote
+  await p.evaluate(() => seleccionarLote('104', {zoom: true, full: false})); await espera(900);
+  const card = await p.evaluate(() => { const a = document.querySelector('#card .acciones .btn.pri').getBoundingClientRect(), n = $('nav').getBoundingClientRect(); return {franja: !!document.querySelector('#card .franja'), visible: a.bottom <= n.top + 1}; });
+  ok('tarjeta con franja ejecutiva', card.franja);
+  ok('«Registrar hallazgo» visible sin desplazar', card.visible);
+  await p.evaluate(() => { cardAlternar(); cerrarCard(true); seleccionarLote('104'); });
+  ok('tras cerrar la completa, el siguiente lote abre compacto', await p.evaluate(() => cardFull === false));
+  await p.evaluate(() => cerrarCard(true));
+
+  // Bitácora y Excel
+  await p.evaluate(() => { const now = Date.now(), b = {tablon: '', lat: '11.4795', lng: '-85.841', precision_m: 6, pos_fuente: 'gps', usuario: 'Prueba', photo_id: '', photo_name: '', photo_id2: ''};
+    obsGuardar([['104', 'Plaga', 'Alta'], ['104', 'Maleza', 'Media'], ['2801', 'Riego', 'Alta'], ['3801', 'Acceso', 'Baja']].map((a, i) => Object.assign({}, b, {id: 't' + i, codlote: a[0], categoria: a[1], severidad: a[2], nota: 'prueba', fecha_hora: new Date(now - i * 864e5).toISOString(), resuelto: false}))); mostrarTab('bitacora'); });
+  await espera(500);
+  await p.tap('.chips-fil button[data-sev=Alta]'); await espera(300);
+  ok('Bitácora: filtro por severidad', await p.evaluate(() => document.querySelectorAll('#bitLista .desliza').length === 2));
+  ok('Bitácora sin desborde lateral', await desborde('#tabBitacora') <= 0);
+  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()]]) {
+    const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}).catch(() => null), p.evaluate(fn)]);
+    let okx = false; if (dl) { const f = await dl.path(); const b = fs.readFileSync(f); okx = b[0] === 0x50 && b[1] === 0x4b && /\.xlsx$/.test(dl.suggestedFilename()); }
+    ok(`Excel de ${nom}`, okx, dl ? dl.suggestedFilename() : 'sin descarga');
+  }
+
+  // Modo vuelo (lecturas simuladas)
+  const v = await p.evaluate(async () => { const esp = ms => new Promise(r => setTimeout(r, ms)); let t = Date.now(); const c0 = centroideLote(LOTES['104']);
+    const lee = (lat, lng, alt, sp, h) => alPosicion({coords: {latitude: lat, longitude: lng, accuracy: 6, altitude: alt, altitudeAccuracy: 10, speed: sp, heading: h}, timestamp: t += 1500});
+    for (let i = 0; i < 5; i++) { lee(c0[0], c0[1], 62, 0, null); await esp(20); }
+    mostrarTab('mapa'); activarVuelo(true); let lat = c0[0] - .004, lng = c0[1] - .004;
+    for (let i = 0; i < 30; i++) { lat += 45 * Math.cos(.78) / 111320; lng += 45 * Math.sin(.78) / (111320 * Math.cos(lat * Math.PI / 180)); lee(lat, lng, 300, 45, 45); if (i === 15) marcarDesdeAire(); await esp(30); }
+    const r = {h: alturaVuelo(), pts: VUELO_REG.pts.length, marcas: VUELO_REG.marcas.length};
+    activarVuelo(false); await esp(300); r.cierre = $('hojaTitulo').textContent; r.guardado = VUELOS.length > 0; cerrarHoja(); return r; });
+  ok('vuelo: altura sobre el despegue', v.h > 200 && v.h < 260, Math.round(v.h) + ' m');
+  ok('vuelo: graba recorrido y marca', v.pts > 10 && v.marcas === 1);
+  ok('vuelo: resumen al aterrizar y guardado', v.cierre === 'Vuelo finalizado' && v.guardado);
+
+  // Administración con PIN
+  await p.evaluate(() => mostrarTab('ajustes')); await espera(400);
+  ok('administración bloqueada sin PIN', await p.evaluate(() => !document.querySelector('#tabAjustes a[href*="Plantilla"]') && !!document.querySelector('.aj-admin.cerrada')));
+
+  ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+(async () => {
+  const srv = await servidor(), nav = await chromium.launch();
+  const confs = [{nombre: 'Pixel 7', disp: 'Pixel 7'}];
+  if (!process.argv.includes('--rapido')) confs.push({nombre: 'iPhone SE (320 px)', disp: 'iPhone SE', viewport: {width: 320, height: 568}});
+  try { for (const c of confs) await suite(nav, c.disp, c); }
+  catch (e) { fallas++; console.log('  ✗ FALLA inesperada: ' + e.message); }
+  await nav.close(); srv.close();
+  console.log(`\n${total - fallas} de ${total} comprobaciones OK${fallas ? ` · ${fallas} FALLA(S)` : ''}`);
+  process.exit(fallas ? 1 : 0);
+})();
