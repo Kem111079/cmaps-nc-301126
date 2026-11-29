@@ -2,14 +2,14 @@
    - Aplicación: se sirve desde caché al instante y se refresca en segundo plano.
    - data/: no se toca aquí; la app administra su propia copia y solo descarga cuando cambia la versión.
    - Mapa base: caché aparte con tope, para que nunca desplace a los polígonos. */
-const VERSION = 'v271126q';
+const VERSION = 'v291126a';
 const SHELL = 'casur-maps-shell-' + VERSION;
 const TILES = 'casur-tiles-v1';
 const TILES_MAX = 2500;
 const CORE = ['./', './index.html', './styles.css', './manifest.json', './offline.html',
   './js/core.js', './js/map.js', './js/gps.js', './js/field.js',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
-  './assets/logo_casur.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
+  './assets/logo_casur.png', './icons/app-180.png', './icons/app-192.png', './icons/app-512.png', './icons/app-maskable-512.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);

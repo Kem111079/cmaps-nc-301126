@@ -1,5 +1,9 @@
 # Cambios
 
+## V291126A · 29-nov-2026 · Nuevo ícono de inicio
+- Ícono del teléfono renovado (acabado metálico 3D): la C plateada, el campo verde y el pin dorado con sus anillos, sobre azul petróleo a sangre, sin recuadro blanco ni relieve en el borde. Versión adaptable para Android incluida.
+- Dentro de la app se mantiene el logo original de CASUR.
+
 ## V271126Q · 27-nov-2026 · N.º de corte agrupado
 - En Análisis y su Excel, los cortes del 6.º en adelante se agrupan en **«+5 cortes»** (como en la capa Plantillas y socas): Plantilla, Corte 2, 3, 4, 5 y +5 cortes.
 
