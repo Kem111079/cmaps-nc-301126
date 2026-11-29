@@ -4,6 +4,7 @@
 - **Selector de escenario** (Optimista | Estimado) arriba de Resumen y en Ajustes. Arranca en **Optimista** para todos; se recuerda en cada teléfono.
 - Toda la app sigue el escenario elegido: Panorama (597,888 t · 65.7 t/ha en optimista), Zafra, Fincas, Análisis, Renovación (ganancia esperada con el optimista), capa del mapa («TCH optimista 26/27»), semáforo y franja de la tarjeta, «Ver en el mapa» y listas.
 - La tarjeta del lote muestra el TCH del escenario como cifra principal y el del otro escenario al lado; en «Más», las toneladas de ambos.
+- Pestañas de Resumen en el orden Panorama · Análisis · Zafra · Fincas · Renovación; las cinco caben completas en cualquier teléfono (sin cortar «Renovación»).
 - Los Excel traen siempre las dos columnas (optimista y estimado) y dicen el escenario en el título. Si a un lote le faltara el optimista, se usa su estimado.
 
 ## V291126A · 29-nov-2026 · Nuevo ícono de inicio

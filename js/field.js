@@ -933,7 +933,7 @@ const AFORO_TOP = 10; // filas del resumen a la vista (las de más toneladas); e
 const AFORO_GRUPOS = [['hacienda', 'Finca'], ['zona', 'Zona'], ['finca', 'Finca y tenencia']];
 /* Resumen por bloques (pestañas internas): Panorama · Zafra · Fincas · Renovación. Recuerda la última.
    En tableta horizontal, Panorama queda fijo a la izquierda y la pestaña elegida a la derecha. */
-const MAS_VISTAS = [['panorama', 'Panorama'], ['zafra', 'Zafra'], ['fincas', 'Fincas'], ['analisis', 'Análisis'], ['renov', 'Renovación']];
+const MAS_VISTAS = [['panorama', 'Panorama'], ['analisis', 'Análisis'], ['zafra', 'Zafra'], ['fincas', 'Fincas'], ['renov', 'Renovación']];
 let masVista = (() => { try { return localStorage.getItem('casur_mas_vista') || 'panorama'; } catch (_) { return 'panorama'; } })();
 let aforoAbierta = false;
 const masAncho = () => window.matchMedia('(min-width:1000px)').matches;
@@ -953,13 +953,13 @@ function aforoHtml() {
 function renderMas() {
   const P = ejecutivoPartes(), ancho = masAncho();
   let v = MAS_VISTAS.some(x => x[0] === masVista) ? masVista : 'panorama';
-  if (ancho && v === 'panorama') v = 'zafra'; // en tableta Panorama ya está fijo a la izquierda
+  if (ancho && v === 'panorama') v = 'analisis'; // en tableta Panorama ya está fijo a la izquierda
   const tabs = MAS_VISTAS.filter(x => !(ancho && x[0] === 'panorama'));
   const cuerpo = v === 'panorama' ? P.panorama : v === 'zafra' ? P.zafra : v === 'fincas' ? P.ranking + aforoHtml() : v === 'analisis' ? analisisHtml() : '<div id="renovBox"></div>';
   $('tabMas').innerHTML = `<div class="marca"><img src="./assets/logo_casur.png" alt="CASUR"><div><b>CASUR Maps</b><span>Departamento de Negocios de Caña</span></div></div>
     <div class="esc-sel" role="group" aria-label="Escenario de producción"><span>Escenario</span>${[['opt', 'Optimista'], ['est', 'Estimado']].map(([k, t]) => `<button type="button" class="${(k === 'opt') === esOpt() ? 'activo' : ''}" aria-pressed="${(k === 'opt') === esOpt()}" onclick="cambiarEscenario('${k}')">${t}</button>`).join('')}</div>
     <div class="mas-grid">${ancho ? `<div class="mas-c1">${P.panorama}</div>` : ''}<div class="mas-c2">
-    <div class="mas-tabs" role="tablist" aria-label="Bloques del resumen">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x[0] === v}" class="${x[0] === v ? 'activo' : ''}" onclick="verMas('${x[0]}')">${x[1]}</button>`).join('')}</div>
+    <div class="mas-tabs" role="tablist" aria-label="Bloques del resumen" style="--n:${tabs.length}">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x[0] === v}" class="${x[0] === v ? 'activo' : ''}" onclick="verMas('${x[0]}')">${x[1]}</button>`).join('')}</div>
     <div class="mas-cuerpo" role="tabpanel">${cuerpo}</div></div></div>`;
   if (v === 'renov') pintarRenovBox();
   if (v === 'analisis') enlazarAnalisis();
