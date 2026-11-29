@@ -690,3 +690,13 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .mas-tabs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .mas-tabs::-webkit-scrollbar{display:none}
 .mas-tabs button{flex:1 0 auto;padding:0 10px}
+
+/* Selector de escenario (Resumen) */
+.esc-sel{display:flex;align-items:center;gap:6px;margin:0 auto 10px;padding:4px;border-radius:14px;background:var(--fondo);border:1px solid var(--linea);width:fit-content;max-width:100%}
+.esc-sel span{font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2);padding:0 6px 0 8px}
+.esc-sel button{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:transparent;color:var(--texto);font-weight:800;font-size:calc(14px * var(--esc))}
+.esc-sel button.activo{background:var(--pri);color:var(--pri-t)}
+/* Pestañas de Resumen: las 5 caben siempre, sin desplazar ni cortar texto */
+.mas-tabs{display:grid;grid-template-columns:repeat(var(--n,5),auto);gap:3px;padding:4px;overflow:visible}
+.mas-tabs button{flex:none;min-width:0;padding:0 2px;font-size:clamp(11px,3.25vw,calc(14px * min(var(--esc),1.1)));letter-spacing:-.01em;overflow:visible;text-overflow:clip}
+@media (min-width:600px){.mas-tabs button{padding:0 10px}}

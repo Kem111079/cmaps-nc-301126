@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V291126A';
+const APP_VERSION = 'V291126B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -163,7 +163,7 @@ function vibrar(ms = 60) { if (S.vibrar && navigator.vibrate && !(typeof VUELO !
 const AJUSTES_KEY = 'casur_maps_ajustes_v2';
 const S = Object.assign({
   tecnico: '', gpsPerfil: 'vehiculo', tema: 'campo', pantalla: true, vibrar: true,
-  colorear: 'ninguno', etiquetas: true, base: 'claro', selModo: 'lote', orientacion: 'rumbo', gpsAuto: true, verRegistros: true, letra: 'normal', tableroAbrir: false, giro: 'suave', etqNc: true
+  colorear: 'ninguno', etiquetas: true, base: 'claro', selModo: 'lote', orientacion: 'rumbo', gpsAuto: true, verRegistros: true, letra: 'normal', tableroAbrir: false, giro: 'suave', etqNc: true, escenario: 'opt'
 }, leerLS(AJUSTES_KEY, {}));
 if (!('giro' in leerLS(AJUSTES_KEY, {})) && S.orientacion === 'norte') S.giro = 'sin'; // quien ya usaba norte arriba lo conserva
 S.orientacion = S.giro === 'sin' ? 'norte' : 'rumbo';
@@ -532,7 +532,7 @@ function construirLotes(geo, metricas, cortes, renov) {
     if (b) l.bbox = l.bbox ? [Math.min(l.bbox[0], b[0]), Math.min(l.bbox[1], b[1]), Math.max(l.bbox[2], b[2]), Math.max(l.bbox[3], b[3])] : b.slice();
   });
   Object.keys(M).forEach(cod => { if (!LOTES[cod]) nuevo(cod, M[cod]); });
-  calcularSemanas(); calcularRenovacion();
+  aplicarEscenario(false); calcularSemanas(); calcularRenovacion();
   Object.values(LOTES).forEach(l => {
     l.area = l.areaAforo !== null && l.areaAforo > 0 ? l.areaAforo : l.areaShape;
     l.principal = l.feats.slice().sort((a, b) => (b.properties.Area_Ha || 0) - (a.properties.Area_Ha || 0))[0] || null;
@@ -648,6 +648,38 @@ function estadoLote(l) {
   return {cls: 'bien', txt: 'Sin alertas', det: 'Sin alertas con los datos disponibles' + origen};
 }
 
+/* ── Escenario de producción: optimista (principal) o estimado. ──
+   Cada lote guarda los dos valores del aforo (tchEstN/tonEstN y tchOptN/tonOptN); tchEst/tonEst toman el del escenario
+   elegido, así toda la app (capa, semáforo, renovación, resumen, análisis) lo sigue sin cambios. Si a un lote le falta
+   el optimista, usa su estimado (optFalta). */
+const esOpt = () => S.escenario !== 'est';
+const escNom = () => esOpt() ? 'optimista' : 'estimado';
+const escNomPl = () => esOpt() ? 'optimistas' : 'estimadas';
+const tchTit = () => `TCH ${escNom()} 26/27`;
+const tonTit = () => `Toneladas ${escNomPl()}`;
+function aplicarEscenario(refrescar = true) {
+  const opt = esOpt();
+  Object.values(LOTES).forEach(l => {
+    if (l.tchEstN === undefined) { l.tchEstN = l.tchEst; l.tonEstN = l.tonEst; l.tchOptN = l.tchOpt; l.tonOptN = l.tonOpt; }
+    const hayOpt = l.tchOptN > 0;
+    l.optFalta = opt && !hayOpt && l.tchEstN > 0;
+    l.tchEst = opt && hayOpt ? l.tchOptN : l.tchEstN;
+    l.tonEst = opt && hayOpt ? (l.tonOptN > 0 ? l.tonOptN : l.tchOptN * (l.areaAforo || 0)) : l.tonEstN;
+  });
+  if (!refrescar) return;
+  calcularRenovacion();
+  if (typeof prepararTema === 'function' && typeof capaLotes !== 'undefined' && capaLotes) { prepararTema(); restilar(); pintarLeyenda(); }
+  if (typeof selCod !== 'undefined' && selCod) renderCard();
+  const t = document.body.dataset.tab; if (t === 'mas') renderMas(); if (t === 'ajustes') renderAjustes();
+}
+function cambiarEscenario(v) {
+  if ((v === 'est') === !esOpt()) return;
+  S.escenario = v; guardarAjustes(); aplicarEscenario();
+  toast(`Escenario ${escNom()}: ${v === 'est' ? 'aforo estimado' : 'aforo optimista'} en toda la app.`, {tipo: 'bien', ms: 3500});
+}
+/* Totales del aforo (aforo_resumen) según el escenario. */
+const resEsc = x => !x ? {} : esOpt() && x.toneladas_opt ? {area: x.area_ha, ton: x.toneladas_opt, tch: x.tch_opt_ponderado} : {area: x.area_ha, ton: x.toneladas, tch: x.tch_ponderado};
+
 /* Semáforo integral del lote para la tarjeta: junta el TCH estimado 26/27, su cambio frente a 25/26, la fecha de
    corte y los datos a validar. Devuelve el color, una palabra y los motivos (el primero es el principal). */
 function semaforoLote(l) {
@@ -655,11 +687,11 @@ function semaforoLote(l) {
   if (esSinCana(l)) return {cls: 'neutro', txt: 'Sin caña', motivos: ['Lote sin caña: no se estima producción']};
   if (corteVencido(l)) m.push(['mal', `Fecha de corte vencida (${fechaCorta(l.fProg)})`]);
   const est = esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, prev = l.tchPrev > 0 ? l.tchPrev : null;
-  if (est !== null && estValidar(l)) m.push(['medio', `TCH estimado ${nfTch.format(est)} t/ha a validar (posible dato provisional)`]);
+  if (est !== null && estValidar(l)) m.push(['medio', `TCH ${escNom()} ${nfTch.format(est)} t/ha a validar (posible dato provisional)`]);
   else if (est !== null) {
-    if (est < 40) m.push(['mal', `TCH estimado ${nfTch.format(est)} t/ha, bajo 40`]);
-    else if (est < 55) m.push(['medio', `TCH estimado ${nfTch.format(est)} t/ha, entre 40 y 55`]);
-    else ok.push(est >= 70 ? 'TCH estimado sobre 70 t/ha' : 'TCH estimado entre 55 y 70 t/ha');
+    if (est < 40) m.push(['mal', `TCH ${escNom()} ${nfTch.format(est)} t/ha, bajo 40`]);
+    else if (est < 55) m.push(['medio', `TCH ${escNom()} ${nfTch.format(est)} t/ha, entre 40 y 55`]);
+    else ok.push(est >= 70 ? `TCH ${escNom()} sobre 70 t/ha` : `TCH ${escNom()} entre 55 y 70 t/ha`);
     if (prev !== null) { const d = (est - prev) / prev;
       if (d <= -0.2) m.push([est < 55 ? 'mal' : 'medio', `Baja ${nf0.format(-d * 100)} % frente a 25/26 (${nfTch.format(prev)} t/ha)`]);
       else if (d <= -0.1) m.push(['medio', `Baja ${nf0.format(-d * 100)} % frente a 25/26 (${nfTch.format(prev)} t/ha)`]);
