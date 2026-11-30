@@ -1041,8 +1041,17 @@ async function abrirPanelUsuarios(clave) {
     $('hojaBody').innerHTML = `<div class="nota est-mal">${ico('alert')} No se pudo consultar: ${esc(navigator.onLine ? e.message : 'sin internet')}.</div><button type="button" class="btn sec ancho" onclick="abrirPanelUsuarios()">${ico('rotate')} Reintentar</button>`; return;
   }
   try { localStorage.setItem(CLAVE_PANEL, clave); } catch (_) {}
-  pintarPanelUsuarios(filas || []);
+  let hist = []; try { hist = await nubeRpc('panel_aperturas', {p_clave: clave}) || []; } catch (_) {}
+  pintarPanelUsuarios(filas || [], hist);
 }
+async function bloquearTelefono(id, bloquear) {
+  const f = (_panelFilas || []).find(x => x.id === id), nom = f && f.tecnico || 'este teléfono';
+  if (!await preguntar(bloquear ? `¿Suspender el acceso de ${nom}?` : `¿Devolver el acceso a ${nom}?`, bloquear ? 'La próxima vez que abra la app con internet verá «Acceso suspendido» y se borrará su copia de los datos.' : 'La próxima vez que abra la app con internet volverá a funcionar.', bloquear ? 'Suspender' : 'Devolver acceso', 'Cancelar')) return;
+  let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+  try { await nubeRpc('admin_bloquear', {p_clave: clave, p_id: id, p_bloquear: bloquear}); toast(bloquear ? `Acceso suspendido: ${nom}.` : `Acceso devuelto: ${nom}.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+  catch (e) { toast('No se pudo: ' + e.message + (/admin_bloquear|function/i.test(e.message) ? ' (falta ejecutar el script v2 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
+}
+let _panelFilas = [];
 function pedirClavePanel(error = '') {
   abrirHoja('Usuarios de la app', `<form id="panForm" autocomplete="off">
     <label class="campo">Clave del panel (la que puso en Supabase)<input id="panClave" type="password" autocomplete="off" enterkeyhint="go"></label>
@@ -1051,21 +1060,26 @@ function pedirClavePanel(error = '') {
   setTimeout(() => { const i = $('panClave'); if (i) i.focus(); }, 250);
   $('panForm').addEventListener('submit', e => { e.preventDefault(); const v = $('panClave').value.trim(); if (v) abrirPanelUsuarios(v); });
 }
-function pintarPanelUsuarios(filas) {
+function pintarPanelUsuarios(filas, hist = []) {
+  _panelFilas = filas;
   const ahora = Date.now(), t = f => new Date(f.ultima).getTime(), hoy = hoyLocal().getTime();
   const online = filas.filter(f => ahora - t(f) < EN_LINEA_MS), inst = filas.filter(f => f.instalada);
   const dia = filas.filter(f => t(f) >= hoy), sem = filas.filter(f => ahora - t(f) < 7 * 864e5);
   const hace = ms => ms < 60000 ? 'ahora' : ms < 3600000 ? `hace ${Math.round(ms / 60000)} min` : ms < 864e5 ? `hace ${Math.round(ms / 3600000)} h` : `hace ${Math.round(ms / 864e5)} d`;
   const porVer = {}; filas.forEach(f => { porVer[f.version] = (porVer[f.version] || 0) + 1; });
+  const nuevos = filas.filter(f => new Date(f.primera).getTime() >= hoy), sinNom = filas.filter(f => !f.tecnico), bloq = filas.filter(f => f.bloqueado);
+  const maxH = Math.max(1, ...hist.map(h => Number(h.telefonos))), dd = d => { const x = new Date(d + 'T12:00:00'); return x.getDate() + ' ' + MES_CORTO[x.getMonth()]; };
+  const histHtml = hist.length ? `<h4>Teléfonos activos por día (30 días)</h4><div class="hist-us" role="img" aria-label="Teléfonos activos por día">${hist.map(h => `<div title="${dd(h.dia)}: ${h.telefonos} teléfonos · ${h.aperturas} aperturas"><i style="height:${(Number(h.telefonos) / maxH * 100).toFixed(0)}%"></i></div>`).join('')}</div><p class="pie">${dd(hist[0].dia)} → ${dd(hist[hist.length - 1].dia)} · máximo ${maxH} teléfonos en un día</p>` : '';
   $('hojaBody').innerHTML = `
     <div class="cifras c4">${cifra('En línea ahora', nf0.format(online.length), online.length ? 'c-est' : '')}${cifra('Con la app instalada', nf0.format(inst.length))}${cifra('Activos hoy', nf0.format(dia.length))}${cifra('Últimos 7 días', nf0.format(sem.length), '', `<small class="kpi-d">${nf0.format(filas.length)} en total</small>`)}</div>
-    <p class="pie">En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
+    <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS; return `<div class="fila-us${on ? ' on' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}</b><small>${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em></div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    ${histHtml}
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" aria-label="${f.bloqueado ? 'Devolver acceso' : 'Suspender acceso'}">${ico(f.bloqueado ? 'unlock' : 'lock')}</button>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
-      cols: [{t: 'Técnico', w: 24}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 11}, {t: 'Id del teléfono', w: 38}],
-      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', f.id])};
+      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Id del teléfono', w: 38}],
+      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', f.id])};
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
@@ -1098,6 +1112,7 @@ function renderAjustes() {
     <section class="aj-tarjeta" aria-labelledby="ajPerTit">
       <h3 id="ajPerTit">${ico('edit')} Mis preferencias</h3>
       <label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
+      <label class="campo">Cargo o zona<input id="ajCargo" type="text" value="${esc(S.cargo || '')}" placeholder="Opcional"></label>
       <label class="campo">Escenario de producción${sel('ajEsc', [['opt', 'Optimista (principal)'], ['est', 'Estimado']], esOpt() ? 'opt' : 'est')}</label>
       <label class="campo">Tamaño de letra${sel('ajLetra', [['normal', 'Normal'], ['grande', 'Grande'], ['muygrande', 'Muy grande']], S.letra || 'normal')}</label>
       <label class="campo">Colores de pantalla${selA('ajTema', S.tema)}</label>
@@ -1126,7 +1141,8 @@ function renderAjustes() {
       ${nubeLista() ? `<div class="acciones"><button type="button" class="btn pri" onclick="abrirPanelUsuarios()">${ico('chart')} Usuarios de la app</button></div>` : ''}
       <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>
     </details>`}`;
-  $('ajTec').addEventListener('change', e => { S.tecnico = e.target.value.trim(); guardarAjustes(); });
+  $('ajTec').addEventListener('change', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
+  $('ajCargo').addEventListener('change', e => { S.cargo = e.target.value.trim().slice(0, 60); guardarAjustes(); latido(false); });
   $('ajEsc').addEventListener('change', e => cambiarEscenario(e.target.value));
   $('ajGps').addEventListener('change', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
   $('ajTema').addEventListener('change', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });
@@ -1255,6 +1271,8 @@ function abrirTablero(forzar) {
 /* ── Arranque ── */
 async function iniciar() {
   aplicarTema(); document.body.dataset.tab = 'mapa';
+  if (estaBloqueado()) { $('loader').hidden = true; pantallaBloqueo(); registrarSW(); iniciarLatidos(); return; } // sigue avisando: si lo desbloquean, se recupera sola
+  if (!String(S.tecnico || '').trim()) { $('loader').hidden = true; await pedirRegistro(); $('loader').hidden = false; }
   try {
     setLoader('Abriendo datos…');
     const d = await cargarDatos();
@@ -1352,6 +1370,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se muestran al actualizar y desde Ajustes). */
 const NOVEDADES = [
+  ['Registro de usuarios', 'Al abrir la app por primera vez se registra el nombre del usuario; el administrador ve quién la usa y puede suspender el acceso de un teléfono.'],
   ['Escenario optimista', 'Toda la app muestra el aforo optimista como principal; el estimado queda a un toque en Resumen o en Ajustes.'],
   ['Análisis del aforo', 'Nueva pestaña en Resumen: TCH ponderado por variedad, riego, mes, tenencia, n.º de corte o administración; global, administración directa o por zona; con Excel listo para la junta.'],
   ['Modo vuelo', 'Para helicóptero: altura, velocidad, rumbo y el lote debajo; mapa que se adelanta al rumbo. Active «Preparar vuelo» antes de despegar. Graba el recorrido, marca lotes desde el aire y al aterrizar da el resumen.'],

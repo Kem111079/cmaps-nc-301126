@@ -1,5 +1,11 @@
 # Cambios
 
+## V301126C · 30-nov-2026 · Registro obligatorio y suspensión de teléfonos
+- **Registro obligatorio:** la primera vez que se abre la app pide «Nombre y apellido» (y cargo o zona, opcional); sin eso no muestra el mapa ni los datos. El nombre no se puede dejar vacío en Ajustes.
+- **Suspender un teléfono** desde Usuarios de la app: al abrirla con internet ve «Acceso suspendido» y se borra su copia de los datos; queda suspendido aun sin internet. «Devolver acceso» lo recupera solo.
+- **Panel:** nuevos hoy, sin nombre, suspendidos, cargo de cada usuario y gráfico de teléfonos activos por día (30 días).
+- Requiere ejecutar `docs/supabase_v2_registro_bloqueo.sql` en Supabase.
+
 ## V301126B · 30-nov-2026 · Usuarios de la app (administrador)
 - Cada teléfono avisa de forma anónima al abrir la app y cada 2 minutos mientras está a la vista: si está instalada, equipo, versión, escenario y el nombre puesto en Ajustes. No se envía la ubicación.
 - En Ajustes → Administración (PIN) → **Usuarios de la app** (con la clave del panel): en línea ahora, con la app instalada, activos hoy y en 7 días, versiones en uso y la lista de teléfonos con la última vez que la abrieron; descarga en Excel.
