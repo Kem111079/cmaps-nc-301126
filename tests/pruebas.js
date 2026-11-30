@@ -77,6 +77,7 @@ async function suite(nav, disp, extra) {
   // Mapa, capas y leyenda
   await p.evaluate(() => mostrarTab('mapa'));
   await p.tap('#btnCapas'); await espera(800);
+  await p.evaluate(() => document.querySelector('#opColor input[value=zona]').closest('label').scrollIntoView({block: 'center'})); await espera(300);
   await p.tap('#opColor input[value=zona]', {force: true}); await espera(900);
   ok('la hoja de capas se cierra al elegir', await p.evaluate(() => S.colorear === 'zona' && !$('hoja').classList.contains('abierta')));
   const ley = await p.evaluate(() => { setColorear('tchEst'); const col = temaLeyenda.filter(x => x.color).reduce((s, x) => s + x.ha, 0); return {suma: temaLeyenda.filter(x => x.color).reduce((s, x) => s + Math.round(x.ha / col * 100), 0), fuera: temaLeyenda.some(x => x.txt === 'Fuera de molienda')}; });
