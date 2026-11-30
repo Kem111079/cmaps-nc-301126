@@ -1,5 +1,10 @@
 # Cambios
 
+## V301126D · 30-nov-2026 · Acceso directo del administrador
+- Botón **Usuarios** en la barra principal, entre Resumen y Ajustes, solo en el teléfono del administrador (PIN desbloqueado), con el número de usuarios en línea.
+- En el panel: «este teléfono» marca el suyo y un botón de papelera quita un teléfono de la lista (requiere `docs/supabase_v3_limpieza.sql`).
+- Las pruebas automáticas ya no se registran como usuarios: la app no avisa cuando la controla un programa y las pruebas bloquean Supabase.
+
 ## V301126C · 30-nov-2026 · Registro obligatorio y suspensión de teléfonos
 - **Registro obligatorio:** la primera vez que se abre la app pide «Nombre y apellido» (y cargo o zona, opcional); sin eso no muestra el mapa ni los datos. El nombre no se puede dejar vacío en Ajustes.
 - **Suspender un teléfono** desde Usuarios de la app: al abrirla con internet ve «Acceso suspendido» y se borra su copia de los datos; queda suspendido aun sin internet. «Devolver acceso» lo recupera solo.
