@@ -1,5 +1,8 @@
 # Cambios
 
+## V301126F · 30-nov-2026 · Cierre siempre a mano en la tarjeta completa
+- Al bajar en la tarjeta completa aparece una barra delgada fija con el lote, la finca y la X. Mientras se desliza, la barra queda esmerilada y la X atenuada (sigue cerrando si se toca); al dejar de mover vuelve a verse sólida.
+
 ## V301126E · 30-nov-2026 · Tarjeta del lote más ordenada
 - Las cuatro casillas (Zafra 25/26 · Optimista 26/27 · Estimado 26/27 · Edad) tienen etiquetas cortas de alto fijo, las cifras en la misma línea y la unidad debajo.
 - El histórico pasa a una franja propia, siempre visible: línea de todas las zafras con el máximo (verde) y el mínimo (rojo) marcados con su valor, y «primero → último t/ha».

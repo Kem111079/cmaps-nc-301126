@@ -772,3 +772,15 @@ body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
   .card.peek{max-height:min(calc(100% - 64px - var(--sat)),76%)}
 }
 @media (max-width:359px){.hist-tira{grid-template-columns:1fr auto}.hist-tira>span{display:none}}
+/* Tarjeta completa: barra delgada fija con el lote y la X */
+.card-pega{position:sticky;top:0;z-index:5;height:0;margin:0 -14px;overflow:visible}
+.card-pega>div{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px 6px 16px;background:color-mix(in srgb,var(--sup) 97%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea);box-shadow:0 6px 14px -10px rgba(0,0,0,.35);transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .2s ease,opacity .25s ease,background .25s}
+.card-pega.ver>div{transform:none;opacity:1;pointer-events:auto}
+.card-pega b{font-size:calc(19px * var(--esc));font-weight:900;white-space:nowrap}
+.card-pega span{flex:1;min-width:0;color:var(--texto2);font-weight:700;font-size:calc(14px * var(--esc));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-pega .pega-x{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--sup2);color:var(--texto);display:grid;place-items:center;transition:opacity .25s}
+.card-pega .pega-x .ico{width:22px;height:22px}
+.card.moviendo .card-pega>div{background:color-mix(in srgb,var(--sup) 70%,transparent)}
+.card.moviendo .card-pega .pega-x{opacity:.4}
+.card.moviendo .card-pega b,.card.moviendo .card-pega span{opacity:.75}
+@media (prefers-reduced-motion:reduce){.card-pega>div{transition:none}}
