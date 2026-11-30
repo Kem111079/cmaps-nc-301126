@@ -1388,6 +1388,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se muestran al actualizar y desde Ajustes). */
 const NOVEDADES = [
+  ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],
   ['Registro de usuarios', 'Al abrir la app por primera vez se registra el nombre del usuario; el administrador ve quién la usa y puede suspender el acceso de un teléfono.'],
   ['Escenario optimista', 'Toda la app muestra el aforo optimista como principal; el estimado queda a un toque en Resumen o en Ajustes.'],
   ['Análisis del aforo', 'Nueva pestaña en Resumen: TCH ponderado por variedad, riego, mes, tenencia, n.º de corte o administración; global, administración directa o por zona; con Excel listo para la junta.'],

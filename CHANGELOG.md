@@ -1,5 +1,10 @@
 # Cambios
 
+## V301126E · 30-nov-2026 · Tarjeta del lote más ordenada
+- Las cuatro casillas (Zafra 25/26 · Optimista 26/27 · Estimado 26/27 · Edad) tienen etiquetas cortas de alto fijo, las cifras en la misma línea y la unidad debajo.
+- El histórico pasa a una franja propia, siempre visible: línea de todas las zafras con el máximo (verde) y el mínimo (rojo) marcados con su valor, y «primero → último t/ha».
+- Botones «Registrar hallazgo» y «Más» más bajos (44 px), en una línea. Fecha de corte en la franja abreviada: «corte 07 ene · S1».
+
 ## V301126D · 30-nov-2026 · Acceso directo del administrador
 - Botón **Usuarios** en la barra principal, entre Resumen y Ajustes, solo en el teléfono del administrador (PIN desbloqueado), con el número de usuarios en línea.
 - En el panel: «este teléfono» marca el suyo y un botón de papelera quita un teléfono de la lista (requiere `docs/supabase_v3_limpieza.sql`).

@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126D';
+const APP_VERSION = 'V301126E';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -119,6 +119,8 @@ function parseISO(s) {
   const d = new Date(p[0], p[1] - 1, p[2]);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+function fechaCortaDM(iso) { const d = parseISO(iso); return d ? `${String(d.getDate()).padStart(2, '0')} ${MES_CORTO_C[d.getMonth()]}` : '—'; }
+const MES_CORTO_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function fechaCorta(iso) { const d = parseISO(iso); return d ? d.toLocaleDateString('es-NI', {day: '2-digit', month: 'short', year: 'numeric'}) : '—'; }
 function diasDesde(iso) { const d = parseISO(iso); return d ? Math.max(0, Math.round((hoyLocal() - d) / 86400000)) : null; }
 function fmtDur(ms) { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : (m ? `${m} min` : `${s} s`); }
