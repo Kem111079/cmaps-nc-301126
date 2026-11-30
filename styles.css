@@ -732,3 +732,10 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .fila-us .chip{font-size:11px;padding:1px 7px;vertical-align:2px}
 .hist-us{display:flex;align-items:flex-end;gap:2px;height:70px;padding:4px 0;border-bottom:1px solid var(--linea)}
 .hist-us div{flex:1;height:100%;display:flex;align-items:flex-end}.hist-us i{display:block;width:100%;background:var(--azul);border-radius:3px 3px 0 0;min-height:2px}
+
+/* Barra principal con el acceso del administrador (6 botones) */
+body.nav-admin #nav{grid-template-columns:repeat(6,1fr)}
+body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
+@media (max-width:379px){body.nav-admin #nav button span{font-size:10.5px;letter-spacing:-.02em}body.nav-admin #nav svg{width:24px;height:24px}}
+@media (min-width:1000px) and (min-aspect-ratio:5/4){body.nav-admin #nav{grid-template-columns:1fr;grid-template-rows:repeat(6,76px)}}
+.insignia.en-linea{background:var(--bien)}

@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126C';
+const APP_VERSION = 'V301126D';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -36,7 +36,7 @@ function plataforma() {
 }
 let _latidoT = null;
 async function latido(apertura = false) {
-  if (!nubeLista() || !navigator.onLine || document.visibilityState === 'hidden') return;
+  if (!nubeLista() || !navigator.onLine || document.visibilityState === 'hidden' || navigator.webdriver) return; // las pruebas automáticas no cuentan como usuarios
   const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const base = {p_id: idDispositivo(), p_tecnico: S.tecnico || null, p_instalada: inst, p_version: APP_VERSION, p_plataforma: plataforma(), p_escenario: S.escenario || 'opt', p_apertura: apertura};
   try {

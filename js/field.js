@@ -1019,7 +1019,7 @@ function pedirPinAdmin() {
     const h = await hashPin(inp.value);
     if (h && h === ADMIN_HASH) {
       _pinFallos = 0; try { localStorage.setItem(ADMIN_KEY, String(Date.now() + ADMIN_DIAS * 86400000)); } catch (_) {}
-      _adminAbrir = true; cerrarHoja(); renderAjustes(); toast('Administración desbloqueada en este equipo por 30 días.', {tipo: 'bien'});
+      _adminAbrir = true; cerrarHoja(); renderAjustes(); pintarNavAdmin(); toast('Administración desbloqueada en este equipo por 30 días.', {tipo: 'bien'});
       const d = document.querySelector('#tabAjustes .aj-admin'); if (d) d.scrollIntoView({block: 'start', behavior: 'smooth'});
     } else {
       _pinFallos++; if (_pinFallos >= 5) { _pinEspera = Date.now() + 5 * 60000; _pinFallos = 0; fallo('PIN incorrecto. Bloqueado 5 minutos.'); } else fallo(`PIN incorrecto (${_pinFallos} de 5).`);
@@ -1052,6 +1052,23 @@ async function bloquearTelefono(id, bloquear) {
   catch (e) { toast('No se pudo: ' + e.message + (/admin_bloquear|function/i.test(e.message) ? ' (falta ejecutar el script v2 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
 }
 let _panelFilas = [];
+/* Acceso directo del administrador en la barra principal (solo en su teléfono: PIN desbloqueado), con los usuarios en línea. */
+let _admT = null;
+function pintarNavAdmin() {
+  const b = $('navAdmin'); if (!b) return;
+  const on = nubeLista() && adminOk(); b.hidden = !on; document.body.classList.toggle('nav-admin', on);
+  clearInterval(_admT); if (!on) return;
+  const contar = async () => { let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {} const ins = $('insigniaAdm'); if (!clave || !ins || !navigator.onLine) { if (ins) ins.hidden = true; return; }
+    try { const f = await nubeRpc('panel_dispositivos', {p_clave: clave}, 8000); const n = (f || []).filter(x => Date.now() - new Date(x.ultima).getTime() < EN_LINEA_MS).length; ins.textContent = n; ins.hidden = !n; ins.title = n + ' en línea'; } catch (_) {} };
+  contar(); _admT = setInterval(contar, 120000);
+}
+async function borrarTelefono(id) {
+  const f = (_panelFilas || []).find(x => x.id === id), nom = f && f.tecnico || 'Sin nombre';
+  if (!await preguntar(`¿Quitar a ${nom} de la lista?`, 'Se borra su registro y su historial. Si vuelve a abrir la app, aparecerá de nuevo como teléfono nuevo (para impedirle el acceso use «Suspender»).', 'Quitar', 'Cancelar')) return;
+  let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+  try { await nubeRpc('admin_borrar', {p_clave: clave, p_id: id}); toast(`${nom} quitado de la lista.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+  catch (e) { toast('No se pudo: ' + e.message + (/admin_borrar|function/i.test(e.message) ? ' (falta ejecutar el script v3 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
+}
 function pedirClavePanel(error = '') {
   abrirHoja('Usuarios de la app', `<form id="panForm" autocomplete="off">
     <label class="campo">Clave del panel (la que puso en Supabase)<input id="panClave" type="password" autocomplete="off" enterkeyhint="go"></label>
@@ -1075,7 +1092,7 @@ function pintarPanelUsuarios(filas, hist = []) {
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
     ${histHtml}
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" aria-label="${f.bloqueado ? 'Devolver acceso' : 'Suspender acceso'}">${ico(f.bloqueado ? 'unlock' : 'lock')}</button>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" aria-label="${f.bloqueado ? 'Devolver acceso' : 'Suspender acceso'}">${ico(f.bloqueado ? 'unlock' : 'lock')}</button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')" aria-label="Quitar de la lista">${ico('trash')}</button>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
       cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Id del teléfono', w: 38}],
@@ -1083,7 +1100,7 @@ function pintarPanelUsuarios(filas, hist = []) {
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
-function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} _adminAbrir = false; renderAjustes(); toast('Administración bloqueada.'); }
+function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pintarNavAdmin(); _adminAbrir = false; renderAjustes(); toast('Administración bloqueada.'); }
 
 /* ── Pestaña Ajustes: preferencias del teléfono, datos y actualización ── */
 function renderAjustes() {
@@ -1282,7 +1299,8 @@ async function iniciar() {
     $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
     $('hojaX').addEventListener('click', () => pedirCerrarHoja()); $('hojaFondo').addEventListener('click', e => { if (!hojaRecien(e)) pedirCerrarHoja(); });
     $('hojaBody').addEventListener('click', e => { if (hojaRecien(e)) { e.stopPropagation(); e.preventDefault(); } }, true); // segundo toque de un doble toque
-    $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) mostrarTab(b.dataset.tab); });
+    $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'navAdmin') { abrirPanelUsuarios(); return; } mostrarTab(b.dataset.tab); });
+    pintarNavAdmin();
     $('medirDeshacer').addEventListener('click', medirDeshacer); $('medirFin').addEventListener('click', medirCerrar); $('medirCompartir').addEventListener('click', medirCompartir);
     document.addEventListener('keydown', e => { // Escape (tableta o escritorio): diálogo, sugerencias, hoja y luego la tarjeta
       if (e.key !== 'Escape') return;

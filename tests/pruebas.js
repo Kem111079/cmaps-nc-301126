@@ -32,7 +32,7 @@ async function abrir(nav, disp, extra = {}) {
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
   await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false, tecnico: 'Prueba Automática'}, extra.ajustes || {}));
   if (extra.fuente) await p.addInitScript(f => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = `body{font-family:${f}!important}`; document.head.appendChild(st); }), extra.fuente);
-  await p.route(/openstreetmap|arcgisonline/, r => r.abort());
+  await p.route(/openstreetmap|arcgisonline|supabase\.co/, r => r.abort()); // nunca escribir en la base real
   await p.goto(`http://localhost:${PUERTO}/index.html`);
   if (!extra.sinEsperar) await p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
   return {p, ctx, errs};
