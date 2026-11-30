@@ -634,6 +634,7 @@ function renderCard() {
   const tablones = l.feats.slice().sort((a, b) => String(a.properties.Tablon).localeCompare(String(b.properties.Tablon), 'es', {numeric: true}));
   el.className = 'card ' + (cardFull ? 'full' : 'peek');
   el.innerHTML = `
+    ${cardFull ? `<div class="card-pega" aria-hidden="true"><div><b>${tab ? 'Tablón ' + esc(pt.Tablon || '—') : 'Lote ' + esc(l.cod)}</b><span>${esc(l.hac)}</span><button type="button" class="pega-x" tabindex="-1" onclick="cerrarCard(true)" aria-label="Cerrar">${ico('x')}</button></div></div>` : ''}
     <button type="button" class="card-asa" onclick="cardAlternar()" aria-label="Ampliar o reducir tarjeta"><i></i></button>
     <div class="card-top">
       <div class="card-id">
@@ -690,6 +691,23 @@ function renderCard() {
       <p class="pie">Datos al ${fechaCorta(META.datos_al || META.generated_at)}${META.cortes_al ? ' · cortes al ' + fechaCorta(META.cortes_al) : ' · sin cortes de la zafra en curso'}</p>
     </div>`;
   ajustarCard(); if (cardFull) { el.scrollTop = 0; if (typeof pintarFotosLote === 'function') pintarFotosLote(l.cod); }
+  barraCard(); el.classList.remove('moviendo');
+}
+/* Tarjeta completa: al bajar, una barra delgada fija con el lote y la X; mientras se desliza queda esmerilada y la X
+   atenuada (sigue cerrando si se toca); al dejar de mover, en medio segundo vuelve a verse sólida. */
+let _barT = null;
+function barraCard() {
+  const el = $('card'); if (el.dataset.barra) return; el.dataset.barra = '1';
+  el.addEventListener('scroll', () => {
+    if (!barraVer()) return;
+    el.classList.add('moviendo'); clearTimeout(_barT); _barT = setTimeout(() => el.classList.remove('moviendo'), 500);
+  }, {passive: true});
+}
+function barraVer() {
+  const el = $('card'), b = el.querySelector('.card-pega'), top = el.querySelector('.card-top'); if (!b || !top) return false;
+  const ver = top.getBoundingClientRect().bottom < el.getBoundingClientRect().top + 4;
+  b.classList.toggle('ver', ver); b.setAttribute('aria-hidden', !ver); b.querySelector('.pega-x').tabIndex = ver ? 0 : -1;
+  return true;
 }
 function cardAlternar() { cardFull = !cardFull; renderCard(); }
 function acercarLote() { const l = LOTES[selCod]; if (l && l.bbox) { soltarSeguimiento(); cardFull = false; renderCard(); map.fitBounds(boundsDe(porTablon() ? selFeat.bbox : l.bbox), Object.assign(margenes(90, margenCard()), {maxZoom: 19})); } }
