@@ -30,17 +30,28 @@ async function abrir(nav, disp, extra = {}) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
-  await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false}, extra.ajustes || {}));
+  await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false, tecnico: 'Prueba Automática'}, extra.ajustes || {}));
   if (extra.fuente) await p.addInitScript(f => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = `body{font-family:${f}!important}`; document.head.appendChild(st); }), extra.fuente);
   await p.route(/openstreetmap|arcgisonline/, r => r.abort());
   await p.goto(`http://localhost:${PUERTO}/index.html`);
-  await p.waitForFunction(() => document.getElementById('loader').hidden, null, {timeout: 60000});
+  if (!extra.sinEsperar) await p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
   return {p, ctx, errs};
 }
 
 async function suite(nav, disp, extra) {
   console.log(`\n■ ${extra.nombre}`);
   const {p, ctx, errs} = await abrir(nav, disp, extra);
+  { // Registro obligatorio en un teléfono nuevo
+    const n = await abrir(nav, disp, Object.assign({}, extra, {ajustes: Object.assign({}, extra.ajustes, {tecnico: ''}), sinEsperar: true}));
+    await n.p.waitForSelector('#registro', {timeout: 30000});
+    ok('teléfono nuevo: pide el nombre antes de mostrar la app', await n.p.evaluate(() => !!document.getElementById('registro') && typeof LOTES === 'object' && !Object.keys(LOTES).length));
+    await n.p.fill('#regNombre', 'Juan'); await n.p.click('#regForm button[type=submit]');
+    ok('registro: exige nombre y apellido', await n.p.evaluate(() => !document.getElementById('regErr').hidden));
+    await n.p.fill('#regNombre', 'Juan Pérez'); await n.p.click('#regForm button[type=submit]');
+    await n.p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
+    ok('registro: con nombre y apellido entra a la app', await n.p.evaluate(() => S.tecnico === 'Juan Pérez' && Object.keys(LOTES).length > 100));
+    await n.ctx.close();
+  }
   const desborde = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.scrollWidth - e.clientWidth : 0; }, sel);
 
   // Datos y escenario

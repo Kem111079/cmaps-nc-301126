@@ -713,3 +713,22 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .fila-us span small{font-size:calc(12.5px * var(--esc));color:var(--texto2)}
 .fila-us em{flex:none;font-style:normal;font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2)}
 .fila-us.on em{color:var(--bien)}
+
+/* Registro obligatorio y acceso suspendido */
+.pantalla-total{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;padding:24px;background:#0c1a31;color:#fff;text-align:center;overflow:auto}
+.pantalla-total h1{font-size:24px;margin:0 0 10px}.pantalla-total p{font-size:16px;line-height:1.5;color:#c8d3de;max-width:420px;margin:0 auto}
+.pantalla-total .pt-ic{width:76px;height:76px;border-radius:22px;background:#1f3c69;display:grid;place-items:center;margin:0 auto 20px;color:#f3d06e}.pantalla-total .pt-ic .ico{width:38px;height:38px}
+.pantalla-total.claro{background:var(--fondo);color:var(--texto);align-items:flex-start}
+.pantalla-total.claro p{color:var(--texto2)}
+#regForm{width:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:left}
+#regForm img{height:58px;align-self:center;background:#fff;border-radius:12px;padding:6px 10px;margin-bottom:4px}
+#regForm h1{text-align:center}#regForm>p{text-align:center;margin-bottom:6px}
+#regForm .campo input{min-height:52px;font-size:17px}
+#regForm .reg-nota{color:var(--texto2);font-size:12.5px;text-align:center;line-height:1.4}
+/* Panel de usuarios: suspender e historial */
+.fila-us .us-bloq{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto2);display:grid;place-items:center}
+.fila-us .us-bloq .ico{width:18px;height:18px}
+.fila-us.bloq{opacity:.75;border-color:var(--mal)}.fila-us.bloq .us-bloq{color:var(--mal);border-color:var(--mal)}
+.fila-us .chip{font-size:11px;padding:1px 7px;vertical-align:2px}
+.hist-us{display:flex;align-items:flex-end;gap:2px;height:70px;padding:4px 0;border-bottom:1px solid var(--linea)}
+.hist-us div{flex:1;height:100%;display:flex;align-items:flex-end}.hist-us i{display:block;width:100%;background:var(--azul);border-radius:3px 3px 0 0;min-height:2px}

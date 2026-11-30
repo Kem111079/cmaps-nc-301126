@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126B';
+const APP_VERSION = 'V301126C';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -35,10 +35,55 @@ function plataforma() {
   return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone|iPod/.test(u) ? 'iPhone' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android' : 'Android tableta') : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Otro';
 }
 let _latidoT = null;
-function latido(apertura = false) {
+async function latido(apertura = false) {
   if (!nubeLista() || !navigator.onLine || document.visibilityState === 'hidden') return;
   const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  nubeRpc('latido', {p_id: idDispositivo(), p_tecnico: S.tecnico || null, p_instalada: inst, p_version: APP_VERSION, p_plataforma: plataforma(), p_escenario: S.escenario || 'opt', p_apertura: apertura}, 8000).catch(() => {});
+  const base = {p_id: idDispositivo(), p_tecnico: S.tecnico || null, p_instalada: inst, p_version: APP_VERSION, p_plataforma: plataforma(), p_escenario: S.escenario || 'opt', p_apertura: apertura};
+  try {
+    const r = await nubeRpc('latido', Object.assign({p_cargo: S.cargo || null}, base), 8000);
+    if (r && typeof r.bloqueado === 'boolean') aplicarBloqueo(r.bloqueado);
+  } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
+}
+/* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
+   Queda marcado para que, aun sin internet, la app no vuelva a abrir; al desbloquearlo se recupera sola. ── */
+const BLOQ_KEY = 'casur_bloqueado';
+const estaBloqueado = () => { try { return localStorage.getItem(BLOQ_KEY) === '1'; } catch (_) { return false; } };
+async function aplicarBloqueo(b) {
+  if (b && !estaBloqueado()) {
+    try { localStorage.setItem(BLOQ_KEY, '1'); } catch (_) {}
+    try { const c = await caches.open(DATA_CACHE), base = new URL('./', location.href).href; for (const k of await c.keys()) if (k.url.startsWith(base)) await c.delete(k); } catch (_) {}
+    pantallaBloqueo();
+  } else if (!b && estaBloqueado()) { try { localStorage.removeItem(BLOQ_KEY); } catch (_) {} location.reload(); }
+}
+function pantallaBloqueo() {
+  let el = document.getElementById('bloqueo'); if (el) return;
+  el = document.createElement('div'); el.id = 'bloqueo'; el.className = 'pantalla-total';
+  el.innerHTML = `<div><div class="pt-ic">${ico('lock')}</div><h1>Acceso suspendido</h1><p>El administrador suspendió el acceso de este teléfono a CASUR Maps. Si es un error, comuníquese con el Departamento de Negocios de Caña.</p></div>`;
+  document.body.appendChild(el);
+}
+/* Registro obligatorio: sin nombre y apellido no se muestra la app. */
+function pedirRegistro() {
+  return new Promise(res => {
+    const el = document.createElement('div'); el.id = 'registro'; el.className = 'pantalla-total claro';
+    el.innerHTML = `<form id="regForm" autocomplete="on" novalidate>
+      <img src="./assets/logo_casur.png" alt="CASUR">
+      <h1>Bienvenido a CASUR Maps</h1>
+      <p>Para usar la app, registre su nombre. Queda asociado a este teléfono.</p>
+      <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
+      <label class="campo">Cargo o zona <small>(opcional)</small><input id="regCargo" type="text" autocapitalize="sentences" enterkeyhint="go" placeholder="Ej.: Técnico de campo · 1-Sur"></label>
+      <p id="regErr" class="campo-error" hidden></p>
+      <button type="submit" class="btn pri ancho grande">Entrar</button>
+      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura). No registra su ubicación.</small>
+    </form>`;
+    document.body.appendChild(el);
+    setTimeout(() => { const i = document.getElementById('regNombre'); if (i) i.focus(); }, 300);
+    el.querySelector('form').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const n = document.getElementById('regNombre').value.trim().replace(/\s+/g, ' '), c = document.getElementById('regCargo').value.trim(), err = document.getElementById('regErr');
+      if (n.length < 5 || n.split(' ').length < 2) { err.hidden = false; err.textContent = 'Escriba su nombre y apellido.'; return; }
+      S.tecnico = n.slice(0, 60); S.cargo = c.slice(0, 60); guardarAjustes(); el.remove(); res();
+    });
+  });
 }
 let _latidosOn = false;
 function iniciarLatidos() {
@@ -197,7 +242,7 @@ function vibrar(ms = 60) { if (S.vibrar && navigator.vibrate && !(typeof VUELO !
 /* ── Ajustes persistentes ── */
 const AJUSTES_KEY = 'casur_maps_ajustes_v2';
 const S = Object.assign({
-  tecnico: '', gpsPerfil: 'vehiculo', tema: 'campo', pantalla: true, vibrar: true,
+  tecnico: '', cargo: '', gpsPerfil: 'vehiculo', tema: 'campo', pantalla: true, vibrar: true,
   colorear: 'ninguno', etiquetas: true, base: 'claro', selModo: 'lote', orientacion: 'rumbo', gpsAuto: true, verRegistros: true, letra: 'normal', tableroAbrir: false, giro: 'suave', etqNc: true, escenario: 'opt'
 }, leerLS(AJUSTES_KEY, {}));
 if (!('giro' in leerLS(AJUSTES_KEY, {})) && S.orientacion === 'norte') S.giro = 'sin'; // quien ya usaba norte arriba lo conserva
