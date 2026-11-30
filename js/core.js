@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126A';
+const APP_VERSION = 'V301126B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -14,7 +14,7 @@ const DATA_CACHE = 'casur-data-v1';
 /* Registro de teléfonos (Supabase): solo para que el administrador vea cuántos usan la app.
    Cada teléfono manda un aviso anónimo al abrir y cada 2 minutos con la app a la vista. La clave publicable
    solo permite llamar a las funciones latido() y panel_dispositivos() (ver docs/supabase_dispositivos.sql). */
-const NUBE = {url: '', key: 'sb_publishable_f_WWMzBxr4tSFeQ_kRj7Dw_-NNJeKnx'};
+const NUBE = {url: 'https://wgagfaoownpcmudgqtic.supabase.co', key: 'sb_publishable_f_WWMzBxr4tSFeQ_kRj7Dw_-NNJeKnx'};
 const nubeLista = () => !!(NUBE.url && NUBE.key);
 async function nubeRpc(fn, args, ms = 12000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);

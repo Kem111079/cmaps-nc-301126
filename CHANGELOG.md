@@ -1,5 +1,10 @@
 # Cambios
 
+## V301126B · 30-nov-2026 · Usuarios de la app (administrador)
+- Cada teléfono avisa de forma anónima al abrir la app y cada 2 minutos mientras está a la vista: si está instalada, equipo, versión, escenario y el nombre puesto en Ajustes. No se envía la ubicación.
+- En Ajustes → Administración (PIN) → **Usuarios de la app** (con la clave del panel): en línea ahora, con la app instalada, activos hoy y en 7 días, versiones en uso y la lista de teléfonos con la última vez que la abrieron; descarga en Excel.
+- Datos en Supabase; la clave publicable solo permite llamar a las dos funciones de `docs/supabase_dispositivos.sql`.
+
 ## V301126A · 30-nov-2026 · Nueva dirección
 - La app pasa a `kem111079.github.io/cmaps-nc-301126/`. El botón «Subir plantilla» de Administración apunta al repositorio nuevo.
 - La dirección anterior se retira: los teléfonos que la tenían, al abrirla con internet, borran su copia de la app y de los datos de esa dirección y ven «Acceso retirado». La bitácora y las visitas del teléfono no se tocan.
