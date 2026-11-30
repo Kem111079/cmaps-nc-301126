@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126F';
+const APP_VERSION = 'V301126G';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -176,22 +176,27 @@ function toast(msg, opts = {}) {
   colaAvisos(box);
   if (opts.clave) { const ya = [...box.children].find(t => t.dataset.clave === opts.clave); if (ya) ya.remove(); }
   box.querySelectorAll('.toast:not(.fijo)').forEach(t => t.remove()); // un aviso a la vez: no tapar la pantalla
+  // Duración: los avisos importantes (de error o que antes quedaban fijos con un botón) se ven 15 s; el resto, máximo 5 s.
+  // Solo quedan fijos los de progreso (descargas), que se cierran solos al terminar.
+  const progreso = opts.fijo && !opts.accion && opts.tipo !== 'mal';
+  const dur = progreso ? 0 : (opts.tipo === 'mal' || opts.fijo) ? 15000 : Math.min(opts.ms || (opts.accion ? 5000 : 3200), 5000);
+  if (!progreso) opts = Object.assign({}, opts, {fijo: false});
   const el = document.createElement('div');
-  el.className = 'toast ' + (opts.tipo || '') + (opts.fijo ? ' fijo' : '') + (opts.accion && opts.accion2 ? ' dos-acc' : '');
+  el.className = 'toast ' + (opts.tipo || '') + (progreso ? ' fijo' : '') + (opts.accion && opts.accion2 ? ' dos-acc' : '');
   el.setAttribute('role', opts.tipo === 'mal' ? 'alert' : 'status');
   if (opts.clave) el.dataset.clave = opts.clave;
   // Los botones van juntos (t-btns): si no caben junto al texto, bajan los dos a una segunda fila, a la derecha.
   const btns = (opts.accion ? `<button type="button" class="t-acc">${esc(opts.accion)}</button>` : '') +
     (opts.accion && opts.accion2 ? `<button type="button" class="t-acc2">${esc(opts.accion2)}</button>` : '') +
-    (opts.fijo ? `<button type="button" class="t-x" aria-label="Cerrar aviso">${ico('x')}</button>` : '');
+    (progreso || dur === 15000 ? `<button type="button" class="t-x" aria-label="Cerrar aviso">${ico('x')}</button>` : '');
   el.innerHTML = `<span>${esc(msg)}</span>` + (btns ? `<span class="t-btns">${btns}</span>` : '');
   box.appendChild(el);
   const cerrar = () => el.remove();
   if (opts.accion) el.querySelector('.t-acc').addEventListener('click', () => { cerrar(); opts.alAccion && opts.alAccion(); });
   if (opts.accion && opts.accion2) el.querySelector('.t-acc2').addEventListener('click', () => { cerrar(); opts.alAccion2 && opts.alAccion2(); });
-  if (opts.fijo) el.querySelector('.t-x').addEventListener('click', cerrar);
+  const x = el.querySelector('.t-x'); if (x) x.addEventListener('click', cerrar);
   deslizarAviso(el, cerrar);
-  if (!opts.fijo) setTimeout(cerrar, opts.ms || (opts.accion ? 7000 : 3200));
+  if (!progreso) setTimeout(cerrar, dur);
   return el;
 }
 /* Deslizar de lado (más de 70 px o un gesto rápido) descarta el aviso; si no, vuelve a su sitio. */

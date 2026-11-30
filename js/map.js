@@ -148,13 +148,6 @@ const CAT_COLORES = {
 const CAT_NEUTROS = new Set(['', 'SIN DATO', 'SIN AFORO', 'VARIEDADES', 'SIN DEFINIR']);
 const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
 const TEMAS = {
-  ninguno: {t: 'Sin color'},
-  tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
-  edad: {t: 'Edad desde el corte', u: 'meses', sin: 'Sin fecha de corte', val: edadMeses, cortes: [3, 6, 9, 12]},
-  zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
-  riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
-  variedad: {t: 'Variedad', cat: l => l.variedad || 'Sin dato'},
-  destino: {t: 'Destino / clasificación', cat: l => l.conAforo ? (l.clas || 'Sin dato') : 'Sin aforo'},
   socas: {t: 'Plantillas y socas', sin: 'Sin grupo de corte', clave: l => { const i = GR_CORTE.indexOf(l.grCorte); return i < 0 ? null : i; }, clases: () => [
     {txt: 'Plantilla', color: '#1a9850'}, {txt: 'Soca, corte 2', color: '#a6d96a'}, {txt: 'Soca, corte 3', color: '#fee08b'},
     {txt: 'Soca, corte 4', color: '#fdae61'}, {txt: 'Soca, corte 5', color: '#f46d43'}, {txt: 'Soca, más de 5 cortes', color: '#a50026'}]},
@@ -165,7 +158,14 @@ const TEMAS = {
     {txt: SEMANAS_PROX[0] ? `Sem. ${SEMANAS_PROX[0].sem} · ${rangoSemana(SEMANAS_PROX[0])}` : 'Próxima semana', color: '#ff8c00'},
     {txt: SEMANAS_PROX[1] ? `Sem. ${SEMANAS_PROX[1].sem} · ${rangoSemana(SEMANAS_PROX[1])}` : 'Semana siguiente', color: '#1f77b4'},
     {txt: 'Más adelante', color: '#cde8c4'},
-    {txt: 'Cosechado', color: '#6b7280'}]}
+    {txt: 'Cosechado', color: '#6b7280'}]},
+  tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
+  zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
+  riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
+  variedad: {t: 'Variedad', cat: l => l.variedad || 'Sin dato'},
+  edad: {t: 'Edad desde el corte', u: 'meses', sin: 'Sin fecha de corte', val: edadMeses, cortes: [3, 6, 9, 12]},
+  destino: {t: 'Destino / clasificación', cat: l => l.conAforo ? (l.clas || 'Sin dato') : 'Sin aforo'},
+  ninguno: {t: 'Sin color'}
 };
 if (!TEMAS[S.colorear]) S.colorear = 'ninguno'; // capas retiradas (TCH última zafra, brecha)
 let temaColor = new Map(), temaLeyenda = [], temaClase = new Map(), temaFiltro = null;
@@ -260,7 +260,7 @@ function estiloSel(f) {
   return {color: '#ffd400', weight: 5, opacity: 1, fillColor: e.fillColor, fillOpacity: e.fillOpacity};
 }
 /* Cambio rápido de capa desde la leyenda: nombres cortos, orden por uso y la capa anterior primero (botón A/B). */
-const CAPA_CORTA = {tchEst: 'TCH 26/27', semana: 'Semana de corte', renovacion: 'Renovación', socas: 'Plantillas y socas', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', destino: 'Destino', edad: 'Edad', ninguno: 'Sin color'};
+const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
 let capaAnterior = '';
 function cambiarCapaRapida(k) {
   if (!TEMAS[k] || k === S.colorear) return;

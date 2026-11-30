@@ -1,5 +1,9 @@
 # Cambios
 
+## V301126G · 30-nov-2026 · Avisos más breves y capas reordenadas
+- Avisos: los importantes (errores, ubicación bloqueada, actualización lista) se ven 15 s y tienen ✕; el resto (novedades, Deshacer, confirmaciones) máximo 5 s. Solo las descargas en curso quedan hasta terminar.
+- Capas: orden Plantillas y socas · Renovación · Semana de corte (S. Corte en la leyenda) · TCH · Zona · Riego · Variedad · Edad · Destino · Sin color, en la hoja de capas y en los botones de la leyenda.
+
 ## V301126F · 30-nov-2026 · Cierre siempre a mano en la tarjeta completa
 - Al bajar en la tarjeta completa aparece una barra delgada fija con el lote, la finca y la X. Mientras se desliza, la barra queda esmerilada y la X atenuada (sigue cerrando si se toca); al dejar de mover vuelve a verse sólida.
 
