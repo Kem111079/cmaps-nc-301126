@@ -739,3 +739,36 @@ body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
 @media (max-width:379px){body.nav-admin #nav button span{font-size:10.5px;letter-spacing:-.02em}body.nav-admin #nav svg{width:24px;height:24px}}
 @media (min-width:1000px) and (min-aspect-ratio:5/4){body.nav-admin #nav{grid-template-columns:1fr;grid-template-rows:repeat(6,76px)}}
 .insignia.en-linea{background:var(--bien)}
+
+/* ── Tarjeta del lote: casillas alineadas, histórico en franja y botones compactos ── */
+.cifras.v2{gap:8px}
+.cifras.v2>div{display:grid;grid-template-rows:2.5em auto auto;align-items:end;justify-items:center;padding:10px 6px 9px}
+.cifras.v2 span{align-self:start;font-size:calc(12px * var(--esc));line-height:1.25}
+.cifras.v2 b{line-height:1;font-size:calc(26px * var(--esc));font-size:clamp(17px,30cqi,calc(26px * var(--esc)))}
+.cifras.v2 b.nd{font-size:calc(14px * var(--esc));line-height:1.15;align-self:center;margin:0}
+.cifras.v2 i{font-style:normal;font-size:calc(11.5px * var(--esc));font-weight:700;color:var(--texto2);margin-top:4px;line-height:1.15;text-align:center}
+.cifras.v2 .c-validar i{color:var(--medio)}
+.hist-tira{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-top:8px;padding:6px 12px;border-radius:12px;background:var(--sup2)}
+.hist-tira>span{font-size:calc(12px * var(--esc));font-weight:700;color:var(--texto2);line-height:1.2}
+.hist-tira.vacia{grid-template-columns:auto 1fr}.hist-tira.vacia small{color:var(--texto2)}
+.hist-tira .hg{position:relative;height:46px;min-width:60px}
+.hist-tira svg{position:absolute;inset:0;width:100%;height:100%}
+.hist-tira polyline{fill:none;stroke:var(--azul);stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.hist-tira .hp{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;border:2px solid var(--sup2)}
+.hist-tira .hp.max{background:var(--bien)}.hist-tira .hp.min{background:var(--mal)}
+.hist-tira .hp.ult{background:var(--texto2);width:6px;height:6px;margin:-3px 0 0 -3px;border:0}
+.hist-tira .hl{position:absolute;transform:translate(-50%,-100%);margin-top:-5px;font-style:normal;font-size:calc(11px * var(--esc));font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist-tira .hl.max{color:var(--bien)}.hist-tira .hl.min{color:var(--mal);transform:translate(-50%,0);margin-top:6px}
+.hist-tira b{font-size:calc(13px * var(--esc));font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;line-height:1.3}
+.hist-tira b small{display:block;font-weight:600;color:var(--texto2);font-size:calc(11.5px * var(--esc))}
+.card .acciones{margin-top:8px}
+.card .acciones .btn{min-height:44px;font-size:calc(14.5px * min(var(--esc),1.15));padding:4px 10px;border-radius:12px;white-space:nowrap}
+.card .acciones .btn .ico{width:18px;height:18px}
+.card .acciones .btn.pri{flex:1.6 1 0}.card .acciones .btn.ter{flex:1 1 0}
+@media (max-height:760px){
+  .cifras.v2>div{grid-template-rows:2.4em auto auto;padding:7px 4px 6px}.cifras.v2 b{font-size:clamp(16px,28cqi,calc(22px * var(--esc)))}.cifras.v2 i{margin-top:2px}
+  .hist-tira{padding:4px 10px;margin-top:6px}.hist-tira .hg{height:42px}
+  .card .franja{padding:7px 10px 8px}.card .fr-datos{margin-top:5px}
+  .card.peek{max-height:min(calc(100% - 64px - var(--sat)),76%)}
+}
+@media (max-width:359px){.hist-tira{grid-template-columns:1fr auto}.hist-tira>span{display:none}}

@@ -422,7 +422,7 @@ function franjaLote(l, sem) {
   if (ton) datos.push(dato(nbsp(nfT.format(ton) + ' t'), escNomPl() + ' 26/27'));
   if (est !== null && prev !== null) { const d = est - prev; datos.push(dato(nbsp(signo(d) + ' t/ha'), nbsp('vs 25/26 (' + nfTch.format(prev) + ')'), d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : '')); }
   if (l.cosechado) datos.push(dato('Cosechado', nbsp(fechaCorta(l.fCorte))));
-  else if (l.fProg) { const d = diasPara(l.fProg); datos.push(dato(d < 0 ? 'Vencido' : d === 0 ? 'Hoy' : nbsp(d + ' días'), nbsp('corte ' + fechaCorta(l.fProg)) + (l.semProg ? ' · sem.&nbsp;' + l.semProg.sem : ''), d < 0 ? 'baja' : d <= 14 ? 'pronto' : '')); }
+  else if (l.fProg) { const d = diasPara(l.fProg); datos.push(dato(d < 0 ? 'Vencido' : d === 0 ? 'Hoy' : nbsp(d + ' días'), nbsp('corte ' + fechaCortaDM(l.fProg)) + (l.semProg ? '&nbsp;·&nbsp;S' + l.semProg.sem : ''), d < 0 ? 'baja' : d <= 14 ? 'pronto' : '')); }
   else datos.push(dato('Sin fecha', 'de corte'));
   return `<div class="franja est-${sem.cls}" role="group" aria-label="Estado del lote: ${esc(sem.txt)}"><div class="sem"><i aria-hidden="true"></i><b>${esc(sem.txt)}</b><span>${esc(sem.motivos[0] || '')}</span></div><div class="fr-datos">${datos.join('')}</div></div>`;
 }
@@ -584,23 +584,40 @@ function cifra(rot, val, cls = '', extra = '') { return `<div class="${cls}"><sp
 /* Casilla sin cifra: en lugar de un «—» suelto, dice por qué (p. ej. «No aplica · Semilla», «Sin fecha · de corte»). */
 function cifraNd(rot, txt, det = '', cls = '', extra = '') { return `<div class="${cls}"><span>${rot}</span><b class="nd">${esc(txt)}${det ? `<small>${esc(det)}</small>` : ''}</b>${extra}</div>`; }
 /* Las cuatro cifras de la tarjeta, con los nombres únicos de la app y el motivo cuando falta el dato. */
+/* Casillas de la tarjeta: etiqueta corta (alto fijo), cifra en la misma línea en las cuatro y unidad debajo.
+   Sin dato: la casilla dice el motivo en lugar de la cifra. */
+const casilla = (rot, val, uni, cls = '') => `<div class="${cls}"><span>${rot}</span><b>${val}</b><i>${uni}</i></div>`;
+const casillaNd = (rot, txt, det, cls = '') => `<div class="${cls}"><span>${rot}</span><b class="nd">${esc(txt)}</b><i>${esc(det || '')}</i></div>`;
 function cifrasLote(l, edad) {
   const sinCana = esSinCana(l), m = motivoSinEstimado(l), validar = estValidar(l);
-  const sinEst = m.txt === 'Sin aforo' ? {txt: m.txt, det: 'lote no aforado'} : m; // el rótulo de la casilla ya dice 26/27
-  const ant = l.tchAnt > 0
-    ? cifra('TCH zafra anterior', nfTch.format(l.tchAnt), '', chispa(l.cod) + (l.tchAntHist ? `<small class="cifra-origen">zafra ${esc(l.zafra)}</small>` : ''))
-    : l.ultHist ? cifraNd('TCH zafra anterior', 'Sin dato reciente', 'último: ' + l.ultHist.zafra, '', chispa(l.cod))
-    : cifraNd('TCH zafra anterior', 'Sin dato', HIST ? 'sin cosecha registrada' : 'histórico sin cargar', '', chispa(l.cod));
-  const est = sinCana ? cifraNd(tchTit(), 'No aplica', 'Sin caña', 'c-est')
-    : l.tchEst > 0 ? cifra(tchTit(), nfTch.format(l.tchEst), 'c-est' + (validar ? ' c-validar' : ''), validar ? '<small class="cifra-origen">a validar</small>' : l.optFalta ? '<small class="cifra-origen">sin optimista: estimado</small>' : '')
-    : cifraNd(tchTit(), sinEst.txt, sinEst.det, 'c-est');
-  const opt = sinCana ? cifraNd('TCH optimista', 'No aplica', 'Sin caña')
-    : esOpt() ? (l.tchEstN > 0 ? cifra('TCH estimado', nfTch.format(l.tchEstN)) : cifraNd('TCH estimado', 'Sin dato', 'en el aforo'))
-    : l.tchOptN > 0 ? cifra('TCH optimista', nfTch.format(l.tchOptN))
-    : l.conAforo && esMolienda(l) ? cifraNd('TCH optimista', 'Sin dato', 'en el aforo') : cifraNd('TCH optimista', sinEst.txt, sinEst.det);
-  const ed = sinCana ? cifraNd('Edad (meses)', 'No aplica', 'Sin caña')
-    : edad === null ? cifraNd('Edad (meses)', 'Sin fecha', 'de corte') : cifra('Edad (meses)', nfTch.format(edad));
+  const sinEst = m.txt === 'Sin aforo' ? {txt: m.txt, det: 'lote no aforado'} : m;
+  const zaf = `Zafra ${esc(l.tchAntHist && l.zafra ? l.zafra : '25/26')}`;
+  const ant = l.tchAnt > 0 ? casilla(zaf, nfTch.format(l.tchAnt), 't/ha')
+    : l.ultHist ? casillaNd(zaf, 'Sin dato', 'último ' + l.ultHist.zafra) : casillaNd(zaf, 'Sin dato', HIST ? 'sin cosecha' : 'sin histórico');
+  const principal = esOpt() ? 'Optimista 26/27' : 'Estimado 26/27', otro = esOpt() ? 'Estimado 26/27' : 'Optimista 26/27';
+  const est = sinCana ? casillaNd(principal, 'No aplica', 'sin caña', 'c-est')
+    : l.tchEst > 0 ? casilla(principal, nfTch.format(l.tchEst), validar ? 'a validar' : l.optFalta ? 'sin optimista' : 't/ha', 'c-est' + (validar ? ' c-validar' : ''))
+    : casillaNd(principal, sinEst.txt, sinEst.det, 'c-est');
+  const vOtro = esOpt() ? l.tchEstN : l.tchOptN;
+  const opt = sinCana ? casillaNd(otro, 'No aplica', 'sin caña')
+    : vOtro > 0 ? casilla(otro, nfTch.format(vOtro), 't/ha')
+    : l.conAforo && esMolienda(l) ? casillaNd(otro, 'Sin dato', 'en el aforo') : casillaNd(otro, sinEst.txt, sinEst.det);
+  const ed = sinCana ? casillaNd('Edad', 'No aplica', 'sin caña')
+    : edad === null ? casillaNd('Edad', 'Sin fecha', 'de corte') : casilla('Edad', nfTch.format(edad), 'meses');
   return ant + est + opt + ed;
+}
+/* Franja del histórico: línea de todas las zafras con el máximo (verde), el mínimo (rojo) y la última zafra marcados. */
+function histTira(cod) {
+  const fil = histFilas(cod), v = fil.map(r => Number(r.tch)), n = v.length;
+  if (n < 3) return HIST ? '' : '<div class="hist-tira vacia"><span>Histórico</span><small>cargando…</small></div>';
+  const mn = Math.min(...v), mx = Math.max(...v), iMx = v.indexOf(mx), iMn = v.lastIndexOf(mn);
+  const X = i => 4 + i * 92 / (n - 1), Y = q => 30 + (mx - q) / (mx - mn || 1) * 40;
+  const punto = (i, q, cls) => `<i class="hp ${cls}" style="left:${X(i).toFixed(1)}%;top:${Y(q).toFixed(1)}%"></i><em class="hl ${cls}" style="left:${X(i).toFixed(1)}%;top:${Y(q).toFixed(1)}%">${nf0.format(q)}</em>`;
+  const ult = iMx !== n - 1 && iMn !== n - 1 ? `<i class="hp ult" style="left:${X(n - 1).toFixed(1)}%;top:${Y(v[n - 1]).toFixed(1)}%"></i>` : '';
+  return `<div class="hist-tira" role="img" aria-label="TCH de ${n} zafras, de ${esc(fil[0].zafra)} a ${esc(fil[n - 1].zafra)}: máximo ${nf0.format(mx)}, mínimo ${nf0.format(mn)}, último ${nf0.format(v[n - 1])} t/ha">
+    <span>Histórico<br>${n} zafras</span>
+    <div class="hg"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${v.map((q, i) => X(i).toFixed(1) + ',' + Y(q).toFixed(1)).join(' ')}"/></svg>${punto(iMx, mx, 'max')}${punto(iMn, mn, 'min')}${ult}</div>
+    <b>${nf0.format(v[0])} → ${nf0.format(v[n - 1])} t/ha<small>${esc(fil[0].zafra)} → ${esc(fil[n - 1].zafra)}</small></b></div>`;
 }
 function kv(k, v) { return v === '' || v === null || v === undefined || v === '—' ? '' : `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`; }
 function renderCard() {
@@ -630,9 +647,10 @@ function renderCard() {
     ${l.renovar || validar ? `<div class="fila-estado">${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
     ${corte.alerta}
     ${typeof GPS !== 'undefined' && GPS.salio && GPS.salio === l.cod ? `<div class="nota est-medio card-salio">${ico('pin')} Ya no está en este lote según el GPS.</div>` : ''}
-    <div class="cifras">
+    <div class="cifras v2">
       ${cifrasLote(l, edad)}
     </div>
+    ${histTira(l.cod)}
     <div class="acciones">
       ${typeof VUELO !== 'undefined' && VUELO.on ? `<button type="button" class="btn pri" onclick="marcarDesdeAire(selCod)">${ico('heli')} Marcar desde el aire</button>` : `<button type="button" class="btn pri" onclick="abrirRegistro(selCod)">${ico('plus')} Registrar hallazgo</button>`}
       <button type="button" class="btn ter" onclick="cardAlternar()">${cardFull ? 'Menos ' + ico('chevDown') : 'Más ' + ico('chevUp')}</button>
