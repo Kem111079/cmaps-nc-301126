@@ -1,7 +1,7 @@
 # Cambios
 
 ## V301126A · 30-nov-2026 · Nueva dirección
-- La app pasa a `kem111079.github.io/cmaps-negocios/`. El botón «Subir plantilla» de Administración apunta al repositorio nuevo.
+- La app pasa a `kem111079.github.io/cmaps-nc-301126/`. El botón «Subir plantilla» de Administración apunta al repositorio nuevo.
 - La dirección anterior se retira: los teléfonos que la tenían, al abrirla con internet, borran su copia de la app y de los datos de esa dirección y ven «Acceso retirado». La bitácora y las visitas del teléfono no se tocan.
 
 ## V291126D · 29-nov-2026 · Corrección encontrada por las pruebas automáticas

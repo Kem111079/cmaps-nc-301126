@@ -1071,7 +1071,7 @@ function renderAjustes() {
     ${!adminOk() ? `<section class="aj-tarjeta aj-admin cerrada"><h3>${ico('lock')} Administración de datos</h3><p class="pie">Solo administrador.</p><button type="button" class="btn sec ancho" onclick="pedirPinAdmin()">${ico('unlock')} Desbloquear</button></section>` : `<details class="aj-tarjeta aj-admin"${_adminAbrir ? ' open' : ''}>
       <summary>${ico('lock')} Administración de datos <small>para quien actualiza la información</small></summary>
       <div class="nota est-neutro"><b>Para actualizar los datos:</b> descargue la plantilla de Excel, actualícela y súbala a la carpeta <b>fuentes</b> con el mismo nombre. En unos minutos todos los teléfonos reciben los datos nuevos.</div>
-      <div class="acciones"><a class="btn sec" href="./fuentes/Plantilla_CASUR_Maps.xlsx" download>${ico('download')} Descargar plantilla</a><a class="btn ter" href="https://github.com/Kem111079/cmaps-negocios/upload/main/fuentes" target="_blank" rel="noopener">${ico('share')} Subir plantilla</a></div>
+      <div class="acciones"><a class="btn sec" href="./fuentes/Plantilla_CASUR_Maps.xlsx" download>${ico('download')} Descargar plantilla</a><a class="btn ter" href="https://github.com/Kem111079/cmaps-nc-301126/upload/main/fuentes" target="_blank" rel="noopener">${ico('share')} Subir plantilla</a></div>
       <div class="aj-filas">
         <div><span>Lotes en el mapa</span><b>${nf0.format(meta.codlotes_shape || Object.values(LOTES).filter(l => l.nPoly).length)} lotes · ${nf0.format(meta.poligonos || 0)} tablones</b></div>
         <div><span>Archivo del mapa</span><b>${esc(meta.fuente_shape || '—')}</b></div>
