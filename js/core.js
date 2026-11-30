@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126A';
+const APP_VERSION = 'V301126B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -11,6 +11,41 @@ const DATA_FILES = {
 };
 const HIST_URL = './data/produccion_historica_lote.json';
 const DATA_CACHE = 'casur-data-v1';
+/* Registro de teléfonos (Supabase): solo para que el administrador vea cuántos usan la app.
+   Cada teléfono manda un aviso anónimo al abrir y cada 2 minutos con la app a la vista. La clave publicable
+   solo permite llamar a las funciones latido() y panel_dispositivos() (ver docs/supabase_dispositivos.sql). */
+const NUBE = {url: 'https://wgagfaoownpcmudgqtic.supabase.co', key: 'sb_publishable_f_WWMzBxr4tSFeQ_kRj7Dw_-NNJeKnx'};
+const nubeLista = () => !!(NUBE.url && NUBE.key);
+async function nubeRpc(fn, args, ms = 12000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(`${NUBE.url}/rest/v1/rpc/${fn}`, {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', apikey: NUBE.key}, body: JSON.stringify(args)});
+    const txt = await r.text(); const j = txt ? JSON.parse(txt) : null;
+    if (!r.ok) throw new Error((j && (j.message || j.hint)) || 'HTTP ' + r.status);
+    return j;
+  } finally { clearTimeout(t); }
+}
+function idDispositivo() {
+  let id = ''; try { id = localStorage.getItem('casur_dispositivo') || ''; } catch (_) {}
+  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)); try { localStorage.setItem('casur_dispositivo', id); } catch (_) {} }
+  return id;
+}
+function plataforma() {
+  const u = navigator.userAgent;
+  return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone|iPod/.test(u) ? 'iPhone' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android' : 'Android tableta') : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Otro';
+}
+let _latidoT = null;
+function latido(apertura = false) {
+  if (!nubeLista() || !navigator.onLine || document.visibilityState === 'hidden') return;
+  const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  nubeRpc('latido', {p_id: idDispositivo(), p_tecnico: S.tecnico || null, p_instalada: inst, p_version: APP_VERSION, p_plataforma: plataforma(), p_escenario: S.escenario || 'opt', p_apertura: apertura}, 8000).catch(() => {});
+}
+let _latidosOn = false;
+function iniciarLatidos() {
+  if (!nubeLista() || _latidosOn) return; _latidosOn = true;
+  latido(true); clearInterval(_latidoT); _latidoT = setInterval(() => latido(false), 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(false); });
+}
 
 let DATA = null, META = {}, RESUMEN = {}, LOTES = {}, FINCAS = {}, HIST = null;
 

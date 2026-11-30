@@ -1026,7 +1026,50 @@ function pedirPinAdmin() {
     }
   });
 }
-function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); } catch (_) {} _adminAbrir = false; renderAjustes(); toast('Administración bloqueada.'); }
+/* ── Panel de usuarios (administrador): en línea, instalados y activos, desde el registro de teléfonos ── */
+const CLAVE_PANEL = 'casur_panel_clave';
+const EN_LINEA_MS = 5 * 60000;
+async function abrirPanelUsuarios(clave) {
+  if (!adminOk()) { pedirPinAdmin(); return; }
+  if (!clave) { try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {} }
+  if (!clave) { pedirClavePanel(); return; }
+  abrirHoja('Usuarios de la app', '<p class="vacio">Consultando…</p>');
+  let filas;
+  try { filas = await nubeRpc('panel_dispositivos', {p_clave: clave}); }
+  catch (e) {
+    if (/clave/i.test(e.message)) { try { localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pedirClavePanel('Clave incorrecta.'); return; }
+    $('hojaBody').innerHTML = `<div class="nota est-mal">${ico('alert')} No se pudo consultar: ${esc(navigator.onLine ? e.message : 'sin internet')}.</div><button type="button" class="btn sec ancho" onclick="abrirPanelUsuarios()">${ico('rotate')} Reintentar</button>`; return;
+  }
+  try { localStorage.setItem(CLAVE_PANEL, clave); } catch (_) {}
+  pintarPanelUsuarios(filas || []);
+}
+function pedirClavePanel(error = '') {
+  abrirHoja('Usuarios de la app', `<form id="panForm" autocomplete="off">
+    <label class="campo">Clave del panel (la que puso en Supabase)<input id="panClave" type="password" autocomplete="off" enterkeyhint="go"></label>
+    ${error ? `<p class="campo-error">${esc(error)}</p>` : ''}
+    <button type="submit" class="btn pri ancho">${ico('unlock')} Ver usuarios</button></form>`);
+  setTimeout(() => { const i = $('panClave'); if (i) i.focus(); }, 250);
+  $('panForm').addEventListener('submit', e => { e.preventDefault(); const v = $('panClave').value.trim(); if (v) abrirPanelUsuarios(v); });
+}
+function pintarPanelUsuarios(filas) {
+  const ahora = Date.now(), t = f => new Date(f.ultima).getTime(), hoy = hoyLocal().getTime();
+  const online = filas.filter(f => ahora - t(f) < EN_LINEA_MS), inst = filas.filter(f => f.instalada);
+  const dia = filas.filter(f => t(f) >= hoy), sem = filas.filter(f => ahora - t(f) < 7 * 864e5);
+  const hace = ms => ms < 60000 ? 'ahora' : ms < 3600000 ? `hace ${Math.round(ms / 60000)} min` : ms < 864e5 ? `hace ${Math.round(ms / 3600000)} h` : `hace ${Math.round(ms / 864e5)} d`;
+  const porVer = {}; filas.forEach(f => { porVer[f.version] = (porVer[f.version] || 0) + 1; });
+  $('hojaBody').innerHTML = `
+    <div class="cifras c4">${cifra('En línea ahora', nf0.format(online.length), online.length ? 'c-est' : '')}${cifra('Con la app instalada', nf0.format(inst.length))}${cifra('Activos hoy', nf0.format(dia.length))}${cifra('Últimos 7 días', nf0.format(sem.length), '', `<small class="kpi-d">${nf0.format(filas.length)} en total</small>`)}</div>
+    <p class="pie">En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
+    <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS; return `<div class="fila-us${on ? ' on' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}</b><small>${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em></div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+  $('panXl').onclick = () => {
+    const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
+      cols: [{t: 'Técnico', w: 24}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 11}, {t: 'Id del teléfono', w: 38}],
+      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', f.id])};
+    descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
+  };
+}
+function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} _adminAbrir = false; renderAjustes(); toast('Administración bloqueada.'); }
 
 /* ── Pestaña Ajustes: preferencias del teléfono, datos y actualización ── */
 function renderAjustes() {
@@ -1080,6 +1123,7 @@ function renderAjustes() {
       </div>
       ${meta.cortes_al ? '' : '<p class="pie">Mientras no se carguen cortes de la zafra en curso, la edad y el TCH de la zafra anterior vienen de la zafra 25/26.</p>'}
       <div class="acciones"><button type="button" class="btn sec" onclick="revisarDatos()">${ico('rotate')} Volver a descargar los datos</button><button type="button" class="btn ter" onclick="borrarMapas()">Borrar mapas guardados</button></div>
+      ${nubeLista() ? `<div class="acciones"><button type="button" class="btn pri" onclick="abrirPanelUsuarios()">${ico('chart')} Usuarios de la app</button></div>` : ''}
       <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>
     </details>`}`;
   $('ajTec').addEventListener('change', e => { S.tecnico = e.target.value.trim(); guardarAjustes(); });
@@ -1243,7 +1287,7 @@ async function iniciar() {
     // GPS automático al abrir, con seguimiento. Si se abrió con un enlace a un lote (o se volvió a uno), no se mueve el mapa de ese lote.
     // Con una visita en curso el GPS se reactiva siempre, aunque el GPS automático esté apagado en Ajustes.
     if (S.gpsAuto || VISITA) iniciarGps(!quieto, true);
-    registrarSW();
+    registrarSW(); iniciarLatidos();
     setTimeout(avisarInstalacion, 1500);
     // El tablero ya no se abre solo (salvo que se active en Ajustes); queda en Resumen > Tablero de hoy.
     if (S.tableroAbrir && !conEnlace && !tras) setTimeout(() => abrirTablero(false), 700);
