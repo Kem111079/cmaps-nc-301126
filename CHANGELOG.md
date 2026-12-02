@@ -1,5 +1,12 @@
 # Cambios
 
+## V021226A · 02-dic-2026 · Zonas y fincas por usuario
+- Registro: solo pide el nombre y apellido (se quitó «Cargo o zona»).
+- Panel de Usuarios: botón «Qué ve» en cada teléfono para elegir zonas completas y/o fincas sueltas (con búsqueda). Sin nada marcado ve todo. Botones con texto: Qué ve · Suspender · Quitar.
+- En el teléfono limitado solo se cargan esos lotes: mapa, búsqueda, Resumen, Análisis y Excel muestran solo lo permitido; el aforo por zona y el total se suman con sus fincas. Ajustes muestra «Puede ver». El administrador con el PIN siempre ve todo.
+- Se aplica al abrir la app con internet (o en ≤ 2 min si está abierta). Requiere ejecutar docs/supabase_v4_alcance.sql en Supabase.
+- Pruebas: teléfono limitado a una zona y una finca (101 comprobaciones).
+
 ## V301126G · 30-nov-2026 · Avisos más breves y capas reordenadas
 - Avisos: los importantes (errores, ubicación bloqueada, actualización lista) se ven 15 s y tienen ✕; el resto (novedades, Deshacer, confirmaciones) máximo 5 s. Solo las descargas en curso quedan hasta terminar.
 - Capas: orden Plantillas y socas · Renovación · Semana de corte (S. Corte en la leyenda) · TCH · Zona · Riego · Variedad · Edad · Destino · Sin color, en la hoja de capas y en los botones de la leyenda.
