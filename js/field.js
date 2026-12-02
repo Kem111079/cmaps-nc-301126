@@ -1052,6 +1052,63 @@ async function bloquearTelefono(id, bloquear) {
   catch (e) { toast('No se pudo: ' + e.message + (/admin_bloquear|function/i.test(e.message) ? ' (falta ejecutar el script v2 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
 }
 let _panelFilas = [];
+/* Resumen precalculado (aforo por finca y zona) recortado a lo que ve este teléfono: solo sus fincas,
+   y las zonas y el total sumados a partir de ellas. */
+function recortarResumen(R) {
+  if (!alcanceActivo() || !R || !R.resumen) return R;
+  const hacs = new Set(Object.values(LOTES).map(l => l.hac)), r = R.resumen;
+  const hac = (r.hacienda || []).filter(x => hacs.has(x.key));
+  const finca = (r.finca || []).filter(x => [...hacs].some(h => x.key === h || x.key.startsWith(h + ' (')));
+  const CAMPOS = ['area_ha', 'toneladas', 'suertes', 'toneladas_opt', 'area_total_ha', 'suertes_total', 'area_semilla_ha', 'area_fuera_ha'];
+  const sumar = (filas, key) => { const o = {key}; CAMPOS.forEach(c => { o[c] = filas.reduce((s, x) => s + (Number(x[c]) || 0), 0); }); o.tch_ponderado = o.area_ha ? o.toneladas / o.area_ha : 0; o.tch_opt_ponderado = o.area_ha ? o.toneladas_opt / o.area_ha : 0; return o; };
+  const pz = new Map(); hac.forEach(x => { const z = x.zona_principal || 'Sin zona'; (pz.get(z) || pz.set(z, []).get(z)).push(x); });
+  const zona = [...pz].map(([z, fs]) => Object.assign(sumar(fs, z), {zona_principal: z})).sort((a, b) => b.toneladas - a.toneladas);
+  return Object.assign({}, R, {resumen: {global: sumar(hac, 'global'), hacienda: hac, finca, zona}});
+}
+/* Elegir qué zonas y fincas ve un teléfono. Al marcar una zona entran todas sus fincas (también las nuevas);
+   las fincas sueltas sirven para dar acceso a fincas de otras zonas. Sin nada marcado ve todo. */
+function editarAlcance(id) {
+  const f = (_panelFilas || []).find(x => x.id === id); if (!f) return;
+  const a = normAlcance(f.alcance), nom = f.tecnico || 'Sin nombre';
+  // Cada finca aparece una sola vez, en su zona principal (la de más lotes); los lotes sin zona cuentan en ella.
+  const Z = new Map(), zp = zonaPrincipalFincas(Object.values(LOTES).map(l => [l.hac, l.zona])), zonaDe = {}, lotesDe = {};
+  Object.values(LOTES).forEach(l => { const z = l.zona || zp[l.hac] || 'Sin zona'; zonaDe[l.hac] = zp[l.hac] || 'Sin zona'; lotesDe[l.hac] = (lotesDe[l.hac] || 0) + 1; const o = Z.get(z) || Z.set(z, {n: 0, fincas: new Set()}).get(z); o.n++; if (zonaDe[l.hac] === z) o.fincas.add(l.hac); });
+  const zonas = [...Z.keys()].filter(z => z !== 'Sin zona').sort((x, y) => x.localeCompare(y, 'es', {numeric: true}));
+  const grupos = [...zonas, ...(Z.has('Sin zona') ? ['Sin zona'] : [])];
+  abrirHoja('Qué puede ver', `<p class="pie">Zonas y fincas que verá <b>${esc(nom)}</b> en el mapa, la búsqueda y el Resumen.</p>
+    <label class="interruptor"><input type="checkbox" id="alcTodo" ${a ? '' : 'checked'}><span>Todas las zonas y fincas</span></label>
+    <div id="alcElegir"${a ? '' : ' hidden'}>
+      <h4>Zonas completas</h4>
+      <div class="alc-zonas">${zonas.map(z => `<label class="alc-op"><input type="checkbox" name="alcZ" value="${esc(z)}"${a && a.zonas.includes(z) ? ' checked' : ''}><span>${esc(z)}<small>${Z.get(z).fincas.size} fincas · ${nf0.format(Z.get(z).n)} lotes</small></span></label>`).join('')}</div>
+      <h4>Fincas sueltas</h4>
+      <label class="campo"><input id="alcQ" type="search" placeholder="Buscar finca" autocomplete="off"></label>
+      <div class="alc-fincas">${grupos.map(z => `<div class="alc-gr" data-z="${esc(z)}"><p class="alc-gz">${esc(z)}</p>${[...Z.get(z).fincas].sort((x, y) => x.localeCompare(y, 'es')).map(h => `<label class="alc-op alc-f" data-n="${esc(sinTildes(h))}"><input type="checkbox" name="alcF" value="${esc(h)}" data-z="${esc(zonaDe[h])}"${a && a.fincas.includes(h) ? ' checked' : ''}><span>${esc(h)}<small>${lotesDe[h]} lote${lotesDe[h] === 1 ? '' : 's'}</small></span></label>`).join('')}</div>`).join('')}</div>
+    </div>
+    <p class="nota est-info" id="alcRes"></p>
+    <div class="acciones"><button type="button" class="btn pri" id="alcGuardar">${ico('check')} Guardar</button><button type="button" class="btn ter" onclick="abrirPanelUsuarios()">Volver</button></div>`);
+  const body = $('hojaBody'), q = s => [...body.querySelectorAll(s)];
+  const leer = () => {
+    if ($('alcTodo').checked) return null;
+    const zs = q('input[name=alcZ]:checked').map(i => i.value);
+    return normAlcance({zonas: zs, fincas: q('input[name=alcF]:checked').filter(i => !zs.includes(i.dataset.z)).map(i => i.value)});
+  };
+  const pintar = () => {
+    const todo = $('alcTodo').checked; $('alcElegir').hidden = todo;
+    const zs = q('input[name=alcZ]:checked').map(i => i.value);
+    q('input[name=alcF]').forEach(i => { const inc = zs.includes(i.dataset.z); i.disabled = inc; if (inc) i.checked = true; else if (i.dataset.inc) i.checked = false; i.dataset.inc = inc ? '1' : ''; i.closest('label').classList.toggle('incluida', inc); });
+    const x = leer(), n = x ? Object.values(LOTES).filter(l => x.zonas.includes(l.zona || zp[l.hac]) || x.fincas.includes(l.hac)).length : Object.keys(LOTES).length;
+    $('alcRes').innerHTML = todo ? `${ico('eye')} Verá todo: ${nf0.format(n)} lotes.` : x ? `${ico('eye')} Verá ${esc(textoAlcance(x))}: ${nf0.format(n)} lotes.` : `${ico('alert')} Marque al menos una zona o finca.`;
+    $('alcGuardar').disabled = !todo && !x;
+  };
+  body.addEventListener('change', pintar);
+  $('alcQ').addEventListener('input', e => { const t = sinTildes(e.target.value).trim(); q('.alc-f').forEach(l => { l.hidden = !!t && !l.dataset.n.includes(t); }); q('.alc-gr').forEach(g => { g.hidden = !g.querySelector('.alc-f:not([hidden])'); }); });
+  pintar();
+  $('alcGuardar').addEventListener('click', async () => {
+    const x = leer(); let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+    try { await nubeRpc('admin_alcance', {p_clave: clave, p_id: id, p_alcance: x}); toast(x ? `${nom} verá: ${textoAlcance(x)}.` : `${nom} verá todo.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+    catch (e) { toast('No se pudo: ' + e.message + (/admin_alcance|function|PGRST202/i.test(e.message) ? ' (falta ejecutar el script v4 en Supabase)' : ''), {tipo: 'mal'}); }
+  });
+}
 /* Acceso directo del administrador en la barra principal (solo en su teléfono: PIN desbloqueado), con los usuarios en línea. */
 let _admT = null;
 function pintarNavAdmin() {
@@ -1092,11 +1149,11 @@ function pintarPanelUsuarios(filas, hist = []) {
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
     ${histHtml}
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small></span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" aria-label="${f.bloqueado ? 'Devolver acceso' : 'Suspender acceso'}">${ico(f.bloqueado ? 'unlock' : 'lock')}</button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')" aria-label="Quitar de la lista">${ico('trash')}</button>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc"><button type="button" class="us-bloq" onclick="editarAlcance('${esc(f.id)}')">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" >${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
-      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Id del teléfono', w: 38}],
-      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', f.id])};
+      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Id del teléfono', w: 38}],
+      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', textoAlcance(normAlcance(f.alcance)), f.id])};
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
@@ -1122,6 +1179,7 @@ function renderAjustes() {
         <div><span>Fechas de corte</span><b>${vencidos ? `<em class="mal">${vencidos} vencida${vencidos === 1 ? '' : 's'}</em>` : 'al día'}</b></div>
         <div><span>Cortes de la zafra en curso</span><b>${meta.cortes_al ? 'al ' + fechaCorta(meta.cortes_al) : 'aún no cargados'}</b></div>
         <div><span>Versión de la app</span><b>${APP_VERSION}</b></div>
+        ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}
       </div>
       <div class="acciones"><button type="button" class="btn pri" onclick="actualizarApp()">${ico('download')} Buscar actualización</button><button type="button" class="btn ter" onclick="abrirNovedades()">${ico('star')} Novedades</button></div>
       ${instalarEvt ? '<div class="acciones"><button type="button" class="btn sec" onclick="instalarApp()">' + ico('download') + ' Instalar en este teléfono</button></div>' : ''}
@@ -1294,7 +1352,8 @@ async function iniciar() {
     setLoader('Abriendo datos…');
     const d = await cargarDatos();
     DATA = d.geo; META = d.meta || {}; RESUMEN = d.resumen || {};
-    construirLotes(d.geo, d.metricas, d.cortes, d.renov); construirIndice();
+    construirLotes(d.geo, d.metricas, d.cortes, d.renov); RESUMEN = recortarResumen(RESUMEN); construirIndice();
+    try { if (localStorage.getItem('casur_alcance_aviso')) { localStorage.removeItem('casur_alcance_aviso'); const a = alcanceActivo(); setTimeout(() => toast(a ? `El administrador ajustó lo que puede ver: ${textoAlcance(a)}.` : 'El administrador le habilitó todas las zonas y fincas.', {fijo: true}), 1500); } } catch (_) {}
     initMap(); bindBusqueda();
     $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
     $('hojaX').addEventListener('click', () => pedirCerrarHoja()); $('hojaFondo').addEventListener('click', e => { if (!hojaRecien(e)) pedirCerrarHoja(); });
@@ -1388,6 +1447,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se muestran al actualizar y desde Ajustes). */
 const NOVEDADES = [
+  ['Zonas y fincas por usuario', 'El administrador puede elegir qué zonas y fincas ve cada teléfono; el registro ahora solo pide el nombre.'],
   ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],
   ['Registro de usuarios', 'Al abrir la app por primera vez se registra el nombre del usuario; el administrador ve quién la usa y puede suspender el acceso de un teléfono.'],
   ['Escenario optimista', 'Toda la app muestra el aforo optimista como principal; el estimado queda a un toque en Resumen o en Ajustes.'],

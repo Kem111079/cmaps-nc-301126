@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V301126G';
+const APP_VERSION = 'V021226A';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -42,6 +42,7 @@ async function latido(apertura = false) {
   try {
     const r = await nubeRpc('latido', Object.assign({p_cargo: S.cargo || null}, base), 8000);
     if (r && typeof r.bloqueado === 'boolean') aplicarBloqueo(r.bloqueado);
+    if (r && 'alcance' in r) aplicarAlcance(r.alcance); // base de datos con la v4
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
@@ -61,6 +62,34 @@ function pantallaBloqueo() {
   el.innerHTML = `<div><div class="pt-ic">${ico('lock')}</div><h1>Acceso suspendido</h1><p>El administrador suspendió el acceso de este teléfono a CASUR Maps. Si es un error, comuníquese con el Departamento de Negocios de Caña.</p></div>`;
   document.body.appendChild(el);
 }
+/* ── Qué zonas y fincas ve este teléfono: lo elige el administrador en el panel de Usuarios (sin límite = todo).
+   Los lotes fuera del alcance no se cargan: no aparecen en el mapa, la búsqueda, el Resumen ni las exportaciones.
+   El administrador (PIN desbloqueado) siempre ve todo. ── */
+const ALC_KEY = 'casur_alcance';
+const normAlcance = a => a && typeof a === 'object' && ((a.zonas || []).length || (a.fincas || []).length) ? {zonas: (a.zonas || []).map(String), fincas: (a.fincas || []).map(String)} : null;
+function alcanceGuardado() { try { return normAlcance(JSON.parse(localStorage.getItem(ALC_KEY) || 'null')); } catch (_) { return null; } }
+const alcanceActivo = () => typeof adminOk === 'function' && adminOk() ? null : alcanceGuardado();
+function textoAlcance(a) {
+  if (!a) return 'Todo';
+  const p = [];
+  if (a.zonas.length) p.push((a.zonas.length === 1 ? 'Zona ' : 'Zonas ') + a.zonas.join(', '));
+  if (a.fincas.length) p.push(a.fincas.length <= 2 ? a.fincas.join(', ') : a.fincas.length + ' fincas');
+  return p.join(' · ');
+}
+function aplicarAlcance(a) {
+  const n = normAlcance(a), nuevo = n ? JSON.stringify(n) : '';
+  let viejo = ''; try { viejo = localStorage.getItem(ALC_KEY) || ''; } catch (_) {}
+  if (nuevo === viejo) return;
+  try { if (nuevo) localStorage.setItem(ALC_KEY, nuevo); else localStorage.removeItem(ALC_KEY); localStorage.setItem('casur_alcance_aviso', '1'); } catch (_) {}
+  if (typeof adminOk === 'function' && adminOk()) return; // el administrador sigue viendo todo
+  // Se aplica recargando, salvo que esté llenando algo: entonces al volver a abrir la app.
+  const ocupado = document.getElementById('hoja') && document.getElementById('hoja').classList.contains('abierta');
+  if (!ocupado) location.reload(); else toast('El administrador cambió las zonas y fincas que puede ver. Se aplicará al volver a abrir la app.', {fijo: true, accion: 'Aplicar', alAccion: () => location.reload()});
+}
+function zonaPrincipalFincas(pares) {
+  const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });
+  const r = {}; Object.entries(c).forEach(([h, o]) => { r[h] = Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; }); return r;
+}
 /* Registro obligatorio: sin nombre y apellido no se muestra la app. */
 function pedirRegistro() {
   return new Promise(res => {
@@ -69,8 +98,7 @@ function pedirRegistro() {
       <img src="./assets/logo_casur.png" alt="CASUR">
       <h1>Bienvenido a CASUR Maps</h1>
       <p>Para usar la app, registre su nombre. Queda asociado a este teléfono.</p>
-      <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
-      <label class="campo">Cargo o zona <small>(opcional)</small><input id="regCargo" type="text" autocapitalize="sentences" enterkeyhint="go" placeholder="Ej.: Técnico de campo · 1-Sur"></label>
+      <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="go" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
       <p id="regErr" class="campo-error" hidden></p>
       <button type="submit" class="btn pri ancho grande">Entrar</button>
       <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura). No registra su ubicación.</small>
@@ -79,9 +107,9 @@ function pedirRegistro() {
     setTimeout(() => { const i = document.getElementById('regNombre'); if (i) i.focus(); }, 300);
     el.querySelector('form').addEventListener('submit', ev => {
       ev.preventDefault();
-      const n = document.getElementById('regNombre').value.trim().replace(/\s+/g, ' '), c = document.getElementById('regCargo').value.trim(), err = document.getElementById('regErr');
+      const n = document.getElementById('regNombre').value.trim().replace(/\s+/g, ' '), err = document.getElementById('regErr');
       if (n.length < 5 || n.split(' ').length < 2) { err.hidden = false; err.textContent = 'Escriba su nombre y apellido.'; return; }
-      S.tecnico = n.slice(0, 60); S.cargo = c.slice(0, 60); guardarAjustes(); el.remove(); res();
+      S.tecnico = n.slice(0, 60); guardarAjustes(); el.remove(); res();
     });
   });
 }
@@ -588,6 +616,10 @@ function construirLotes(geo, metricas, cortes, renov) {
   const RV = (renov || {}).lotes || {};
   const M = (metricas || {}).lotes || {}, C = (cortes || {}).lotes || {}, zafraFeed = (cortes || {}).zafra || '26/27';
   LOTES = {}; FINCAS = {};
+  const A = alcanceActivo(), zs = new Set(A ? A.zonas : []), fs = new Set(A ? A.fincas : []);
+  // Un lote sin zona cuenta en la zona principal de su finca (la de más lotes).
+  const zf = A ? zonaPrincipalFincas(Object.values(M).map(m => [m.hacienda_productor, m.zona])) : {};
+  const permitido = m => !A || !!(m && (zs.has(m.zona || zf[m.hacienda_productor] || '') || fs.has(m.hacienda_productor || '')));
   const nuevo = (cod, m = {}) => {
     const c = C[cod], rv = RV[cod] || {};
     const l = {
@@ -612,13 +644,13 @@ function construirLotes(geo, metricas, cortes, renov) {
   (geo.features || []).forEach((f, i) => {
     f._i = i;
     const p = f.properties || {}, cod = codKey(p.CodSuerte);
-    if (!cod) return;
+    if (!cod || !permitido(M[cod])) return;
     const l = LOTES[cod] || nuevo(cod, M[cod]);
     l.feats.push(f); l.nPoly++; l.areaShape += Number(p.Area_Ha) || 0;
     const b = f.bbox || bboxDe(f); f.bbox = b; f._cod = cod;
     if (b) l.bbox = l.bbox ? [Math.min(l.bbox[0], b[0]), Math.min(l.bbox[1], b[1]), Math.max(l.bbox[2], b[2]), Math.max(l.bbox[3], b[3])] : b.slice();
   });
-  Object.keys(M).forEach(cod => { if (!LOTES[cod]) nuevo(cod, M[cod]); });
+  Object.keys(M).forEach(cod => { if (!LOTES[cod] && permitido(M[cod])) nuevo(cod, M[cod]); });
   aplicarEscenario(false); calcularSemanas(); calcularRenovacion();
   Object.values(LOTES).forEach(l => {
     l.area = l.areaAforo !== null && l.areaAforo > 0 ? l.areaAforo : l.areaShape;

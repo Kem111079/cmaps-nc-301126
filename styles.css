@@ -784,3 +784,24 @@ body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
 .card.moviendo .card-pega .pega-x{opacity:.4}
 .card.moviendo .card-pega b,.card.moviendo .card-pega span{opacity:.75}
 @media (prefers-reduced-motion:reduce){.card-pega>div{transition:none}}
+
+/* Panel de usuarios: elegir zonas y fincas que ve cada teléfono */
+.alc-zonas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.alc-op{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border:1px solid var(--linea);border-radius:12px;background:var(--sup)}
+.alc-op input{width:24px;height:24px;flex:none;accent-color:var(--verde)}
+.alc-op span{display:flex;flex-direction:column;font-weight:700;font-size:calc(15px * var(--esc));min-width:0}
+.alc-op small{font-weight:600;color:var(--texto2);font-size:calc(12.5px * var(--esc))}
+.alc-op:has(input:checked){border-color:var(--verde);background:color-mix(in srgb,var(--verde) 10%,var(--sup))}
+.alc-op.incluida{opacity:.6}
+.alc-fincas{display:flex;flex-direction:column;gap:6px}
+.alc-gr{display:flex;flex-direction:column;gap:6px}
+.alc-gz{margin:10px 0 0;font-size:calc(12.5px * var(--esc));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--texto2)}
+#alcRes{margin-top:12px}
+.fila-us span b{white-space:normal}
+.fila-us .us-alc{display:flex;align-items:center;gap:4px;margin-top:2px;font-weight:700;color:var(--medio)}
+.fila-us .us-alc .ico{width:14px;height:14px;flex:none}
+.fila-us{flex-wrap:wrap}
+.fila-us .us-acc{flex:1 1 100%;display:flex;gap:6px;padding-left:20px}
+.fila-us .us-acc .us-bloq{flex:1 1 0;width:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:calc(13.5px * min(var(--esc),1.15));white-space:nowrap}
+.fila-us .us-acc .us-bloq .ico{width:18px;height:18px}
+.fila-us .us-acc .us-bloq span{flex:none;display:inline;min-width:0}

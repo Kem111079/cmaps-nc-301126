@@ -32,6 +32,7 @@ async function abrir(nav, disp, extra = {}) {
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
   await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false, tecnico: 'Prueba Automática'}, extra.ajustes || {}));
   if (extra.fuente) await p.addInitScript(f => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = `body{font-family:${f}!important}`; document.head.appendChild(st); }), extra.fuente);
+  if (extra.alcance) await p.addInitScript(x => { try { localStorage.setItem('casur_alcance', x); } catch (_) {} }, JSON.stringify(extra.alcance));
   await p.route(/openstreetmap|arcgisonline|supabase\.co/, r => r.abort()); // nunca escribir en la base real
   await p.goto(`http://localhost:${PUERTO}/index.html`);
   if (!extra.sinEsperar) await p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
@@ -50,6 +51,13 @@ async function suite(nav, disp, extra) {
     await n.p.fill('#regNombre', 'Juan Pérez'); await n.p.click('#regForm button[type=submit]');
     await n.p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
     ok('registro: con nombre y apellido entra a la app', await n.p.evaluate(() => S.tecnico === 'Juan Pérez' && Object.keys(LOTES).length > 100));
+    await n.ctx.close();
+  }
+  { // Teléfono limitado por el administrador a una zona y una finca de otra zona
+    const n = await abrir(nav, disp, Object.assign({}, extra, {alcance: {zonas: ['1-Sur'], fincas: ['San Jerónimo']}}));
+    const r = await n.p.evaluate(() => ({zonas: [...new Set(Object.values(LOTES).map(l => l.zona))].sort(), fincas: Object.keys(FINCAS).length, ton: datosAna('', 'variedad').total.ton, glob: RESUMEN.resumen.global.toneladas_opt}));
+    ok('alcance: solo carga la zona y la finca permitidas', r.zonas.join() === '1-Sur,2-Centro' && r.fincas === 21, r.zonas.join(' · ') + ' · ' + r.fincas + ' fincas');
+    ok('alcance: el Resumen suma solo lo permitido', Math.abs(r.ton - r.glob) < 1, Math.round(r.ton) + ' t');
     await n.ctx.close();
   }
   const desborde = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.scrollWidth - e.clientWidth : 0; }, sel);
