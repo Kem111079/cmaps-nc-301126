@@ -1187,7 +1187,6 @@ function renderAjustes() {
     <section class="aj-tarjeta" aria-labelledby="ajPerTit">
       <h3 id="ajPerTit">${ico('edit')} Mis preferencias</h3>
       <label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
-      <label class="campo">Cargo o zona<input id="ajCargo" type="text" value="${esc(S.cargo || '')}" placeholder="Opcional"></label>
       <label class="campo">Escenario de producción${sel('ajEsc', [['opt', 'Optimista (principal)'], ['est', 'Estimado']], esOpt() ? 'opt' : 'est')}</label>
       <label class="campo">Tamaño de letra${sel('ajLetra', [['normal', 'Normal'], ['grande', 'Grande'], ['muygrande', 'Muy grande']], S.letra || 'normal')}</label>
       <label class="campo">Colores de pantalla${selA('ajTema', S.tema)}</label>
@@ -1217,7 +1216,6 @@ function renderAjustes() {
       <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>
     </details>`}`;
   $('ajTec').addEventListener('change', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
-  $('ajCargo').addEventListener('change', e => { S.cargo = e.target.value.trim().slice(0, 60); guardarAjustes(); latido(false); });
   $('ajEsc').addEventListener('change', e => cambiarEscenario(e.target.value));
   $('ajGps').addEventListener('change', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
   $('ajTema').addEventListener('change', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });

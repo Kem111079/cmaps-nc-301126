@@ -1,5 +1,8 @@
 # Cambios
 
+## V021226B · 02-dic-2026 · Sin «Cargo o zona» en Ajustes
+- Se quitó el campo opcional «Cargo o zona» de Ajustes (el registro ya solo pide el nombre; las zonas las asigna el administrador).
+
 ## V021226A · 02-dic-2026 · Zonas y fincas por usuario
 - Registro: solo pide el nombre y apellido (se quitó «Cargo o zona»).
 - Panel de Usuarios: botón «Qué ve» en cada teléfono para elegir zonas completas y/o fincas sueltas (con búsqueda). Sin nada marcado ve todo. Botones con texto: Qué ve · Suspender · Quitar.
