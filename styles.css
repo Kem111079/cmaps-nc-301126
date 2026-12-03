@@ -805,3 +805,7 @@ body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
 .fila-us .us-acc .us-bloq{flex:1 1 0;width:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:calc(13.5px * min(var(--esc),1.15));white-space:nowrap}
 .fila-us .us-acc .us-bloq .ico{width:18px;height:18px}
 .fila-us .us-acc .us-bloq span{flex:none;display:inline;min-width:0}
+
+/* Botón de la brújula: etiqueta del modo (MAG = brújula del teléfono · GPS = rumbo de avance) */
+.fab.brujula[data-et]:not([data-et=""])::after{content:attr(data-et);position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);padding:1px 5px;border-radius:6px;font-size:9.5px;font-weight:800;letter-spacing:.04em;line-height:1.3;background:var(--acento);color:#fff}
+.fab.brujula.mag{border-color:var(--bien)}.fab.brujula.mag[data-et]:not([data-et=""])::after{background:var(--bien)}

@@ -28,12 +28,15 @@ function gpsBoton() {
    recorrido y no el de cada lectura, que a baja velocidad es ruidoso. La flecha azul sí muestra el rumbo al instante. */
 const GIRO = {
   suave: {vMin: 1.7, base: 13, banda: 12, cada: 2000, accMax: 20, dur: '1s', centrar: 4},
-  normal: {vMin: 0.8, base: 5, banda: 5, cada: 900, accMax: 35, dur: '.6s', centrar: 0}
+  normal: {vMin: 0.8, base: 5, banda: 5, cada: 900, accMax: 35, dur: '.6s', centrar: 0},
+  brujula: {vMin: 1.7, base: 13, banda: 12, cada: 2000, accMax: 20, dur: '.25s', centrar: 0}
 };
 const giroCfg = () => VUELO.on ? GIRO_VUELO : GIRO[S.giro] || GIRO.suave;
 function aplicarGiroCss() { $('map').style.setProperty('--giro-dur', giroCfg().dur); }
 function orientar(forzar = false) {
-  if (S.giro === 'sin' || GPS.watch === null) { girarMapa(0); return; }
+  if (S.giro === 'brujula' && !VUELO.on) { if (BRUJ.h !== null) girarMapa(-BRUJ.h); return; } // gira con el sensor del teléfono
+  if (S.giro === 'sin') return; // norte arriba: respeta el giro que el usuario haya hecho a mano
+  if (GPS.watch === null) { girarMapa(0); return; }
   if (!GPS.siguiendo || !Number.isFinite(GPS.curso)) return;
   const G = giroCfg(), ahora = Date.now(), dif = Math.abs((((-GPS.curso) - mapRot + 540) % 360) - 180);
   if (!forzar && (GPS.movN < 2 || dif < G.banda || ahora - (GPS.giroT || 0) < G.cada)) return;
@@ -43,16 +46,68 @@ function rumboEntre(a, b) {
   const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
   return (Math.atan2(y, x) / r + 360) % 360;
 }
+/* Botón de la brújula: Norte arriba → Brújula (norte magnético) → Rumbo del GPS → Norte arriba.
+   Con norte arriba el mapa se puede girar a mano con dos dedos; si está girado, el primer toque lo devuelve al norte. */
+const girado = () => { const n = ((mapRot % 360) + 360) % 360; return Math.min(n, 360 - n) > 1; };
 function alternarOrientacion() {
-  if (S.giro === 'sin') S.giro = S.giroPrev || 'suave'; else { S.giroPrev = S.giro; S.giro = 'sin'; }
-  S.orientacion = S.giro === 'sin' ? 'norte' : 'rumbo'; guardarAjustes(); aplicarGiroCss(); orientar(true); pintarBrujula();
-  toast(S.orientacion === 'rumbo' ? 'Rumbo arriba: el mapa gira según su avance.' : 'Norte arriba: el mapa no gira.');
+  if (S.giro === 'sin' && girado()) { girarMapa(0); pintarBrujula(); return; }
+  ponerGiro(S.giro === 'sin' ? 'brujula' : S.giro === 'brujula' ? (S.giroPrev || 'suave') : 'sin');
+}
+async function ponerGiro(modo, avisar = true) {
+  if (modo === 'brujula' && !await iniciarBrujula()) {
+    toast('La brújula del teléfono no está disponible (sin sensor o sin permiso). Se queda norte arriba.', {tipo: 'mal'}); modo = 'sin';
+  }
+  if (modo !== 'brujula') detenerBrujula();
+  if (modo === 'suave' || modo === 'normal') S.giroPrev = modo;
+  S.giro = modo; S.orientacion = modo === 'sin' ? 'norte' : 'rumbo'; guardarAjustes(); aplicarGiroCss();
+  if (modo === 'sin') girarMapa(0); else orientar(true);
+  pintarBrujula();
+  const sel = $('ajGiro'); if (sel && sel.value !== modo) { sel.value = modo; sel.dispatchEvent(new Event('change')); }
+  if (avisar) toast(modo === 'sin' ? 'Norte arriba. Gire el mapa con dos dedos; toque la brújula para volver al norte.'
+    : modo === 'brujula' ? 'Brújula: el mapa gira con el teléfono (norte magnético).' : 'Rumbo del GPS: el mapa gira según su avance.');
 }
 function pintarBrujula() {
   const b = $('btnBrujula'); if (!b) return;
-  b.classList.toggle('rumbo', S.orientacion === 'rumbo');
+  b.classList.toggle('rumbo', S.giro !== 'sin' && S.giro !== 'brujula'); b.classList.toggle('mag', S.giro === 'brujula');
+  b.dataset.et = S.giro === 'brujula' ? 'MAG' : S.giro === 'sin' ? '' : 'GPS';
   b.querySelector('svg').style.transform = `rotate(${mapRot.toFixed(1)}deg)`;
-  b.setAttribute('aria-label', S.orientacion === 'rumbo' ? 'Rumbo arriba activo. Tocar para norte arriba' : 'Norte arriba activo. Tocar para rumbo arriba');
+  b.setAttribute('aria-label', S.giro === 'brujula' ? 'Brújula activa (norte magnético). Tocar para rumbo del GPS'
+    : S.giro === 'sin' ? (girado() ? 'Mapa girado a mano. Tocar para norte arriba' : 'Norte arriba. Tocar para brújula') : 'Rumbo del GPS activo. Tocar para norte arriba');
+}
+/* ── Brújula del teléfono (norte magnético): el mapa gira con el teléfono aunque esté detenido.
+   iPhone: webkitCompassHeading (pide permiso con un toque). Android: orientación absoluta (sin permiso). ── */
+const BRUJ = {on: false, h: null, ev: '', t: 0};
+async function iniciarBrujula() {
+  if (BRUJ.on) return true;
+  const D = window.DeviceOrientationEvent; if (!D) return false;
+  // iPhone pide el permiso; otros navegadores también exponen la función aunque no la necesiten: si llegan lecturas, sirve.
+  if (typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch (_) {} }
+  BRUJ.ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  BRUJ.h = null; window.addEventListener(BRUJ.ev, alBrujula); BRUJ.on = true;
+  for (let i = 0; i < 30 && BRUJ.h === null; i++) await new Promise(r => setTimeout(r, 100)); // hasta 3 s por la primera lectura
+  if (BRUJ.h === null) { detenerBrujula(); return false; }
+  return true;
+}
+function detenerBrujula() { if (BRUJ.on) window.removeEventListener(BRUJ.ev, alBrujula); BRUJ.on = false; BRUJ.h = null; }
+function alBrujula(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading;
+  else if ((e.absolute || BRUJ.ev === 'deviceorientationabsolute') && typeof e.alpha === 'number') h = 360 - e.alpha;
+  if (h === null || !Number.isFinite(h)) return;
+  const giroPant = screen.orientation && Number.isFinite(screen.orientation.angle) ? screen.orientation.angle : Number(window.orientation) || 0;
+  h = (h + giroPant + 360) % 360;
+  BRUJ.h = BRUJ.h === null ? h : (BRUJ.h + ((((h - BRUJ.h) % 360) + 540) % 360 - 180) * 0.3 + 360) % 360; // suavizado
+  const ahora = Date.now();
+  if (S.giro !== 'brujula' || VUELO.on || ahora - BRUJ.t < 120) return;
+  if (Math.abs(((((-BRUJ.h) - mapRot) % 360) + 540) % 360 - 180) < 2) return;
+  BRUJ.t = ahora; girarMapa(-BRUJ.h);
+}
+/* Al abrir la app con la brújula elegida: Android arranca solo; el iPhone necesita un toque para dar el permiso. */
+function arrancarBrujula() {
+  if (S.giro !== 'brujula') return;
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === 'function') document.addEventListener('touchend', () => iniciarBrujula().then(ok => { if (ok) orientar(true); }), {once: true});
+  else iniciarBrujula().then(ok => { if (ok) orientar(true); });
 }
 function iniciarGps(seguir = true, auto = false) {
   if (!navigator.geolocation) { toast('Este navegador no tiene GPS.', {tipo: 'mal'}); return; }
@@ -68,7 +123,7 @@ function detenerGps() {
   if (GPS.watch !== null) navigator.geolocation.clearWatch(GPS.watch);
   GPS.watch = null; GPS.fix = null; GPS.ancla = null; GPS.curso = null; GPS.movN = 0; GPS.centro = null; GPS.lote = ''; GPS.cands = []; GPS.estado = 'apagado'; GPS.fueraN = 0;
   if (GPS.marcador) { GPS.marcador.remove(); GPS.circulo.remove(); GPS.marcador = GPS.circulo = null; }
-  girarMapa(0); pintarGpsChip(); pintarGpsBtn(); revisarGpsVisita();
+  if (S.giro !== 'sin' && S.giro !== 'brujula') girarMapa(0); pintarGpsChip(); pintarGpsBtn(); revisarGpsVisita();
 }
 /* «Detener GPS» desde la hoja del GPS: con una visita en curso, pide confirmar porque la visita deja de grabar. */
 async function pedirDetenerGps() {

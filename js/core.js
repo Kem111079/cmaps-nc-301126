@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V031226A';
+const APP_VERSION = 'V031226B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -132,6 +132,9 @@ const nfTch = new Intl.NumberFormat('es-NI', {minimumFractionDigits: 1, maximumF
 const nfHa = nf0, nfT = nf0, nfHaLote = nfTch;
 const fmtTch = v => num(v) === null ? '—' : nfTch.format(Number(v));
 const fmtHaLote = v => num(v) === null ? '—' : nfHaLote.format(Number(v)) + ' ha';
+// Área de un tablón: dos decimales fijos (3.47 ha).
+const nfHaTab = new Intl.NumberFormat('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtHaTab = v => num(v) === null ? '—' : nfHaTab.format(Number(v)) + ' ha';
 const signo = (v, f = nfTch) => { const t = f.format(Math.abs(v)); return (/[1-9]/.test(t) ? (v > 0 ? '+' : '−') : '') + t; };
 const conUnidad = (valor, u) => `${valor}<small>${u}</small>`; // unidad pequeña dentro de una cifra KPI
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]));

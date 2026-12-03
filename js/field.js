@@ -397,7 +397,7 @@ async function imagenRegistro(o) {
   c.width = W; c.height = H; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#f4f7f5'; ctx.fillRect(0, 0, W, H);
   const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#0b7f3a'); g.addColorStop(1, '#005baa'); rr(ctx, 40, 40, W - 80, 150, 26, g);
-  ctx.fillStyle = '#fff'; ctx.font = '900 54px Arial'; ctx.fillText('CASUR Maps', 80, 112); ctx.font = '600 28px Arial'; ctx.fillText('Registro de campo · Negocios de Caña', 80, 158);
+  ctx.fillStyle = '#fff'; ctx.font = '900 54px Arial'; ctx.fillText('CASUR Maps', 80, 112); ctx.font = '600 28px Arial'; ctx.fillText('Registro de campo', 80, 158);
   rr(ctx, 40, 215, W - 80, H - 255, 26, '#fff', '#dbe5dd');
   ctx.fillStyle = '#0f172a'; ctx.font = '900 56px Arial'; ctx.fillText('Lote ' + l.cod, 80, 300);
   ctx.fillStyle = '#334155'; ctx.font = '700 34px Arial'; ctx.fillText(String(l.hac || '').slice(0, 52), 80, 350);
@@ -1166,7 +1166,7 @@ function renderAjustes() {
   const AYUDAS = {
     ajGps: [['vehiculo', 'En vehículo', 'Recomendado. Para recorrer las fincas en vehículo.'], ['campo', 'Caminando', 'Para recorrer el lote a pie.'], ['preciso', 'Punto fijo', 'Máxima precisión, sin moverse del punto.']],
     ajTema: [['campo', 'Campo', 'Alto contraste, para leer a pleno sol.'], ['auto', 'Automático', 'Oscuro de 7 p. m. a 5:30 a. m.; Campo el resto del día.'], ['claro', 'Claro suave', 'Fondo claro con menos contraste.'], ['oscuro', 'Oscuro', 'Para la madrugada.']],
-    ajGiro: [['suave', 'Suave (recomendado)', 'Gira poco, solo al avanzar.'], ['normal', 'Normal', 'Sigue cada cambio de rumbo.'], ['sin', 'Sin giro', 'El norte siempre arriba.']]
+    ajGiro: [['suave', 'Rumbo GPS suave (recomendado)', 'Gira según su avance, poco y solo al moverse.'], ['normal', 'Rumbo GPS normal', 'Sigue cada cambio de rumbo al avanzar.'], ['brujula', 'Brújula del teléfono', 'Gira con el teléfono, aunque esté detenido (norte magnético).'], ['sin', 'Norte arriba', 'No gira solo; se puede girar con dos dedos.']]
   };
   const ayuda = (id, val) => ((AYUDAS[id].find(o => o[0] === val) || AYUDAS[id][0])[2]);
   const selA = (id, val) => sel(id, AYUDAS[id], val) + `<small class="ayuda" id="${id}Ayuda">${ayuda(id, val)}</small>`;
@@ -1195,7 +1195,7 @@ function renderAjustes() {
     <section class="aj-tarjeta" aria-labelledby="ajGpsTit">
       <h3 id="ajGpsTit">${ico('pin')} Ubicación y recorridos</h3>
       <label class="campo">Cómo recorre el campo${selA('ajGps', S.gpsPerfil)}</label>
-      <label class="campo">Giro del mapa al avanzar${selA('ajGiro', S.giro)}</label>
+      <label class="campo">Orientación del mapa${selA('ajGiro', S.giro)}</label>
       <label class="interruptor"><input type="checkbox" id="ajAuto" ${S.gpsAuto ? 'checked' : ''}><span>Ubicarme al abrir la app</span></label>
       <label class="interruptor"><input type="checkbox" id="ajPant" ${S.pantalla ? 'checked' : ''}><span>Pantalla siempre encendida durante la visita</span></label>
       <label class="interruptor"><input type="checkbox" id="ajVib" ${S.vibrar ? 'checked' : ''}><span>Vibrar al entrar a un lote</span></label>
@@ -1222,7 +1222,7 @@ function renderAjustes() {
   $('ajLetra').addEventListener('change', e => { S.letra = e.target.value; guardarAjustes(); aplicarTema(); if (selCod) renderCard(); pintarLeyenda(); }); // la tarjeta vuelve a medir su alto
   Object.keys(AYUDAS).forEach(id => $(id).addEventListener('change', e => { $(id + 'Ayuda').textContent = ayuda(id, e.target.value); }));
   $('ajTab').addEventListener('change', e => { S.tableroAbrir = e.target.checked; guardarAjustes(); });
-  $('ajGiro').addEventListener('change', e => { S.giro = e.target.value; S.orientacion = S.giro === 'sin' ? 'norte' : 'rumbo'; guardarAjustes(); aplicarGiroCss(); orientar(true); pintarBrujula(); });
+  $('ajGiro').addEventListener('change', e => ponerGiro(e.target.value, false));
   $('ajAuto').addEventListener('change', e => { S.gpsAuto = e.target.checked; guardarAjustes(); });
   $('ajPant').addEventListener('change', e => { S.pantalla = e.target.checked; guardarAjustes(); S.pantalla ? pedirPantalla() : soltarPantalla(); });
   $('ajVib').addEventListener('change', e => { S.vibrar = e.target.checked; guardarAjustes(); vibrar(); });
@@ -1353,7 +1353,7 @@ async function iniciar() {
     construirLotes(d.geo, d.metricas, d.cortes, d.renov); RESUMEN = recortarResumen(RESUMEN); construirIndice();
     try { if (localStorage.getItem('casur_alcance_aviso')) { localStorage.removeItem('casur_alcance_aviso'); const a = alcanceActivo(); setTimeout(() => toast(a ? `El administrador ajustó lo que puede ver: ${textoAlcance(a)}.` : 'El administrador le habilitó todas las zonas y fincas.', {fijo: true}), 1500); } } catch (_) {}
     initMap(); bindBusqueda();
-    $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
+    $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); arrancarBrujula(); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
     $('hojaX').addEventListener('click', () => pedirCerrarHoja()); $('hojaFondo').addEventListener('click', e => { if (!hojaRecien(e)) pedirCerrarHoja(); });
     $('hojaBody').addEventListener('click', e => { if (hojaRecien(e)) { e.stopPropagation(); e.preventDefault(); } }, true); // segundo toque de un doble toque
     $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'navAdmin') { abrirPanelUsuarios(); return; } mostrarTab(b.dataset.tab); });
@@ -1444,6 +1444,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Brújula y giro del mapa', 'El botón de la brújula ahora tiene modo Brújula (MAG): el mapa gira con el teléfono. Con Norte arriba puede girar el mapa con dos dedos.'],
   ['Zonas y fincas por usuario', 'El administrador puede elegir qué zonas y fincas ve cada teléfono; el registro ahora solo pide el nombre.'],
   ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],
   ['Registro de usuarios', 'Al abrir la app por primera vez se registra el nombre del usuario; el administrador ve quién la usa y puede suspender el acceso de un teléfono.'],

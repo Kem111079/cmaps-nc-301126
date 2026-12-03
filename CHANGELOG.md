@@ -1,5 +1,11 @@
 # Cambios
 
+## V031226B · 03-dic-2026 · Brújula, giro a mano y áreas de tablón
+- Botón de la brújula en tres modos: Norte arriba → Brújula del teléfono (MAG, norte magnético, gira aunque esté detenido) → Rumbo del GPS → Norte arriba. También se elige en Ajustes → Orientación del mapa.
+- Con Norte arriba el mapa se gira a mano con dos dedos (a partir de 12°, para no girar al pellizcar); un toque en la brújula lo devuelve al norte.
+- Área de los tablones con dos decimales (tarjeta, lista de tablones y ficha: ha y mz).
+- Tarjeta del hallazgo (imagen para compartir): encabezado «Registro de campo», sin «Negocios de Caña».
+
 ## V031226A · 03-dic-2026 · Sin aviso de novedades al actualizar
 - Al abrir una versión nueva ya no aparece el aviso «CASUR Maps se actualizó… · Novedades». Las novedades siguen en Ajustes → Novedades.
 
