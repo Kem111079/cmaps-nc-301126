@@ -1,5 +1,12 @@
 # Cambios
 
+## V031226C · 03-dic-2026 · Edad desde la fecha más reciente: corte o siembra
+- La edad del lote se cuenta desde la fecha más reciente entre el último corte y la siembra. Afecta a 181 lotes (plantillas sembradas después del corte), que antes mostraban edad de más.
+- Tarjeta: la casilla Edad dice «meses · siembra» cuando cuenta desde la siembra; la ficha muestra «Fecha de siembra» y «Días desde la siembra».
+- Capa Edad: «Edad (desde corte o siembra)».
+- Datos: metricas_lote.json trae fecha_siembra y fecha_base_edad = la más reciente. El proceso de datos (tools/actualizar_shape_y_aforo.py) aplica la regla y lee una columna opcional «Fecha Siembra»; la plantilla (tools/generar_plantilla.py) la incluye.
+- Prueba nueva: la edad de todos los lotes usa la fecha más reciente (108 comprobaciones).
+
 ## V031226B · 03-dic-2026 · Brújula, giro a mano y áreas de tablón
 - Botón de la brújula en tres modos: Norte arriba → Brújula del teléfono (MAG, norte magnético, gira aunque esté detenido) → Rumbo del GPS → Norte arriba. También se elige en Ajustes → Orientación del mapa.
 - Con Norte arriba el mapa se gira a mano con dos dedos (a partir de 12°, para no girar al pellizcar); un toque en la brújula lo devuelve al norte.

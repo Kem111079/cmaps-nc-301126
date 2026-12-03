@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V031226B';
+const APP_VERSION = 'V031226C';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -629,7 +629,7 @@ function construirLotes(geo, metricas, cortes, renov) {
       cod, hac: m.hacienda_productor || 'Sin dato', codFinca: m.cod_finca || '', zona: m.zona || '', variedad: m.variedad || '',
       riego: m.riego || '', tenencia: m.tenencia || '', destino: m.destino || '', clas: m.clasificacion || '', nc: m.nc || '',
       areaAforo: num(m.area_total_ha), areaShape: 0, nPoly: 0,
-      tchAnt: num(m.tch_ultima_zafra), fCorte: m.fecha_ultimo_corte || '', zafra: m.ultima_zafra_label || '',
+      tchAnt: num(m.tch_ultima_zafra), fCorte: m.fecha_ultimo_corte || '', fSiembra: m.fecha_siembra || '', zafra: m.ultima_zafra_label || '',
       tchPrev: m.ultima_zafra_label === '25/26' ? num(m.tch_ultima_zafra) : null, // TCH 25/26 para comparar, aunque llegue el corte real de 26/27
       fProg: m.fecha_cosecha_prog || '', grCorte: rv.gr_corte || '', renovar: typeof rv.renovar === 'boolean' ? rv.renovar : null, histProm: num(rv.hist_prom), histMax: num(rv.hist_max), histN: rv.hist_n || 0,
       tchEst: num(m.aforo_actTCH_2627), tonEst: num(m.aforo_toneladas_2627), tchOpt: num(m.aforo_tch_opt_2627), tonOpt: num(m.aforo_toneladas_opt_2627),
@@ -669,7 +669,11 @@ function bboxDe(f) {
   if (f.geometry && f.geometry.coordinates) scan(f.geometry.coordinates);
   return x0 < Infinity ? [x0, y0, x1, y1] : null;
 }
-const edadMeses = l => { const d = diasDesde(l && l.fCorte); return d === null ? null : d / 30.4375; };
+/* Edad del cultivo: desde la fecha más reciente entre el último corte y la siembra
+   (una plantilla sembrada después del corte cuenta desde la siembra). */
+const fechaEdad = l => !l ? '' : (l.fSiembra && (!l.fCorte || l.fSiembra > l.fCorte) ? l.fSiembra : l.fCorte || '');
+const edadDesdeSiembra = l => !!l && !!l.fSiembra && fechaEdad(l) === l.fSiembra && l.fSiembra !== l.fCorte;
+const edadMeses = l => { const d = diasDesde(fechaEdad(l)); return d === null ? null : d / 30.4375; };
 /* ── Cosecha programada ── */
 const diasPara = iso => { const d = parseISO(iso); return d ? Math.round((d - hoyLocal()) / 86400000) : null; };
 /* Semana calendario ISO (lunes a domingo) de una fecha: {clave: 'AAAA-SS', sem, lunes, domingo}. */
@@ -820,7 +824,7 @@ function semaforoLote(l) {
       else if (d >= 0.05) ok.unshift(`Sube ${nf0.format(d * 100)} % frente a 25/26`);
       else if (d > -0.1) ok.push('Similar a 25/26'); }
   }
-  const ed = edadMeses(l); if (!l.fProg && !l.cosechado && ed !== null && ed >= 12) m.push(['medio', `${nf0.format(ed)} meses desde el corte y sin fecha programada`]);
+  const ed = edadMeses(l); if (!l.fProg && !l.cosechado && ed !== null && ed >= 12) m.push(['medio', `${nf0.format(ed)} meses de edad y sin fecha programada`]);
   if (l.renovar === true) m.push(['info', 'Propuesto para renovar']);
   const peso = {mal: 0, medio: 1, info: 2}, graves = m.filter(x => x[0] !== 'info').sort((a, b) => peso[a[0]] - peso[b[0]]);
   if (graves.length) return {cls: graves[0][0], txt: graves[0][0] === 'mal' ? 'Crítico' : 'Atención', motivos: [...graves, ...m.filter(x => x[0] === 'info')].map(x => x[1])};

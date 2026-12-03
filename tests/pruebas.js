@@ -65,6 +65,8 @@ async function suite(nav, disp, extra) {
   // Datos y escenario
   const g = await p.evaluate(() => ({esc: S.escenario, opt: datosAna('', 'variedad').total, glob: (RESUMEN.resumen || {}).global}));
   ok('arranca en escenario optimista', g.esc === 'opt');
+  const ed = await p.evaluate(() => { const ls = Object.values(LOTES); return {bien: ls.every(l => fechaEdad(l) === ([l.fCorte, l.fSiembra].filter(Boolean).sort().pop() || '')), siembra: ls.filter(edadDesdeSiembra).length}; });
+  ok('edad: cuenta desde la fecha más reciente entre corte y siembra', ed.bien, ed.siembra + ' lotes desde la siembra');
   ok('optimista cuadra con el aforo', Math.abs(g.opt.ton - g.glob.toneladas_opt) < 1 && Math.abs(g.opt.tch - g.glob.tch_opt_ponderado) < 0.01, `${Math.round(g.opt.ton)} t · ${g.opt.tch.toFixed(2)}`);
   const e = await p.evaluate(() => { cambiarEscenario('est'); const t = datosAna('', 'variedad').total; const r = {ton: t.ton, tch: t.tch, capa: TEMAS.tchEst.t}; cambiarEscenario('opt'); return r; });
   ok('estimado cuadra con el aforo', Math.abs(e.ton - g.glob.toneladas) < 1 && Math.abs(e.tch - g.glob.tch_ponderado) < 0.01, `${Math.round(e.ton)} t · ${e.tch.toFixed(2)}`);

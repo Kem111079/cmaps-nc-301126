@@ -57,6 +57,7 @@ COLS_OPC = {
     "riego": ["riego", "tipo de riego", "tipo riego"],
     "nc": ["nc", "numero de corte", "número de corte", "n. corte"],
     "fecha_ult_corte": ["fecha ultimo corte", "fecha último corte", "fecha_ultimo_corte"],
+    "fecha_siembra": ["fecha siembra", "fecha de siembra", "fecha_siembra"],
     "tch_ant": ["tch ultima zafra", "tch última zafra", "tch anterior", "tch_ultima_zafra"],
 }
 
@@ -172,6 +173,8 @@ def leer_excel(path):
             o["x_nc"] = "Planta" if norm(nc).lower().startswith("plant") else key(nc)
         if a_iso(g("fecha_ult_corte")):
             o["x_fecha_ult_corte"] = a_iso(g("fecha_ult_corte"))
+        if a_iso(g("fecha_siembra")):
+            o["x_fecha_siembra"] = a_iso(g("fecha_siembra"))
         if num(g("tch_ant")) is not None:
             o["x_tch_ant"] = num(g("tch_ant"))
     return out, {"hoja": ws.title, "version": version, "duplicados": dups, "trae_fecha_cosecha": "fecha_cosecha" in idx}
@@ -339,13 +342,17 @@ def main():
             rec.update({"nc": x["x_nc"], "nc_display": x["x_nc"], "nc_source": "plantilla"})
         if x.get("x_fecha_ult_corte"):
             rec["fecha_ult_corte"] = x["x_fecha_ult_corte"]
+        if x.get("x_fecha_siembra"):
+            rec["fecha_siembra"] = x["x_fecha_siembra"]
         if x.get("x_tch_ant") is not None:
             rec["tch_ant"] = r2(x["x_tch_ant"])
         rec["_variedad_excel"] = bool(x.get("x_variedad"))
         rec["_ult_corte_excel"] = bool(x.get("x_fecha_ult_corte"))
         rec["_tch_ant_excel"] = x.get("x_tch_ant") is not None
-        if rec.get("fecha_ult_corte"):
-            rec["edad"] = edad_meses(rec["fecha_ult_corte"], hoy)
+        # Edad: desde la fecha más reciente entre el último corte y la siembra (una plantilla sembrada después del corte).
+        base = max([f for f in (rec.get("fecha_ult_corte"), rec.get("fecha_siembra")) if f], default=None)
+        if base:
+            rec["edad"] = edad_meses(base, hoy)
         if x["actTCH"] > 0 and x["tch_opt"] < x["actTCH"]:
             cambios["tch_opt_menor_act"].append({"codlote": k, "actTCH": x["actTCH"], "tch_opt": x["tch_opt"]})
         if x["area_ha"] <= 0:
@@ -426,13 +433,17 @@ def main():
         else:
             m["area_shape_total_ha"] = m.get("area_total_ha")
             m["poligonos_shape"] = 0
-        if m.get("fecha_ultimo_corte"):
-            m["edad_actual"] = edad_meses(m["fecha_ultimo_corte"], hoy)
+        if a and a.get("fecha_siembra"):
+            m["fecha_siembra"] = a["fecha_siembra"]
+        base = max([f for f in (m.get("fecha_ultimo_corte"), m.get("fecha_siembra")) if f], default=None)
+        if base:
+            m["fecha_base_edad"] = base
+            m["edad_actual"] = edad_meses(base, hoy)
         metricas[k] = {a_: b_ for a_, b_ in m.items() if b_ is not None and b_ != ""}
     (out / "metricas_lote.json").write_text(json.dumps({
         "generated": True, "source": f"{Path(args.excel).name} + {Path(args.shape).name}", "generated_at": ahora,
         "today_reference_for_preview": hoy.isoformat(),
-        "age_rule": "dinamica_fecha_ultimo_corte_a_hoy; edad_actual es solo respaldo",
+        "age_rule": "dinamica_desde_la_fecha_mas_reciente_entre_ultimo_corte_y_siembra; edad_actual es solo respaldo",
         "count": len(metricas), "lotes": metricas}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     # ── Metadata + reporte ──
