@@ -1374,8 +1374,7 @@ async function iniciar() {
     if (conEnlace) seleccionarLote(lote, {zoom: true});
     // Tras aplicar una actualización: vuelve a la pestaña (o al lote) donde estaba y confirma la versión.
     const tras = conEnlace ? null : avisoTrasActualizar(), quieto = conEnlace || (tras && tras.cod);
-    let verVista = ''; try { verVista = localStorage.getItem('casur_ver_vista') || ''; localStorage.setItem('casur_ver_vista', APP_VERSION); } catch (_) {}
-    if (verVista && verVista !== APP_VERSION) setTimeout(() => toast(`CASUR Maps se actualizó a ${APP_VERSION}.`, {tipo: 'bien', accion: 'Novedades', ms: 9000, alAccion: abrirNovedades}), tras ? 6500 : 1200);
+    // Sin aviso de novedades al actualizar: quedan a la vista en Ajustes → Novedades.
     iniciarHistorial();
     // GPS automático al abrir, con seguimiento. Si se abrió con un enlace a un lote (o se volvió a uno), no se mueve el mapa de ese lote.
     // Con una visita en curso el GPS se reactiva siempre, aunque el GPS automático esté apagado en Ajustes.
@@ -1443,7 +1442,7 @@ async function actualizarApp() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar, {once: true}); else iniciar();
 
-/* Novedades de la versión, en lenguaje sencillo (se muestran al actualizar y desde Ajustes). */
+/* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
   ['Zonas y fincas por usuario', 'El administrador puede elegir qué zonas y fincas ve cada teléfono; el registro ahora solo pide el nombre.'],
   ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],

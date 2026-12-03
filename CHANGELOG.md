@@ -1,5 +1,8 @@
 # Cambios
 
+## V031226A · 03-dic-2026 · Sin aviso de novedades al actualizar
+- Al abrir una versión nueva ya no aparece el aviso «CASUR Maps se actualizó… · Novedades». Las novedades siguen en Ajustes → Novedades.
+
 ## V021226B · 02-dic-2026 · Sin «Cargo o zona» en Ajustes
 - Se quitó el campo opcional «Cargo o zona» de Ajustes (el registro ya solo pide el nombre; las zonas las asigna el administrador).
 
