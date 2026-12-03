@@ -177,7 +177,7 @@ const TEMAS = {
   zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
   riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
   variedad: {t: 'Variedad', cat: l => l.variedad || 'Sin dato'},
-  edad: {t: 'Edad desde el corte', u: 'meses', sin: 'Sin fecha de corte', val: edadMeses, cortes: [3, 6, 9, 12]},
+  edad: {t: 'Edad (desde corte o siembra)', u: 'meses', sin: 'Sin fecha de corte ni siembra', val: edadMeses, cortes: [3, 6, 9, 12]},
   destino: {t: 'Destino / clasificación', cat: l => l.conAforo ? (l.clas || 'Sin dato') : 'Sin aforo'},
   ninguno: {t: 'Sin color'}
 };
@@ -617,7 +617,7 @@ function cifrasLote(l, edad) {
     : vOtro > 0 ? casilla(otro, nfTch.format(vOtro), 't/ha')
     : l.conAforo && esMolienda(l) ? casillaNd(otro, 'Sin dato', 'en el aforo') : casillaNd(otro, sinEst.txt, sinEst.det);
   const ed = sinCana ? casillaNd('Edad', 'No aplica', 'sin caña')
-    : edad === null ? casillaNd('Edad', 'Sin fecha', 'de corte') : casilla('Edad', nfTch.format(edad), 'meses');
+    : edad === null ? casillaNd('Edad', 'Sin fecha', 'de corte') : casilla('Edad', nfTch.format(edad), edadDesdeSiembra(l) ? 'meses · siembra' : 'meses');
   return ant + est + opt + ed;
 }
 /* Franja del histórico: línea de todas las zafras con el máximo (verde), el mínimo (rojo) y la última zafra marcados. */
@@ -682,7 +682,7 @@ function renderCard() {
         ${l.tchAntHist ? kv('TCH zafra anterior', `${nfTch.format(l.tchAnt)} t/ha · zafra ${l.zafra} (producción histórica)`) : ''}${l.ultHist ? kv('Último TCH registrado', `${nfTch.format(l.ultHist.tch)} t/ha · zafra ${l.ultHist.zafra}`) : ''}
         ${kv(`Promedio histórico (${nz(l.histN || hf.length)})`, l.histProm !== null ? `${nfTch.format(l.histProm)} t/ha${hf.length && hf.length === l.histN ? (hf.length === 1 ? ` · zafra ${hf[0].zafra}` : ` · ${hf[0].zafra} a ${hf[hf.length - 1].zafra}`) : ''}` : '')}${kv('Máximo histórico', l.histMax !== null ? nfTch.format(l.histMax) + ' t/ha' + (hMax && Math.abs(Number(hMax.tch) - l.histMax) < .05 ? ' · zafra ' + hMax.zafra : '') : '')}
         ${l.renovar && deltaEsperado(l) !== null ? kv('Al renovar, esperado', `${signo(deltaEsperado(l))} t/ha (plantillas de la zona: ${nfTch.format(PLANT_ZONA[l.zona])} t/ha)`) + kv('Al renovar, máximo', deltaTecho(l) === null ? '' : `${signo(deltaTecho(l))} t/ha (hasta su máximo histórico)`) : ''}
-        ${kv('Corte programado', l.fProg ? `${fechaCorta(l.fProg)}${l.semProg ? ' · semana ' + l.semProg.sem : ''}` : '')}${kv('Último corte', l.fCorte ? `${fechaCorta(l.fCorte)}${l.zafra ? ' · zafra ' + l.zafra : ''}` : l.tchAntHist ? `Zafra ${l.zafra} · sin fecha registrada` : '')}${kv('Días desde el corte', diasDesde(l.fCorte) === null ? '' : nf0.format(diasDesde(l.fCorte)))}
+        ${kv('Corte programado', l.fProg ? `${fechaCorta(l.fProg)}${l.semProg ? ' · semana ' + l.semProg.sem : ''}` : '')}${kv('Último corte', l.fCorte ? `${fechaCorta(l.fCorte)}${l.zafra ? ' · zafra ' + l.zafra : ''}` : l.tchAntHist ? `Zafra ${l.zafra} · sin fecha registrada` : '')}${kv('Fecha de siembra', l.fSiembra ? fechaCorta(l.fSiembra) + (edadDesdeSiembra(l) ? ' · la edad cuenta desde aquí' : '') : '')}${kv(edadDesdeSiembra(l) ? 'Días desde la siembra' : 'Días desde el corte', diasDesde(fechaEdad(l)) === null ? '' : nf0.format(diasDesde(fechaEdad(l))))}
         ${kv('Toneladas optimistas 26/27', l.tonOptN > 0 ? nfT.format(l.tonOptN) + ' t' : '')}${kv('Toneladas estimadas 26/27', l.tonEstN > 0 ? nfT.format(l.tonEstN) + ' t' : '')}
         ${kv('Optimista − estimado', brecha === null ? '' : Math.abs(brecha) < .05 ? 'Ninguna: los dos escenarios coinciden' : signo(brecha) + ' t/ha')}
       </div>

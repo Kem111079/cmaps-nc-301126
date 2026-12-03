@@ -39,6 +39,7 @@ COLUMNAS = [
     ("Fecha Cosecha", 13, "programa", "Fecha programada de corte (dd/mm/aaaa). Alimenta la etiqueta de corte y la capa Semana de corte."),
     ("Propuesta de Renovacion", 13, "programa", "SI o No. Alimenta la capa y el resumen de renovación."),
     ("Fecha Ultimo Corte", 13, "historia", "Fecha del último corte de la zafra anterior. De aquí sale la edad."),
+    ("Fecha Siembra", 13, "historia", "Fecha de siembra. Si es posterior al último corte (plantilla nueva), la edad se cuenta desde la siembra."),
     ("TCH Ultima Zafra", 11, "historia", "TCH de la zafra anterior. Se muestra como 'TCH anterior'."),
     ("Fecha Corte Real", 13, "real", "Llenar cuando el lote se corte en la zafra en curso. Marca el lote como cosechado y apaga la alerta de fecha vencida."),
     ("TCH Real", 9, "real", "TCH obtenido en ese corte. Pasa a ser el 'TCH anterior' del lote."),
@@ -107,7 +108,8 @@ def main():
             m.get("variedad") or a.get("variedad", ""), a.get("tipo_riego") or m.get("riego", ""), nc,
             a.get("actTCH"), a.get("tch_opt"), a_fecha(a.get("fecha_cosecha")),
             "SI" if r.get("renovar") is True else "No" if r.get("renovar") is False else None,
-            a_fecha(m.get("fecha_ultimo_corte") or a.get("fecha_ult_corte")), m.get("tch_ultima_zafra", a.get("tch_ant")),
+            a_fecha(m.get("fecha_ultimo_corte") or a.get("fecha_ult_corte")), a_fecha(m.get("fecha_siembra") or a.get("fecha_siembra")),
+            m.get("tch_ultima_zafra", a.get("tch_ant")),
             a_fecha(ct.get("fecha_corte")), ct.get("tch"),
         ]
         for j, v in enumerate(fila, start=1):
@@ -138,7 +140,7 @@ def main():
     riegos = sorted({(a.get("tipo_riego") or "") for a in aforo.values()} - {""})
     if riegos:
         lista(letra["Riego"], riegos)
-    for col in ("Fecha Cosecha", "Fecha Ultimo Corte", "Fecha Corte Real"):
+    for col in ("Fecha Cosecha", "Fecha Ultimo Corte", "Fecha Siembra", "Fecha Corte Real"):
         dv = DataValidation(type="date", operator="greaterThan", formula1="42005", allow_blank=True, showErrorMessage=True,
                             errorTitle="Fecha no válida", error="Escriba una fecha como 11/12/2026.")
         ws.add_data_validation(dv)
@@ -161,7 +163,7 @@ def main():
         ("5.", "", "Si algo no se actualiza, revise la pestaña 'Actions' del repositorio: una marca roja indica que el archivo tiene un error y no se publicó nada."),
         ("", "", ""),
         ("Reglas", "", ""),
-        ("Celdas vacías", "", "En Zona, Variedad, Riego, NC, Fecha Ultimo Corte y TCH Ultima Zafra, una celda vacía conserva el dato que la app ya tenía. No se inventa nada."),
+        ("Celdas vacías", "", "En Zona, Variedad, Riego, NC, Fecha Ultimo Corte, Fecha Siembra y TCH Ultima Zafra, una celda vacía conserva el dato que la app ya tenía. No se inventa nada."),
         ("Lotes nuevos", "", "Agregue una fila al final. El código (HHHSSS) debe existir en el mapa para que el lote se pueda tocar."),
         ("Lotes que salen", "", "Borre la fila completa. El lote queda en el mapa como 'Sin aforo'."),
         ("Toneladas", "", "No se escriben: la app calcula TCH × hectáreas."),
