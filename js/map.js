@@ -40,6 +40,20 @@ function margenes(arriba = 90, abajo = 40, lado = 30) { // relleno para encuadra
   if (mapRot % 360) { const g = Math.max(mx, my) + Math.max(arriba, abajo); return {padding: [g, g]}; }
   return {paddingTopLeft: [mx + lado, my + arriba], paddingBottomRight: [mx + lado, my + abajo]};
 }
+/* Giro a mano con dos dedos (solo con «Norte arriba»). Empieza pasados 12° para no girar al pellizcar para acercar. */
+function giroManual() {
+  const c = map.getContainer(); let a0 = null, r0 = 0, girando = false;
+  const ang = t => Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180 / Math.PI;
+  c.addEventListener('touchstart', e => { if (e.touches.length === 2 && S.giro === 'sin' && !(typeof VUELO !== 'undefined' && VUELO.on)) { a0 = ang(e.touches); r0 = mapRot; girando = false; } else a0 = null; }, {passive: true});
+  c.addEventListener('touchmove', e => {
+    if (a0 === null || e.touches.length !== 2) return;
+    let d = ((ang(e.touches) - a0 + 540) % 360) - 180;
+    if (!girando) { if (Math.abs(d) < 12) return; girando = true; a0 += Math.sign(d) * 12; d -= Math.sign(d) * 12; $('map').style.setProperty('--giro-dur', '0s'); }
+    girarMapa(r0 + d);
+  }, {passive: true});
+  const fin = e => { if (a0 !== null && e.touches.length < 2) { a0 = null; if (girando) { girando = false; aplicarGiroCss(); } } };
+  c.addEventListener('touchend', fin, {passive: true}); c.addEventListener('touchcancel', fin, {passive: true});
+}
 function girarMapa(grados) {
   const d = ((grados - mapRot + 540) % 360) - 180; // camino más corto
   if (Math.abs(d) < 0.5) return;
@@ -105,7 +119,7 @@ function initMap() {
   if (v && Number.isFinite(v.lat)) map.setView([v.lat, v.lng], v.z); else map.fitBounds(capaLotes.getBounds(), margenes(20, 20, 10));
   // Se agrega con la vista ya definida y antes de cualquier selección, para quedar bajo el resaltado y sobre los lotes.
   capaVelo = L.rectangle([[5, -95], [18, -78]], {interactive: false, stroke: false, fillColor: '#ffffff', fillOpacity: 0}).addTo(map);
-  actualizarEtiquetas(); pintarLeyenda(); leyArmar();
+  actualizarEtiquetas(); pintarLeyenda(); leyArmar(); giroManual();
 }
 let _vistaT = null;
 /* Tocar el mapa fuera de los lotes: la tarjeta completa se pliega a compacta; la compacta se cierra y se quita el velo.
@@ -638,7 +652,7 @@ function renderCard() {
     <button type="button" class="card-asa" onclick="cardAlternar()" aria-label="Ampliar o reducir tarjeta"><i></i></button>
     <div class="card-top">
       <div class="card-id">
-        <div class="card-cod">${tab ? 'Tablón ' + esc(pt.Tablon || '—') : 'Lote ' + esc(l.cod)} <small>${nbsp(tab ? fmtHaLote(pt.Area_Ha) : fmtHaLote(l.area))}${l.nc ? ' · ' + nbsp(esc(ncTitulo(l))) : ''}</small></div>
+        <div class="card-cod">${tab ? 'Tablón ' + esc(pt.Tablon || '—') : 'Lote ' + esc(l.cod)} <small>${nbsp(tab ? fmtHaTab(pt.Area_Ha) : fmtHaLote(l.area))}${l.nc ? ' · ' + nbsp(esc(ncTitulo(l))) : ''}</small></div>
         <div class="card-sub"><button type="button" class="card-finca" onclick="abrirFinca(LOTES[selCod].hac)">${tab ? 'Lote ' + esc(l.cod) + ' · ' : ''}${esc(l.hac)} ›</button></div>
       </div>
       ${selFeat && l.nPoly > 1 ? `<div class="mini-seg" role="group" aria-label="Ver lote o tablón"><button type="button" class="${tab ? '' : 'activo'}" aria-pressed="${!tab}" onclick="verComo('lote')">Lote</button><button type="button" class="${tab ? 'activo' : ''}" aria-pressed="${tab}" onclick="verComo('tablon')">Tablón</button></div>` : ''}
@@ -660,7 +674,7 @@ function renderCard() {
       <div class="nota est-${sem.cls === 'bien' ? 'bien' : sem.cls}"><b>${esc(sem.txt)}:</b> ${sem.motivos.map(esc).join(' · ')}${st.det && st.cls !== 'bien' ? `<br><small>Zafra anterior: ${esc(st.det)}</small>` : ''}</div>
       ${validar ? `<div class="nota est-medio">${ico('alert')} Dato a validar: el ${tchTit()} es ${nfTch.format(l.tchEst)} t/ha y su ${l.histProm !== null ? 'promedio histórico' : 'TCH de la zafra anterior'} es ${nfTch.format(refHistorica(l))} t/ha. Parece un valor provisional: confírmelo con el aforo antes de usarlo. Se mantiene en todos los totales.</div>` : ''}
       <div class="kvs">
-        ${tab ? kv('Tablón', pt.Tablon) + kv('Área del tablón', `${nfHaLote.format(aT)} ha · ${nfHaLote.format(aT / 0.704225)} mz`) + kv('Parte del lote', l.areaShape ? nf0.format(aT / l.areaShape * 100) + ' % de ' + nfHaLote.format(l.areaShape) + ' ha' : '') + kv('Centro del tablón', c ? `${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '') : selToque ? kv('Tablón tocado', pt.Tablon) : ''}
+        ${tab ? kv('Tablón', pt.Tablon) + kv('Área del tablón', `${nfHaTab.format(aT)} ha · ${nfHaTab.format(aT / 0.704225)} mz`) + kv('Parte del lote', l.areaShape ? nf0.format(aT / l.areaShape * 100) + ' % de ' + nfHaLote.format(l.areaShape) + ' ha' : '') + kv('Centro del tablón', c ? `${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '') : selToque ? kv('Tablón tocado', pt.Tablon) : ''}
         ${kv('Área del lote', l.areaAforo > 0 ? `${fmtHaLote(l.areaAforo)} · ${l.conAforo ? 'aforo 26/27' : 'área registrada (sin aforo 26/27)'}` : l.areaShape > 0 ? `${fmtHaLote(l.areaShape)} · medida en el mapa (sin área de aforo)` : '')}
         ${kv('Tablones del lote', l.nPoly ? `${l.nPoly} · ${nfHaLote.format(l.areaShape)} ha según el mapa` : 'Sin polígono en el mapa')}
         ${kv('Variedad', rotulo(l.variedad))}${kv('Zona', l.zona)}${kv('Riego', rotulo(l.riego))}${kv('Tenencia', l.tenencia)}
@@ -673,7 +687,7 @@ function renderCard() {
         ${kv('Optimista − estimado', brecha === null ? '' : Math.abs(brecha) < .05 ? 'Ninguna: los dos escenarios coinciden' : signo(brecha) + ' t/ha')}
       </div>
       ${tab ? '<p class="pie">TCH, edad, variedad y aforo son datos del lote completo; los polígonos del mapa no los traen por tablón.</p>' : ''}
-      ${tablones.length > 1 ? `<h4>Tablones del lote (${tablones.length})</h4><div class="tablones">${tablones.map(f => `<button type="button" class="${f === selFeat ? 'activo' : ''}" onclick="seleccionarTablon(${f._i})"><b>${esc(f.properties.Tablon || '—')}</b><span>${fmtHaLote(f.properties.Area_Ha)}</span></button>`).join('')}</div>` : ''}
+      ${tablones.length > 1 ? `<h4>Tablones del lote (${tablones.length})</h4><div class="tablones">${tablones.map(f => `<button type="button" class="${f === selFeat ? 'activo' : ''}" onclick="seleccionarTablon(${f._i})"><b>${esc(f.properties.Tablon || '—')}</b><span>${fmtHaTab(f.properties.Area_Ha)}</span></button>`).join('')}</div>` : ''}
       <div class="mini-acc">
         ${llegar ? `<a href="${llegar}" target="_blank" rel="noopener">${ico('nav')} Llegar</a>` : ''}
         <button type="button" onclick="favToggle(selCod)">${ico(fav ? 'starFill' : 'star')} Favorito</button>
