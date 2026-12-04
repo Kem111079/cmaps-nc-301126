@@ -181,7 +181,7 @@ const TEMAS = {
   frente: {t: 'Frente de cosecha', sin: 'Sin plan de cosecha', clave: l => { const fs = frentesPlan(); if (l.cos && l.cos.frente) { const i = fs.indexOf(l.cos.frente); return i < 0 ? null : i; } return l.montelimar ? fs.length : null; },
     clases: () => [...frentesPlan().map((f, i) => ({txt: nomFrente(f), color: FRENTE_COL[i % FRENTE_COL.length]})), {txt: 'Montelimar (no CASUR)', color: '#8c510a'}]},
   programa: {t: 'Programa de cosecha', sin: 'Sin programa de cosecha', clave: l => typeof claseProg === 'function' ? claseProg(l) : null, clases: () => [
-    {txt: 'En corte hoy', color: '#d7191c'}, {txt: 'Próximos 7 días', color: '#fdae61'}, {txt: 'Más adelante, a tiempo', color: '#abd9e9'},
+    {txt: 'En corte (hoy o con báscula)', color: '#d7191c'}, {txt: 'Próximos 7 días', color: '#fdae61'}, {txt: 'Más adelante, a tiempo', color: '#abd9e9'},
     {txt: 'Más adelante, atrasado vs plan', color: '#7b3294'}, {txt: 'Terminado', color: '#6b7280'}, {txt: 'Fuera de programa', color: '#1a1a1a'}]},
   calidad: {t: 'Calidad (última evaluación)', sin: 'Sin evaluación de calidad', clave: l => { const e = typeof calUltimaDe === 'function' ? calUltimaDe(l.cod) : null; return !e ? null : e.res === 'Bueno' ? 0 : e.res === 'Regular' ? 1 : 2; },
     clases: () => [{txt: 'Calidad buena', color: '#1a9850'}, {txt: 'Calidad regular', color: '#fdae61'}, {txt: 'Calidad mala', color: '#d7191c'}]},
