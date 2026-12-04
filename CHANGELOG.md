@@ -1,5 +1,14 @@
 # Cambios
 
+## V041226E · 04-dic-2026 · Programa de cosecha (fase 2): báscula, tiempos perdidos y parte diario
+- Báscula: el coordinador registra las toneladas entregadas por lote y día (botón «+ Báscula» en cada frente o en la hoja del lote), con el frente que lo cortó y si el lote quedó terminado. Sugiere los lotes del programa de ese frente y muestra lo ya registrado ese día.
+- Avance real: un lote con báscula pasa a «en corte» y se corta primero; lo que falta se reprograma con las toneladas pendientes. El día de hoy descuenta lo ya entregado. Al terminar un lote se calcula su TCH real contra el del plan.
+- Días pasados: molienda real (báscula) contra la meta y lo programado, por frente y por lote.
+- Tiempos perdidos: por frente o para todos los frentes, con causa, hora de inicio y fin (o horas) y nota. Calcula las toneladas perdidas aproximadas según lo programado. Lista oficial de causas que el coordinador puede ampliar o desactivar.
+- Parte diario: molienda real, meta, cumplimiento, programado; tabla por frente (programado, báscula, %, horas perdidas); lotes cortados y terminados con TCH real; tiempos perdidos por causa y acumulado de zafra. Se envía como imagen por WhatsApp.
+- Excel del programa y avance: hojas nuevas Avance diario, Báscula y Tiempos perdidos; Programa por lote con báscula, TCH real, inicio real y terminado.
+- No requiere script nuevo de Supabase (usa el v7).
+
 ## V041226D · 04-dic-2026 · Programa de cosecha (fase 1)
 - Vista nueva «Programa» en Cosecha (la primera): por día, los lotes que corta cada frente con sus toneladas, y la molienda programada del día contra la meta (4,800 t/día de presupuesto). Próximos 7 días, lotes atrasados contra el plan, lotes fuera de programa y fin de zafra proyectado.
 - Reprogramación automática: la cola de lotes de cada frente (orden de la secuencia del plan) se corta día a día con la capacidad del frente; cualquier cambio recorre las fechas de los lotes que siguen. La semana del plan original queda como base para medir atraso o adelanto.

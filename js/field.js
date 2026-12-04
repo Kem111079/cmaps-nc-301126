@@ -1506,6 +1506,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Báscula y parte diario', 'En Cosecha → Programa el Coordinador registra la báscula de cada lote y los tiempos perdidos con su causa. El programa se ajusta solo con lo entregado y el Parte diario se envía como imagen por WhatsApp.'],
   ['Programa de cosecha', 'Cosecha abre en «Programa»: qué lotes corta cada frente cada día, las toneladas esperadas y la molienda del día contra la meta de 4,800 t. El Coordinador de cosecha ajusta el programa y las fechas se recorren solas.'],
   ['Ajustes por módulos', 'Ajustes ahora es un menú: Visita de campo, Mis preferencias, Ubicación y recorridos, Estado de la app y Administración. Toque uno para abrirlo; Atrás vuelve al menú. La Visita de campo se abre desde Ajustes.'],
   ['Control de calidad agrícola', 'Nuevo módulo Calidad: evalúe en el lote cosecha, siembra, aplicaciones, suelo, riego y malezas con 5 puntos y GPS. Calcula el % dentro de la meta (Bueno, Regular, Malo), lo muestra por labor y contratista, en el mapa y en Excel. Lo activa el administrador para cada usuario.'],

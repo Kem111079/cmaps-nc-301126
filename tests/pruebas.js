@@ -106,6 +106,18 @@ async function suite(nav, disp, extra) {
     const R3 = progCalcular(); r.primero = R3.dias[masDias(d0, 1)].F3[0].cod === ult.cod;
     progCambio('cap', {f: 'F3', t: 1200}); const R4 = progCalcular(); r.cap = Math.round(R4.dias[masDias(d0, 1)].F3.reduce((a, x) => a + x.t, 0)) === 1200;
     r.cola = progCola().length; r.html = !!document.querySelector('#tabCosecha .prog-nube b');
+    // Fase 2: báscula, tiempo perdido, causas y parte diario (hoy, sea antes o durante la zafra)
+    const hoy = isoHoy(), Lb = R4.colas.F4.find(x => !x.fuera && x.pend > 0 && R4.colas.F4.indexOf(x) > 3);
+    progHojaBascula(hoy, 'F4'); await esp(150); document.getElementById('pbLote').value = Lb.cod; document.getElementById('pbLote').dispatchEvent(new Event('input')); document.getElementById('pbTon').value = '250'; document.getElementById('pbOk').click(); await esp(150);
+    const R5 = progCalcular(), L5 = R5.lotes[Lb.cod]; r.bas = L5.real === 250 && L5.enCorte && Math.round(L5.pend) === Math.round(L5.ton - 250) && R5.colas.F4.filter(x => !x.fuera && x.pend > 0)[0] === L5;
+    progCambios([['causa', {nombre: 'Rotura de puente'}], ['parada', {id: 'prueba-parada-1', fecha: hoy, f: 'F4', causa: 'Rotura de puente', ini: '10:00', fin: '12:30', horas: 2.5}]]);
+    const R6 = progCalcular(); r.par = paradasDia(R6, hoy).length === 1 && perdidaDe(R6, R6.E.par['prueba-parada-1']).h === 2.5 && progCausas(R6.E).includes('Rotura de puente');
+    progFecha = hoy; renderCosecha(); await esp(100); r.vistaReal = !!document.querySelector('#tabCosecha .prog-lote.real') && !!document.querySelector('#tabCosecha .prog-par');
+    const P = datosParte(hoy); r.parte = P.real === 250 && P.hP === 2.5;
+    progParte(hoy); await esp(150); r.hojaParte = /Parte diario/.test(document.getElementById('hojaTitulo').textContent) && !!document.getElementById('ptImg');
+    const blob = await imagenParte(P); r.img = !!blob && blob.size > 10000; cerrarHoja();
+    progHojaLote(Lb.cod); await esp(100); r.loteBas = /Entregas de báscula/.test(document.getElementById('hojaBody').textContent); cerrarHoja();
+    try { excelPrograma(); r.xls = true; } catch (e) { r.xls = e.message; }
     progHojaLote(ult.cod); await esp(200); r.hoja = !!document.querySelector('#hojaBody [data-pl=terminar]'); cerrarHoja();
     localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_coord'); _progVer++; ajustarNav(); renderCosecha();
     return r; });
@@ -113,6 +125,11 @@ async function suite(nav, disp, extra) {
   ok('Programa: día sin corte recorre todo un día', pc.sinCorte && pc.corre);
   ok('Programa: sacar, reordenar y capacidad recalculan', pc.fuera && pc.primero && pc.cap);
   ok('Programa: cambios en cola para enviar', pc.cola === 4 && pc.html);
+  ok('Báscula: descuenta del lote y lo pone primero en la cola', pc.bas);
+  ok('Tiempo perdido con causa nueva de la lista oficial', pc.par);
+  ok('Programa del día muestra báscula y tiempo perdido', pc.vistaReal);
+  ok('Parte diario: datos, hoja e imagen para compartir', pc.parte && pc.hojaParte && pc.img);
+  ok('Lote: entregas de báscula y Excel del avance', pc.loteBas && pc.xls === true, String(pc.xls));
   ok('Programa sin desborde lateral', await desborde('#tabCosecha') <= 0);
   const pm = await p.evaluate(async () => { mostrarTab('mapa'); setColorear('programa'); await new Promise(r => setTimeout(r, 200)); const ley = temaLeyenda.map(x => x.txt).join('|'); seleccionarLote('1301', {zoom: false}); cardFull = true; renderCard(); await new Promise(r => setTimeout(r, 200));
     const r = {ley, card: /Programa ajustado/.test(document.getElementById('card').textContent)}; cardFull = false; cerrarCard(); setColorear('ninguno'); mostrarTab('cosecha'); return r; });

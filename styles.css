@@ -966,3 +966,23 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .prog-res b{font-size:calc(18px * var(--esc))}.prog-res span{font-size:calc(12px * var(--esc));color:var(--texto2);overflow-wrap:anywhere}
 .prog-fila{display:flex;gap:6px;margin-top:4px}.prog-fila>select,.prog-fila>input{flex:1;min-width:0}.prog-fila>.btn{flex:none}
 .prog-orden{flex-wrap:wrap}
+/* Programa · fase 2: báscula, tiempos perdidos y parte diario */
+.prog-frente>header>span small{display:block;font-size:calc(12px * var(--esc));color:var(--texto2)}
+.pf-sub{margin:0;padding:6px 12px 2px;font-size:calc(12px * var(--esc));text-transform:uppercase;letter-spacing:.04em;color:var(--texto2);border-top:1px solid var(--linea)}
+.prog-lote.real{background:var(--bien-f)}
+.prog-par{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 10px;border:0;border-top:1px solid var(--linea);background:var(--medio-f);color:var(--texto);text-align:left}
+.prog-par:disabled{opacity:1}
+.prog-par>.ico{flex:none;width:20px;height:20px;color:var(--medio)}
+.prog-par>span{flex:1;min-width:0}.prog-par small{display:block;color:var(--texto2);font-size:.82em}
+.prog-par>em{flex:none;font-style:normal;font-weight:800;text-align:right}.prog-par>em small{display:block;font-weight:600}
+.pf-acc{display:flex;flex-wrap:wrap;gap:4px;padding:4px 6px;border-top:1px solid var(--linea)}
+.pf-acc .btn-texto{color:var(--acento)}
+.pm-real{display:flex;align-items:center;gap:6px;font-size:calc(13.5px * var(--esc));color:var(--texto2)}.pm-real .ico{width:16px;height:16px}
+.pm-barra.r i{background:var(--azul)}
+.prog-res{grid-template-columns:repeat(2,minmax(0,1fr))}
+.prog-bas{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.prog-bas button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:0;border-top:1px solid var(--linea);background:var(--sup);color:var(--texto);text-align:left}
+.prog-bas button:first-child{border-top:0}.prog-bas button:disabled{opacity:1}
+.prog-sug{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.chip-btn{min-height:40px;padding:0 12px;border:1px solid var(--linea);border-radius:20px;background:var(--sup2);color:var(--texto);font-weight:800}
+.prog-horas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.prog-horas input{min-width:0;width:100%}
