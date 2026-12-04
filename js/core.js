@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226C';
+const APP_VERSION = 'V041226D';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -48,6 +48,7 @@ async function latido(apertura = false) {
     if (r && 'alcance' in r) aplicarAlcance(r.alcance); // base de datos con la v4
     if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
+    if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
@@ -94,10 +95,12 @@ function aplicarAlcance(a) {
 /* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
    Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
 /* Igual para el módulo Control de calidad (v6). */
-const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok';
+const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok', COORD_KEY = 'casur_coord';
 const permitidoModulo = k => { try { return localStorage.getItem(k) === '1'; } catch (_) { return false; } };
 const cosechaPermitida = () => permitidoModulo(COS_KEY), calidadPermitida = () => permitidoModulo(CALP_KEY);
-const cosechaOk = () => (typeof adminOk === 'function' && adminOk()) || cosechaPermitida();
+const coordPermitido = () => permitidoModulo(COORD_KEY); // Coordinador de cosecha (v7): cambia el programa y ve Cosecha
+const coordOk = () => (typeof adminOk === 'function' && adminOk()) || coordPermitido();
+const cosechaOk = () => (typeof adminOk === 'function' && adminOk()) || cosechaPermitida() || coordPermitido();
 const calidadOk = () => (typeof adminOk === 'function' && adminOk()) || calidadPermitida();
 function aplicarModulo(k, ok, nombre) {
   const v = ok === true; if (v === permitidoModulo(k)) return;
@@ -106,6 +109,7 @@ function aplicarModulo(k, ok, nombre) {
   if (!(typeof adminOk === 'function' && adminOk())) toast(v ? `El administrador le activó el módulo ${nombre}.` : `El administrador quitó el módulo ${nombre} de este teléfono.`, {tipo: v ? 'bien' : ''});
 }
 const aplicarCosecha = ok => aplicarModulo(COS_KEY, ok, 'Cosecha'), aplicarCalidad = ok => aplicarModulo(CALP_KEY, ok, 'Control de calidad');
+const aplicarCoord = ok => { aplicarModulo(COORD_KEY, ok, 'Coordinador de cosecha'); if (typeof progRefrescar === 'function' && COSECHA) progRefrescar(); };
 function zonaPrincipalFincas(pares) {
   const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });
   const r = {}; Object.entries(c).forEach(([h, o]) => { r[h] = Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; }); return r;
@@ -185,7 +189,7 @@ function haversineM(lon1, lat1, lon2, lat2) {
 /* ── Iconos de línea propios (mismo trazo en todos los teléfonos; reemplazan a los emojis) ── */
 const ICONOS = {
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  chevUp: '<path d="M6 15l6-6 6 6"/>', chevR: '<path d="M9 6l6 6-6 6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 10h9a4 4 0 0 1 0 8H9a3 3 0 0 1-3-3v-5z"/><path d="M19 14h2M8 18v2M14 18v2M6 20h10"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
+  chevUp: '<path d="M6 15l6-6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 10h9a4 4 0 0 1 0 8H9a3 3 0 0 1-3-3v-5z"/><path d="M19 14h2M8 18v2M14 18v2M6 20h10"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
   nav: '<path d="M20.5 3.5 3.5 10.6l7 2.9 2.9 7z"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>', starFill: '<path fill="currentColor" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',

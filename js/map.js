@@ -164,7 +164,7 @@ const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
 /* Frente de cosecha (plan de la zafra): un color por frente; la molienda que no está en el plan la cosecha Montelimar. */
 const FRENTE_COL = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99'];
 const frentesPlan = () => COSECHA && COSECHA.frentes ? Object.keys(COSECHA.frentes).filter(f => f !== 'Sin frente').sort((a, b) => a.localeCompare(b, 'es', {numeric: true})) : [];
-const temaVisible = k => k === 'frente' ? cosechaOk() : k === 'calidad' ? calidadOk() : true; // capas de los módulos Cosecha y Calidad
+const temaVisible = k => k === 'frente' || k === 'programa' ? cosechaOk() : k === 'calidad' ? calidadOk() : true; // capas de los módulos Cosecha y Calidad
 const nomFrente = f => 'Frente ' + String(f).replace(/^F\s*/i, '');
 const TEMAS = {
   socas: {t: 'Plantillas y socas', sin: 'Sin grupo de corte', clave: l => { const i = GR_CORTE.indexOf(l.grCorte); return i < 0 ? null : i; }, clases: () => [
@@ -180,6 +180,9 @@ const TEMAS = {
     {txt: 'Cosechado', color: '#6b7280'}]},
   frente: {t: 'Frente de cosecha', sin: 'Sin plan de cosecha', clave: l => { const fs = frentesPlan(); if (l.cos && l.cos.frente) { const i = fs.indexOf(l.cos.frente); return i < 0 ? null : i; } return l.montelimar ? fs.length : null; },
     clases: () => [...frentesPlan().map((f, i) => ({txt: nomFrente(f), color: FRENTE_COL[i % FRENTE_COL.length]})), {txt: 'Montelimar (no CASUR)', color: '#8c510a'}]},
+  programa: {t: 'Programa de cosecha', sin: 'Sin programa de cosecha', clave: l => typeof claseProg === 'function' ? claseProg(l) : null, clases: () => [
+    {txt: 'En corte hoy', color: '#d7191c'}, {txt: 'Próximos 7 días', color: '#fdae61'}, {txt: 'Más adelante, a tiempo', color: '#abd9e9'},
+    {txt: 'Más adelante, atrasado vs plan', color: '#7b3294'}, {txt: 'Terminado', color: '#6b7280'}, {txt: 'Fuera de programa', color: '#1a1a1a'}]},
   calidad: {t: 'Calidad (última evaluación)', sin: 'Sin evaluación de calidad', clave: l => { const e = typeof calUltimaDe === 'function' ? calUltimaDe(l.cod) : null; return !e ? null : e.res === 'Bueno' ? 0 : e.res === 'Regular' ? 1 : 2; },
     clases: () => [{txt: 'Calidad buena', color: '#1a9850'}, {txt: 'Calidad regular', color: '#fdae61'}, {txt: 'Calidad mala', color: '#d7191c'}]},
   tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
@@ -292,7 +295,7 @@ function estiloSel(f) {
   return {color: '#ffd400', weight: 5, opacity: 1, fillColor: e.fillColor, fillOpacity: e.fillOpacity};
 }
 /* Cambio rápido de capa desde la leyenda: nombres cortos, orden por uso y la capa anterior primero (botón A/B). */
-const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', frente: 'Frente', calidad: 'Calidad', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
+const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', frente: 'Frente', programa: 'Programa', calidad: 'Calidad', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
 let capaAnterior = '';
 function cambiarCapaRapida(k) {
   if (!TEMAS[k] || k === S.colorear) return;
@@ -469,7 +472,7 @@ function cosechaLoteHtml(l) {
     ${kv('Frente', p.frente ? `${nomFrente(p.frente)}${p.cap ? ' · ' + nf0.format(p.cap) + ' t/día' : ''}` : '')}${kv('Fecha media de corte', p.fecha ? fechaCorta(p.fecha) : '')}
     ${kv('Semana de zafra', p.sem ? 'Semana ' + p.sem + (p.sec ? ' · secuencia ' + p.sec : '') : '')}${kv('Corte', [p.tipo, p.cond].filter(Boolean).join(' · '))}
     ${kv('Edad al corte', p.edad ? nf.format(p.edad) + ' meses' : '')}${kv('Plan: TCH y toneladas', p.tch ? `${nfTch.format(p.tch)} t/ha · ${nfT.format(p.ton || 0)} t` : '')}
-    ${kv('Zona de cosecha', p.zonaCos)}${kv('Renovación', p.renov ? 'Sí, se renueva tras el corte' : '')}${f ? kv('Total del frente', `${nf0.format(f.n)} lotes · ${nfT.format(f.ton)} t`) : ''}</div>`;
+    ${typeof progLoteHtml === 'function' ? progLoteHtml(l) : ''}${kv('Zona de cosecha', p.zonaCos)}${kv('Renovación', p.renov ? 'Sí, se renueva tras el corte' : '')}${f ? kv('Total del frente', `${nf0.format(f.n)} lotes · ${nfT.format(f.ton)} t`) : ''}</div>`;
 }
 /* Datos propios de Caña Intercambio (atributos del KMZ de la finca). */
 function interLoteHtml(l) {
