@@ -1,5 +1,14 @@
 # Cambios
 
+## V041226D · 04-dic-2026 · Programa de cosecha (fase 1)
+- Vista nueva «Programa» en Cosecha (la primera): por día, los lotes que corta cada frente con sus toneladas, y la molienda programada del día contra la meta (4,800 t/día de presupuesto). Próximos 7 días, lotes atrasados contra el plan, lotes fuera de programa y fin de zafra proyectado.
+- Reprogramación automática: la cola de lotes de cada frente (orden de la secuencia del plan) se corta día a día con la capacidad del frente; cualquier cambio recorre las fechas de los lotes que siguen. La semana del plan original queda como base para medir atraso o adelanto.
+- Permiso nuevo «Coordinador de cosecha» (Usuarios → «Dar Coordinador»). El coordinador puede: cortar un lote a continuación, subirlo o bajarlo en la cola, moverlo a otro frente, sacarlo del programa con motivo y reincorporarlo, marcarlo terminado, corregir sus toneladas (re-aforo); cambiar la capacidad de un frente, las toneladas de un día, un día sin corte (un frente o todos) y la fecha de inicio de un frente; y la meta diaria.
+- Los cambios se guardan en Supabase y todos los teléfonos con Cosecha ven el mismo programa. Sin internet, los cambios del coordinador esperan en su teléfono y se envían solos. Requiere ejecutar docs/supabase_v7_programa.sql.
+- Mapa: capa «Programa de cosecha» (en corte hoy, próximos 7 días, más adelante a tiempo o atrasado, terminado, fuera de programa). Tarjeta del lote: «Programa ajustado» con su atraso o adelanto.
+- Excel del programa: Molienda diaria, Programa diario (frente y lote por día) y Programa por lote contra el plan.
+- Pruebas nuevas del programa (216 comprobaciones).
+
 ## V041226C · 04-dic-2026 · Ajustes por módulos y Visita dentro de Ajustes
 - Barra de abajo: sale Visita; Usuarios queda siempre visible para el administrador. Máximo 7 botones: Mapa, Bitácora, Cosecha, Calidad, Resumen, Usuarios y Ajustes.
 - Ajustes rediseñado como menú de módulos, cada uno con un resumen de su estado: Visita de campo, Mis preferencias, Ubicación y recorridos, Estado de la app, Administración de datos y Usuarios de la app. Un toque abre solo ese módulo; «‹ Ajustes» o Atrás vuelve al menú.

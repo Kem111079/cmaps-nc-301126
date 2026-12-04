@@ -84,7 +84,40 @@ async function suite(nav, disp, extra) {
   ok('Cosecha oculta sin permiso del administrador', sinPermiso.oculto && sinPermiso.tab === 'mapa' && !sinPermiso.capa);
   await p.evaluate(() => aplicarCosecha(true)); await espera(300); // como si el administrador se lo activara
   ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.dataset.navn === '5'));
-  await p.evaluate(() => mostrarTab('cosecha')); await espera(400);
+  await p.evaluate(() => { localStorage.removeItem('casur_cos_vista'); cosVista = 'programa'; mostrarTab('cosecha'); }); await espera(400);
+  // Programa de cosecha (fase 1): sin permiso de coordinador solo se ve
+  const pg = await p.evaluate(() => { const R = progCalcular(), D = R.dias[R.desde], fs = frentesPlan(), tot = fs.reduce((s, f) => s + (D[f] || []).reduce((a, x) => a + x.t, 0), 0);
+    const capF = f => (D[f] || []).reduce((a, x) => a + x.t, 0);
+    return {vista: !!document.querySelector('#tabCosecha .prog-molienda') && !!document.getElementById('progFecha'), tot, f3: capF('F3'), sinLote: Object.values(R.lotes).filter(L => !L.ini && L.pend > 0 && !L.fuera).length,
+      editar: !!document.querySelector('#tabCosecha [data-pa=frente]'), cambia: progCambio('meta', {t: 1})}; });
+  ok('Programa: vista por defecto con la molienda del día', pg.vista);
+  ok('Programa: día 1 ≈ suma de capacidades (F3 1,500 t)', pg.tot > 4500 && pg.tot < 5000 && Math.round(pg.f3) === 1500, Math.round(pg.tot) + ' t');
+  ok('Programa: todos los lotes del plan tienen fecha', pg.sinLote === 0, pg.sinLote + ' sin fecha');
+  ok('Programa: sin permiso de coordinador no se puede cambiar', !pg.editar && pg.cambia === false);
+  const pc = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms));
+    localStorage.setItem('casur_coord', '1'); ajustarNav(); _progVer++; renderCosecha(); await esp(100);
+    const R0 = progCalcular(), d0 = R0.desde, fin0 = Object.values(R0.fin).sort().pop(), r = {editar: !!document.querySelector('#tabCosecha [data-pa=frente]')};
+    progCambio('dia', {f: '*', fecha: d0, t: 0, motivo: 'Lluvia'});
+    const R1 = progCalcular(); r.sinCorte = !Object.keys(R1.dias[d0] || {}).length; r.corre = difDias(Object.values(R1.fin).sort().pop(), fin0) === 1;
+    const L = R1.colas.F3.find(x => R1.dias[masDias(d0, 1)].F3.some(y => y.cod === x.cod));
+    progCambio('lote', {cod: L.cod, fuera: true, motivo: 'Lluvia'}); const R2 = progCalcular(); r.fuera = !R2.lotes[L.cod].ini && R2.lotes[L.cod].fuera;
+    const ult = R2.colas.F3.filter(x => !x.fuera && x.pend > 0).pop(); progCambio('lote', {cod: ult.cod, ord: -1});
+    const R3 = progCalcular(); r.primero = R3.dias[masDias(d0, 1)].F3[0].cod === ult.cod;
+    progCambio('cap', {f: 'F3', t: 1200}); const R4 = progCalcular(); r.cap = Math.round(R4.dias[masDias(d0, 1)].F3.reduce((a, x) => a + x.t, 0)) === 1200;
+    r.cola = progCola().length; r.html = !!document.querySelector('#tabCosecha .prog-nube b');
+    progHojaLote(ult.cod); await esp(200); r.hoja = !!document.querySelector('#hojaBody [data-pl=terminar]'); cerrarHoja();
+    localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_coord'); _progVer++; ajustarNav(); renderCosecha();
+    return r; });
+  ok('Programa: coordinador ve los controles', pc.editar && pc.hoja);
+  ok('Programa: día sin corte recorre todo un día', pc.sinCorte && pc.corre);
+  ok('Programa: sacar, reordenar y capacidad recalculan', pc.fuera && pc.primero && pc.cap);
+  ok('Programa: cambios en cola para enviar', pc.cola === 4 && pc.html);
+  ok('Programa sin desborde lateral', await desborde('#tabCosecha') <= 0);
+  const pm = await p.evaluate(async () => { mostrarTab('mapa'); setColorear('programa'); await new Promise(r => setTimeout(r, 200)); const ley = temaLeyenda.map(x => x.txt).join('|'); seleccionarLote('1301', {zoom: false}); cardFull = true; renderCard(); await new Promise(r => setTimeout(r, 200));
+    const r = {ley, card: /Programa ajustado/.test(document.getElementById('card').textContent)}; cardFull = false; cerrarCard(); setColorear('ninguno'); mostrarTab('cosecha'); return r; });
+  ok('Programa: capa del mapa y dato en la tarjeta', /Más adelante/.test(pm.ley) && pm.card, pm.ley);
+  await p.evaluate(() => verCosechaVista('semana')); await espera(300);
   ok('pestaña Cosecha con semanas y frentes', await p.evaluate(() => document.querySelectorAll('#tabCosecha .cos-fila').length > 0 && !!document.getElementById('cosSem')));
   ok('Cosecha sin desborde lateral', await desborde('#tabCosecha') <= 0);
   await p.evaluate(() => verCosechaVista('montelimar')); await espera(300);
@@ -156,7 +189,7 @@ async function suite(nav, disp, extra) {
   await p.tap('.chips-fil button[data-sev=Alta]'); await espera(300);
   ok('Bitácora: filtro por severidad', await p.evaluate(() => document.querySelectorAll('#bitLista .desliza').length === 2));
   ok('Bitácora sin desborde lateral', await desborde('#tabBitacora') <= 0);
-  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()], ['plan de cosecha', () => excelCosecha()], ['calidad', () => excelCalidad()]]) {
+  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()], ['plan de cosecha', () => excelCosecha()], ['calidad', () => excelCalidad()], ['programa de cosecha', () => excelPrograma()]]) {
     const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}).catch(() => null), p.evaluate(fn)]);
     let okx = false; if (dl) { const f = await dl.path(); const b = fs.readFileSync(f); okx = b[0] === 0x50 && b[1] === 0x4b && /\.xlsx$/.test(dl.suggestedFilename()); }
     ok(`Excel de ${nom}`, okx, dl ? dl.suggestedFilename() : 'sin descarga');

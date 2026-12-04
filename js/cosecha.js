@@ -5,11 +5,11 @@
 function pintarAccesoCosecha() {
   if (cosechaOk()) return;
   if (document.body.dataset.tab === 'cosecha') mostrarTab('mapa');
-  if (S.colorear === 'frente') { if (capaLotes) setColorear('ninguno'); else S.colorear = 'ninguno'; }
+  if (S.colorear === 'frente' || S.colorear === 'programa') { if (capaLotes) setColorear('ninguno'); else S.colorear = 'ninguno'; }
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
 }
-const COS_VISTAS = [['semana', 'Semana'], ['frentes', 'Frentes'], ['calendario', 'Calendario'], ['montelimar', 'Montelimar']];
-let cosVista = (() => { try { return localStorage.getItem('casur_cos_vista') || 'semana'; } catch (_) { return 'semana'; } })(), cosSem = null;
+const COS_VISTAS = [['programa', 'Programa'], ['semana', 'Semana'], ['frentes', 'Frentes'], ['calendario', 'Calendario'], ['montelimar', 'Montelimar']];
+let cosVista = (() => { try { return localStorage.getItem('casur_cos_vista') || 'programa'; } catch (_) { return 'semana'; } })(), cosSem = null;
 const esInterCod = cod => !!(INTER && INTER.lotes && INTER.lotes[cod]) || !!(LOTES[cod] && LOTES[cod].inter);
 const sumaDe = (xs, f) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 const ordenSec = (a, b) => String(a.p.sec || '').localeCompare(String(b.p.sec || ''), 'es', {numeric: true}) || a.cod.localeCompare(b.cod, 'es', {numeric: true});
@@ -97,8 +97,8 @@ function renderCosecha() {
     ? `<p class="cos-ini">${ico('calendar')}<span>La zafra inicia el <b>${fechaCorta(COSECHA.inicio)}</b> · faltan ${faltan} día${faltan === 1 ? '' : 's'}</span></p>`
     : `<div class="avance" role="img" aria-label="Cosechado ${nf0.format(aC ? aCos / aC * 100 : 0)} %"><i class="prog" style="width:${(aC ? Math.min(100, aHoy / aC * 100) : 0).toFixed(1)}%"></i><i class="cos" style="width:${(aC ? Math.min(100, aCos / aC * 100) : 0).toFixed(1)}%"></i></div>
        <p class="avance-txt"><b>${nf0.format(aC ? aCos / aC * 100 : 0)} % cosechado</b> (${nfHa.format(aCos)} de ${nfHa.format(aC)} ha)${aHoy > aCos ? ` · programado a hoy: ${nf0.format(aHoy / aC * 100)} %` : ''}</p>`;
-  if (!COS_VISTAS.some(v => v[0] === cosVista)) cosVista = 'semana';
-  const cuerpo = cosVista === 'frentes' ? vistaFrentes(F) : cosVista === 'calendario' ? vistaCalendario(W) : cosVista === 'montelimar' ? vistaMontelimar(M) : vistaSemana(W);
+  if (!COS_VISTAS.some(v => v[0] === cosVista)) cosVista = 'programa';
+  const cuerpo = cosVista === 'programa' ? vistaPrograma() : cosVista === 'frentes' ? vistaFrentes(F) : cosVista === 'calendario' ? vistaCalendario(W) : cosVista === 'montelimar' ? vistaMontelimar(M) : vistaSemana(W);
   el.innerHTML = `${cab}
     <section class="ejec cos">
       <h2>CASUR · zafra ${esc(COSECHA.zafra || '26/27')}</h2>
@@ -114,6 +114,7 @@ function renderCosecha() {
       <p class="pie">Fuente: ${esc(COSECHA.fuente || 'plan de cosecha')}${COSECHA.inicio ? ' · inicio ' + fechaCorta(COSECHA.inicio) : ''}${(COSECHA.repetidos || []).length ? ` · lotes repetidos en el plan contados una vez: ${COSECHA.repetidos.map(esc).join(', ')}` : ''}</p>
     </section>`;
   enlazarCosecha(W, M);
+  if (cosVista === 'programa') { enlazarPrograma(el.querySelector('.cos-cuerpo')); progSincronizar(); }
 }
 function verCosechaVista(v) { cosVista = v; try { localStorage.setItem('casur_cos_vista', v); } catch (_) {} renderCosecha(); $('tabCosecha').querySelector('.cos-tabs').scrollIntoView({block: 'nearest'}); }
 function irLoteCosecha(cod) {
