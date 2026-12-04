@@ -1634,7 +1634,7 @@ function interPanoramaHtml() {
   const fincas = [...new Set(ls.map(l => l.hac))].join(', ');
   return `<div class="inter-pan"><h3>Caña Intercambio · ${esc(fincas)}</h3>
     <div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área', conUnidad(nfHa.format(area), ' ha'))}${cifra('Toneladas plan', conUnidad(nfT.format(tP), ' t'))}${cifra('TCH plan', fmtTch(aP ? tP / aP : null), 'c-est')}</div>
-    <p class="pie">Aparte: no se suma a las cifras de CASUR.</p>
+    <p class="pie">Aparte: no se suma a las cifras de CASUR.${pl.length < ls.length ? ` ${nf0.format(pl.length)} de ${nf0.format(ls.length)} lotes están en el plan de cosecha.` : ''}</p>
     <button type="button" class="btn sec ancho" onclick="verZonaMapa('Caña Intercambio')">${ico('map')} Ver Caña Intercambio en el mapa</button></div>`;
 }
 /* Pregunta rápida: pone la capa, filtra la clase, encuadra esos lotes en el mapa y ofrece la lista. */
