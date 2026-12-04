@@ -1,7 +1,8 @@
 # Cambios
 
 ## V041226A · 04-dic-2026 · Módulo Cosecha y Caña Intercambio (Sucuya)
-- Botón nuevo «Cosecha» en la barra de abajo con el plan de cosecha de la zafra 26/27 (Excel de logística):
+- Módulo Cosecha solo con permiso: lo ve el administrador y cada teléfono al que él se lo activa en el panel de Usuarios («Dar Cosecha» / «Quitar Cosecha»). Sin permiso no aparecen el botón, la capa «Frente de cosecha» ni el bloque del plan en la tarjeta. Requiere ejecutar docs/supabase_v5_cosecha.sql en Supabase.
+- Botón «Cosecha» en la barra de abajo con el plan de cosecha de la zafra 26/27 (Excel de logística):
   - cifras de CASUR (lotes, área, toneladas y TCH del plan), avance cosechado contra programado y la fecha de inicio de la zafra;
   - vistas Semana (lotes por frente en orden de secuencia; un toque abre el lote en el mapa), Frentes (toneladas, capacidad y días de corte), Calendario (toneladas por semana y frente) y Montelimar;
   - Excel del plan con 3 hojas: Plan de cosecha, Frentes y Montelimar.
@@ -11,8 +12,8 @@
 - Capa nueva «Frente de cosecha»: un color por frente y Montelimar aparte.
 - Caña Intercambio: la finca Sucuya (KMZ, 55 campos, 573 ha) entra al mapa con contorno a trazos y su propia zona. Va aparte en Resumen (tarjeta propia en Panorama) y en Análisis (opción «Caña Intercambio»); no se suma a las cifras de CASUR.
 - Datos: data/cosecha_zafra.json (tools/actualizar_cosecha.py) y data/intercambio.json (tools/actualizar_intercambio.py). El proceso de datos los regenera cuando cambian fuentes/Cosecha*.xlsx o fuentes/*.kmz.
-- Barra de abajo con 6 botones (7 con Usuarios para el administrador).
-- Pruebas nuevas: fechas del plan, Montelimar, Intercambio aparte, pestaña Cosecha y su Excel (132 comprobaciones).
+- Barra de abajo: 5 botones; 6 con Cosecha o con Usuarios; 7 con los dos.
+- Pruebas nuevas: fechas del plan, Montelimar, Intercambio aparte, Cosecha oculta sin permiso, pestaña Cosecha y su Excel (141 comprobaciones).
 
 ## V031226C · 03-dic-2026 · Edad desde la fecha más reciente: corte o siembra
 - La edad del lote se cuenta desde la fecha más reciente entre el último corte y la siembra. Afecta a 181 lotes (plantillas sembradas después del corte), que antes mostraban edad de más.

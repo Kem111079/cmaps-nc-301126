@@ -1,6 +1,15 @@
 /* ── Cosecha: plan de cosecha de la zafra (Excel de logística, data/cosecha_zafra.json) ──
    Lo de CASUR y lo de Caña Intercambio se cuentan por separado. La molienda de CASUR que no está en el plan
    la cosecha Montelimar: conserva su fecha programada y se lista aparte. Un lote repetido en el plan cuenta una vez. */
+/* Botón, capa «Frente de cosecha» y bloque de la tarjeta: solo con el módulo activado (o para el administrador). */
+function pintarAccesoCosecha() {
+  const on = cosechaOk(), b = document.querySelector('#nav button[data-tab=cosecha]');
+  if (b) b.hidden = !on; document.body.classList.toggle('nav-cos', on);
+  if (on) return;
+  if (document.body.dataset.tab === 'cosecha') mostrarTab('mapa');
+  if (S.colorear === 'frente') { if (capaLotes) setColorear('ninguno'); else S.colorear = 'ninguno'; }
+  if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
+}
 const COS_VISTAS = [['semana', 'Semana'], ['frentes', 'Frentes'], ['calendario', 'Calendario'], ['montelimar', 'Montelimar']];
 let cosVista = (() => { try { return localStorage.getItem('casur_cos_vista') || 'semana'; } catch (_) { return 'semana'; } })(), cosSem = null;
 const esInterCod = cod => !!(INTER && INTER.lotes && INTER.lotes[cod]) || !!(LOTES[cod] && LOTES[cod].inter);
@@ -80,6 +89,7 @@ function vistaMontelimar(M) {
 }
 function renderCosecha() {
   const el = $('tabCosecha'); if (!el) return;
+  if (!cosechaOk()) { el.innerHTML = ''; mostrarTab('mapa'); return; }
   const cab = `<div class="marca"><img src="./assets/logo_casur.png" alt="CASUR"><div><b>Cosecha</b><span>${COSECHA ? 'Plan de cosecha · zafra ' + esc(COSECHA.zafra || '26/27') : 'Plan de cosecha'}</span></div></div>`;
   if (!COSECHA) { el.innerHTML = cab + '<section class="ejec"><p class="vacio">Todavía no hay plan de cosecha cargado.</p></section>'; return; }
   const F = planFilas(), C = F.filter(x => !x.inter), I = F.filter(x => x.inter), W = semanasPlan(F), M = lotesMontelimar();

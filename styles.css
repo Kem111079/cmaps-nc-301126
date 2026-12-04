@@ -420,7 +420,7 @@ ol.pasos{margin:4px 0 8px;padding-left:22px;font-size:calc(15px * var(--esc));li
 .tabla tr[data-zona]:focus-visible,.tabla tr[data-finca]:focus-visible{outline:3px solid var(--acento);outline-offset:-3px}
 .tabla tr.total td{font-weight:800;background:var(--sup2)}.tabla.ancha tr.total td:first-child{background:var(--sup2)}
 #nav::before{content:'';position:absolute;left:0;right:0;top:-1px;height:3px;background:linear-gradient(90deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
-#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(6,1fr);background:var(--sup);border-top:1px solid var(--linea)}
+#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(5,1fr);background:var(--sup);border-top:1px solid var(--linea)}
 #nav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--texto2);font-size:calc(12.5px * min(var(--esc), 1.12));font-weight:700}
 #nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav button{transition:color .15s}#nav svg{transition:transform .15s}#nav button.activo svg{transform:translateY(-2px)}
@@ -568,7 +568,7 @@ body[data-tab=mapa] .toast{max-width:none}
 /* Riel de navegación a la izquierda en tableta horizontal: deja toda la altura para el mapa. */
 @media (min-width:1000px) and (min-aspect-ratio:5/4){
   :root{--nav:0px;--rail:96px}
-  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(6,80px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
+  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(5,84px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
   #nav::before{left:auto;right:-1px;top:0;bottom:0;width:3px;height:auto;background:linear-gradient(180deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
   #nav button{font-size:13px}
   #nav button.activo{background:color-mix(in srgb,var(--pri) 10%,transparent)}
@@ -733,13 +733,14 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .hist-us{display:flex;align-items:flex-end;gap:2px;height:70px;padding:4px 0;border-bottom:1px solid var(--linea)}
 .hist-us div{flex:1;height:100%;display:flex;align-items:flex-end}.hist-us i{display:block;width:100%;background:var(--azul);border-radius:3px 3px 0 0;min-height:2px}
 
-/* Barra principal: 6 botones (con Cosecha) y 7 con el acceso del administrador */
-#nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
-@media (max-width:379px){#nav button span{font-size:10.5px;letter-spacing:-.02em}#nav svg{width:24px;height:24px}}
-body.nav-admin #nav{grid-template-columns:repeat(7,1fr)}
-body.nav-admin #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));letter-spacing:-.02em}
-@media (max-width:379px){body.nav-admin #nav button span{font-size:9.5px;letter-spacing:-.03em}body.nav-admin #nav svg{width:22px;height:22px}}
-@media (min-width:1000px) and (min-aspect-ratio:5/4){#nav button span{font-size:13px}body.nav-admin #nav{grid-template-columns:1fr;grid-template-rows:repeat(7,70px)}body.nav-admin #nav button span{font-size:12px}}
+/* Barra principal: 5 botones; 6 con Cosecha (si el administrador la activó) o con Usuarios; 7 con los dos */
+body.nav-cos #nav,body.nav-admin #nav{grid-template-columns:repeat(6,1fr)}
+body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
+@media (max-width:379px){body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:10.5px;letter-spacing:-.02em}body.nav-cos #nav svg,body.nav-admin #nav svg{width:24px;height:24px}}
+body.nav-cos.nav-admin #nav{grid-template-columns:repeat(7,1fr)}
+body.nav-cos.nav-admin #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));letter-spacing:-.02em}
+@media (max-width:379px){body.nav-cos.nav-admin #nav button span{font-size:9.5px;letter-spacing:-.03em}body.nav-cos.nav-admin #nav svg{width:22px;height:22px}}
+@media (min-width:1000px) and (min-aspect-ratio:5/4){body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:13px}body.nav-cos #nav,body.nav-admin #nav{grid-template-columns:1fr;grid-template-rows:repeat(6,76px)}body.nav-cos.nav-admin #nav{grid-template-rows:repeat(7,70px)}body.nav-cos.nav-admin #nav button span{font-size:12px}}
 .insignia.en-linea{background:var(--bien)}
 
 /* ── Tarjeta del lote: casillas alineadas, histórico en franja y botones compactos ── */
@@ -803,7 +804,7 @@ body.nav-admin #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));let
 .fila-us .us-alc{display:flex;align-items:center;gap:4px;margin-top:2px;font-weight:700;color:var(--medio)}
 .fila-us .us-alc .ico{width:14px;height:14px;flex:none}
 .fila-us{flex-wrap:wrap}
-.fila-us .us-acc{flex:1 1 100%;display:flex;gap:6px;padding-left:20px}
+.fila-us .us-acc{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:20px}
 .fila-us .us-acc .us-bloq{flex:1 1 0;width:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:calc(13.5px * min(var(--esc),1.15));white-space:nowrap}
 .fila-us .us-acc .us-bloq .ico{width:18px;height:18px}
 .fila-us .us-acc .us-bloq span{flex:none;display:inline;min-width:0}
@@ -857,3 +858,4 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .inter-pan{margin:14px 0;padding:10px 12px 12px;border:1px solid #b79ad8;border-left:5px solid #5b2a86;border-radius:12px}
 .inter-pan h3{margin-top:2px}
 .cos-monte{margin:10px 0}
+.fila-us .us-acc .us-bloq.us-on{border-color:#d9b27a;background:#f6ead8;color:#5a3a0a}

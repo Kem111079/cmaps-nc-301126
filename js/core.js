@@ -46,6 +46,7 @@ async function latido(apertura = false) {
     const r = await nubeRpc('latido', Object.assign({p_cargo: S.cargo || null}, base), 8000);
     if (r && typeof r.bloqueado === 'boolean') aplicarBloqueo(r.bloqueado);
     if (r && 'alcance' in r) aplicarAlcance(r.alcance); // base de datos con la v4
+    if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
@@ -88,6 +89,17 @@ function aplicarAlcance(a) {
   // Se aplica recargando, salvo que esté llenando algo: entonces al volver a abrir la app.
   const ocupado = document.getElementById('hoja') && document.getElementById('hoja').classList.contains('abierta');
   if (!ocupado) location.reload(); else toast('El administrador cambió las zonas y fincas que puede ver. Se aplicará al volver a abrir la app.', {fijo: true, accion: 'Aplicar', alAccion: () => location.reload()});
+}
+/* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
+   Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
+const COS_KEY = 'casur_cosecha';
+const cosechaPermitida = () => { try { return localStorage.getItem(COS_KEY) === '1'; } catch (_) { return false; } };
+const cosechaOk = () => (typeof adminOk === 'function' && adminOk()) || cosechaPermitida();
+function aplicarCosecha(ok) {
+  const v = ok === true; if (v === cosechaPermitida()) return;
+  try { if (v) localStorage.setItem(COS_KEY, '1'); else localStorage.removeItem(COS_KEY); } catch (_) {}
+  if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
+  if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'El administrador le activó el módulo Cosecha.' : 'El administrador quitó el módulo Cosecha de este teléfono.', {tipo: v ? 'bien' : ''});
 }
 function zonaPrincipalFincas(pares) {
   const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });

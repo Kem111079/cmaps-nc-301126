@@ -1052,6 +1052,13 @@ async function bloquearTelefono(id, bloquear) {
   catch (e) { toast('No se pudo: ' + e.message + (/admin_bloquear|function/i.test(e.message) ? ' (falta ejecutar el script v2 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
 }
 let _panelFilas = [];
+/* Dar o quitar el módulo Cosecha a un teléfono (solo el administrador, con la clave del panel). */
+async function permisoCosecha(id, dar) {
+  const f = (_panelFilas || []).find(x => x.id === id), nom = f && f.tecnico || 'este teléfono';
+  let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+  try { await nubeRpc('admin_cosecha', {p_clave: clave, p_id: id, p_cosecha: dar}); toast(dar ? `${nom} ya puede ver Cosecha (al abrir la app con internet).` : `${nom} ya no verá Cosecha.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+  catch (e) { toast('No se pudo: ' + e.message + (/admin_cosecha|function|PGRST202/i.test(e.message) ? ' (falta ejecutar el script v5 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
+}
 /* Resumen precalculado (aforo por finca y zona) recortado a lo que ve este teléfono: solo sus fincas,
    y las zonas y el total sumados a partir de ellas. */
 function recortarResumen(R) {
@@ -1114,6 +1121,7 @@ let _admT = null;
 function pintarNavAdmin() {
   const b = $('navAdmin'); if (!b) return;
   const on = nubeLista() && adminOk(); b.hidden = !on; document.body.classList.toggle('nav-admin', on);
+  if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
   clearInterval(_admT); if (!on) return;
   const contar = async () => { let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {} const ins = $('insigniaAdm'); if (!clave || !ins || !navigator.onLine) { if (ins) ins.hidden = true; return; }
     try { const f = await nubeRpc('panel_dispositivos', {p_clave: clave}, 8000); const n = (f || []).filter(x => Date.now() - new Date(x.ultima).getTime() < EN_LINEA_MS).length; ins.textContent = n; ins.hidden = !n; ins.title = n + ' en línea'; } catch (_) {} };
@@ -1149,11 +1157,11 @@ function pintarPanelUsuarios(filas, hist = []) {
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
     ${histHtml}
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc"><button type="button" class="us-bloq" onclick="editarAlcance('${esc(f.id)}')">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" >${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}${f.cosecha ? ' <small class="chip monte">Cosecha</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc"><button type="button" class="us-bloq" onclick="editarAlcance('${esc(f.id)}')">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq${f.cosecha ? ' us-on' : ''}" aria-pressed="${!!f.cosecha}" onclick="permisoCosecha('${esc(f.id)}', ${!f.cosecha})">${ico('truck')}<span>${f.cosecha ? 'Quitar Cosecha' : 'Dar Cosecha'}</span></button><button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" >${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
-      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Id del teléfono', w: 38}],
-      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', textoAlcance(normAlcance(f.alcance)), f.id])};
+      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Módulo Cosecha', w: 12}, {t: 'Id del teléfono', w: 38}],
+      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', textoAlcance(normAlcance(f.alcance)), f.cosecha ? 'Sí' : 'No', f.id])};
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
@@ -1350,7 +1358,7 @@ async function iniciar() {
     setLoader('Abriendo datos…');
     const d = await cargarDatos();
     DATA = d.geo; META = d.meta || {}; RESUMEN = d.resumen || {};
-    construirLotes(d.geo, d.metricas, d.cortes, d.renov, d.cosecha, d.inter); RESUMEN = recortarResumen(RESUMEN); construirIndice();
+    construirLotes(d.geo, d.metricas, d.cortes, d.renov, d.cosecha, d.inter); RESUMEN = recortarResumen(RESUMEN); construirIndice(); pintarAccesoCosecha();
     try { if (localStorage.getItem('casur_alcance_aviso')) { localStorage.removeItem('casur_alcance_aviso'); const a = alcanceActivo(); setTimeout(() => toast(a ? `El administrador ajustó lo que puede ver: ${textoAlcance(a)}.` : 'El administrador le habilitó todas las zonas y fincas.', {fijo: true}), 1500); } } catch (_) {}
     initMap(); bindBusqueda();
     $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); arrancarBrujula(); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
@@ -1444,7 +1452,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
-  ['Cosecha y Caña Intercambio', 'Botón Cosecha con el plan de la zafra 26/27: semana, frentes, calendario y lotes de Montelimar. Sucuya aparece aparte como Caña Intercambio.'],
+  ['Caña Intercambio y Cosecha', 'Sucuya aparece aparte como Caña Intercambio en el mapa, Resumen y Análisis. Nuevo módulo Cosecha con el plan de la zafra 26/27: lo activa el administrador para cada usuario.'],
   ['Brújula y giro del mapa', 'El botón de la brújula ahora tiene modo Brújula (MAG): el mapa gira con el teléfono. Con Norte arriba puede girar el mapa con dos dedos.'],
   ['Zonas y fincas por usuario', 'El administrador puede elegir qué zonas y fincas ve cada teléfono; el registro ahora solo pide el nombre.'],
   ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],

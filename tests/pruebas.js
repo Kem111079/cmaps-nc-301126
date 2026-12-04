@@ -80,11 +80,16 @@ async function suite(nav, disp, extra) {
   ok('las fechas del plan de cosecha mandan', cz.fechas);
   ok('molienda fuera del plan marcada «Montelimar»', cz.monte > 0 && cz.monteBien, cz.monte + ' lotes');
   ok('Caña Intercambio no se suma a CASUR', !cz.interEnCasur && cz.unaVez);
+  const sinPermiso = await p.evaluate(() => { const b = document.querySelector('#nav button[data-tab=cosecha]'); mostrarTab('cosecha'); const r = {oculto: b.hidden, tab: document.body.dataset.tab, capa: !!document.querySelector('[data-capa=frente]') || temaVisible('frente')}; return r; });
+  ok('Cosecha oculta sin permiso del administrador', sinPermiso.oculto && sinPermiso.tab === 'mapa' && !sinPermiso.capa);
+  await p.evaluate(() => aplicarCosecha(true)); await espera(300); // como si el administrador se lo activara
+  ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.classList.contains('nav-cos')));
   await p.evaluate(() => mostrarTab('cosecha')); await espera(400);
   ok('pestaña Cosecha con semanas y frentes', await p.evaluate(() => document.querySelectorAll('#tabCosecha .cos-fila').length > 0 && !!document.getElementById('cosSem')));
   ok('Cosecha sin desborde lateral', await desborde('#tabCosecha') <= 0);
   await p.evaluate(() => verCosechaVista('montelimar')); await espera(300);
   ok('Cosecha: lista de Montelimar', await p.evaluate(n => document.querySelectorAll('#tabCosecha .cos-fila').length === n && /Montelimar, no CASUR/.test(document.getElementById('tabCosecha').textContent), cz.monte));
+  ok('nav con Cosecha sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
   await p.evaluate(() => { verCosechaVista('semana'); mostrarTab('mapa'); });
 
   // Resumen: 5 pestañas completas, sin desborde

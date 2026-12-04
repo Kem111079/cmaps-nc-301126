@@ -164,6 +164,7 @@ const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
 /* Frente de cosecha (plan de la zafra): un color por frente; la molienda que no está en el plan la cosecha Montelimar. */
 const FRENTE_COL = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99'];
 const frentesPlan = () => COSECHA && COSECHA.frentes ? Object.keys(COSECHA.frentes).filter(f => f !== 'Sin frente').sort((a, b) => a.localeCompare(b, 'es', {numeric: true})) : [];
+const temaVisible = k => k !== 'frente' || cosechaOk(); // la capa de frentes es parte del módulo Cosecha
 const nomFrente = f => 'Frente ' + String(f).replace(/^F\s*/i, '');
 const TEMAS = {
   socas: {t: 'Plantillas y socas', sin: 'Sin grupo de corte', clave: l => { const i = GR_CORTE.indexOf(l.grCorte); return i < 0 ? null : i; }, clases: () => [
@@ -337,7 +338,7 @@ const lotesTxt = n => n === 1 ? '1 lote' : nf0.format(n) + ' lotes';
 /* Detalle de una fila: número y unidad nunca se separan («132 lotes · 1,119 ha»); si no cabe, baja de línea en el « · ». */
 const leyDetalle = x => (x.n ? nbsp(lotesTxt(x.n)) + ' · ' : '') + nbsp(nf0.format(x.ha) + ' ha');
 function capasRapidas() {
-  const orden = Object.keys(CAPA_CORTA).filter(k => TEMAS[k] && k !== S.colorear && k !== capaAnterior);
+  const orden = Object.keys(CAPA_CORTA).filter(k => TEMAS[k] && temaVisible(k) && k !== S.colorear && k !== capaAnterior);
   const ant = capaAnterior && capaAnterior !== S.colorear && TEMAS[capaAnterior] ? [capaAnterior] : [];
   return [...ant, ...orden].map(k => `<button type="button" data-capa="${k}" class="${k === capaAnterior ? 'ant' : ''}">${k === capaAnterior ? ico('swap') : ''}${esc(CAPA_CORTA[k])}</button>`).join('');
 }
@@ -455,9 +456,10 @@ function franjaLote(l, sem) {
   else datos.push(dato('Sin fecha', 'de corte'));
   return `<div class="franja est-${sem.cls}" role="group" aria-label="Estado del lote: ${esc(sem.txt)}"><div class="sem"><i aria-hidden="true"></i><b>${esc(sem.txt)}</b><span>${esc(sem.motivos[0] || '')}</span></div><div class="fr-datos">${datos.join('')}</div></div>`;
 }
-const quienCosecha = l => l.cos && l.cos.frente ? ' · ' + nbsp(esc(nomFrente(l.cos.frente))) : l.montelimar ? ' · Montelimar' : '';
+const quienCosecha = l => !cosechaOk() ? '' : l.cos && l.cos.frente ? ' · ' + nbsp(esc(nomFrente(l.cos.frente))) : l.montelimar ? ' · Montelimar' : '';
 /* Bloque «Cosecha 26/27» de la tarjeta completa: lo que dice el plan de cosecha, o el aviso de Montelimar. */
 function cosechaLoteHtml(l) {
+  if (!cosechaOk()) return '';
   const p = l.cos;
   if (!p) return l.montelimar ? `<div class="nota est-medio cos-monte">${ico('truck')} <b>La cosecha Montelimar, no CASUR.</b> Este lote no está en el plan de cosecha de CASUR; conserva su fecha programada${l.fProg ? ' (' + fechaCorta(l.fProg) + ')' : ''}.</div>` : '';
   const f = COSECHA && COSECHA.frentes ? COSECHA.frentes[p.frente] : null;
@@ -692,7 +694,7 @@ function renderCard() {
       <button type="button" class="card-x" onclick="cerrarCard(true)" aria-label="Cerrar">${ico('x')}</button>
     </div>
     ${franjaLote(l, sem)}
-    ${l.renovar || validar || l.inter || l.montelimar ? `<div class="fila-estado">${l.inter ? '<span class="chip inter">Caña Intercambio</span>' : ''}${l.montelimar ? '<span class="chip monte">Cosecha Montelimar</span>' : ''}${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
+    ${l.renovar || validar || l.inter || (l.montelimar && cosechaOk()) ? `<div class="fila-estado">${l.inter ? '<span class="chip inter">Caña Intercambio</span>' : ''}${l.montelimar && cosechaOk() ? '<span class="chip monte">Cosecha Montelimar</span>' : ''}${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
     ${corte.alerta}
     ${typeof GPS !== 'undefined' && GPS.salio && GPS.salio === l.cod ? `<div class="nota est-medio card-salio">${ico('pin')} Ya no está en este lote según el GPS.</div>` : ''}
     <div class="cifras v2">
@@ -861,7 +863,7 @@ function abrirCapas() {
   abrirHoja('Capas y herramientas', `
     <h4>Mapa base</h4><div class="opciones" id="opBase">${op('base', 'claro', 'Calles', S.base === 'claro')}${op('base', 'satelite', 'Satélite', S.base === 'satelite')}${op('base', 'ninguno', 'Sin mapa', S.base === 'ninguno')}</div>
     <h4>Al tocar el mapa, seleccionar</h4><div class="opciones col" id="opSel">${op('sel', 'lote', 'Lote completo', S.selModo !== 'tablon')}${op('sel', 'tablon', 'Tablón', S.selModo === 'tablon')}</div>
-    <h4>Colorear lotes por</h4><div class="opciones col" id="opColor">${Object.entries(TEMAS).map(([k, t]) => op('color', k, t.t, S.colorear === k)).join('')}</div>
+    <h4>Colorear lotes por</h4><div class="opciones col" id="opColor">${Object.entries(TEMAS).filter(([k]) => temaVisible(k)).map(([k, t]) => op('color', k, t.t, S.colorear === k)).join('')}</div>
     <label class="interruptor"><input type="checkbox" id="opEtq" ${S.etiquetas ? 'checked' : ''}><span>Mostrar etiquetas (finca · lote · tablón según acercamiento)</span></label>
     <label class="interruptor"><input type="checkbox" id="opNc" ${S.etqNc ? 'checked' : ''}><span>Número de corte en las etiquetas (C6 = corte 6 · PL = plantilla)</span></label>
     <label class="interruptor"><input type="checkbox" id="opReg" ${S.verRegistros ? 'checked' : ''}><span>Mostrar en el mapa los hallazgos pendientes</span></label>
