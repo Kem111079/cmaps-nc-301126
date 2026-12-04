@@ -420,7 +420,7 @@ ol.pasos{margin:4px 0 8px;padding-left:22px;font-size:calc(15px * var(--esc));li
 .tabla tr[data-zona]:focus-visible,.tabla tr[data-finca]:focus-visible{outline:3px solid var(--acento);outline-offset:-3px}
 .tabla tr.total td{font-weight:800;background:var(--sup2)}.tabla.ancha tr.total td:first-child{background:var(--sup2)}
 #nav::before{content:'';position:absolute;left:0;right:0;top:-1px;height:3px;background:linear-gradient(90deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
-#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(var(--nnav,5),1fr);background:var(--sup);border-top:1px solid var(--linea)}
+#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(var(--nnav,4),1fr);background:var(--sup);border-top:1px solid var(--linea)}
 #nav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--texto2);font-size:calc(12.5px * min(var(--esc), 1.12));font-weight:700}
 #nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav button{transition:color .15s}#nav svg{transition:transform .15s}#nav button.activo svg{transform:translateY(-2px)}
@@ -568,7 +568,7 @@ body[data-tab=mapa] .toast{max-width:none}
 /* Riel de navegación a la izquierda en tableta horizontal: deja toda la altura para el mapa. */
 @media (min-width:1000px) and (min-aspect-ratio:5/4){
   :root{--nav:0px;--rail:96px}
-  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(var(--nnav,5),84px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
+  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(var(--nnav,4),84px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
   #nav::before{left:auto;right:-1px;top:0;bottom:0;width:3px;height:auto;background:linear-gradient(180deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
   #nav button{font-size:13px}
   #nav button.activo{background:color-mix(in srgb,var(--pri) 10%,transparent)}
@@ -617,6 +617,26 @@ body[data-tab=mapa] .toast{max-width:none}
 .aj-filas>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--linea);font-size:calc(14.5px * var(--esc))}
 .aj-filas>div:last-child{border-bottom:0}.aj-filas span{color:var(--texto2)}.aj-filas b{text-align:right;overflow-wrap:anywhere}
 .aj-filas em.mal{font-style:normal;color:var(--mal)}
+/* Ajustes por módulos: menú con resumen de cada módulo y botón para volver */
+#tabAjustes>header,#tabAjustes>.aj-resumen,#tabAjustes>.aj-grupo,#tabAjustes>.aj-menu,#tabAjustes>.aj-tarjeta,#tabAjustes>.aj-volver{max-width:640px;margin-left:auto;margin-right:auto}
+.aj-resumen{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 6px 6px 12px;margin-top:8px;border-radius:12px;background:var(--sup2);font-size:calc(14px * var(--esc));color:var(--texto2)}
+.aj-resumen>span{flex:1 1 0;min-width:0}.aj-resumen .btn-texto{flex:none;padding:0 8px}
+.aj-resumen em.mal{font-style:normal;color:var(--mal);font-weight:700}
+.aj-grupo{margin:18px 4px 6px;font-size:calc(13px * var(--esc));text-transform:uppercase;letter-spacing:.04em;color:var(--texto2)}
+.aj-menu{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:16px;background:var(--sup);overflow:hidden}
+.aj-mod{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border:0;border-bottom:1px solid var(--linea);background:transparent;color:var(--texto);text-align:left;cursor:pointer}
+.aj-mod:last-child{border-bottom:0}.aj-mod:active{background:var(--sup2)}
+.aj-mod>i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--info-f);color:var(--azul)}
+.aj-mod>i .ico{width:22px;height:22px}
+.aj-mod>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aj-mod b{font-size:calc(16px * var(--esc))}.aj-mod small{font-size:calc(13.5px * var(--esc));color:var(--texto2);overflow-wrap:anywhere}
+.aj-mod small em.bien{font-style:normal;font-weight:800;color:var(--bien)}
+.aj-mod>.ico{flex:none;width:20px;height:20px;color:var(--texto2)}
+.aj-mod.activa>i{background:var(--bien-f);color:var(--bien)}
+.aj-mod.cerrada>i{background:var(--neutro-f);color:var(--neutro)}
+.aj-volver{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 4px;margin:-4px 0 4px -4px;border:0;border-radius:12px;background:transparent;color:var(--acento);font-weight:800;font-size:calc(15.5px * var(--esc))}
+.aj-volver .ico{width:22px;height:22px}
+#tabVisita>.aj-volver{display:flex}
 .aj-admin summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px;font-weight:800;font-size:calc(15.5px * var(--esc))}
 .aj-admin summary::-webkit-details-marker{display:none}
 .aj-admin summary .ico{width:20px;height:20px;color:var(--texto2)}
@@ -737,7 +757,7 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 body[data-navn="6"] #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
 @media (max-width:379px){body[data-navn="6"] #nav button span{font-size:10.5px;letter-spacing:-.02em}body[data-navn="6"] #nav svg{width:24px;height:24px}}
 body[data-navn="7"] #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));letter-spacing:-.02em}
-@media (max-width:379px){body[data-navn="7"] #nav button span{font-size:9.5px;letter-spacing:-.03em}body[data-navn="7"] #nav svg{width:22px;height:22px}}
+@media (max-width:379px){body[data-navn="7"] #nav button span{font-size:9px;letter-spacing:-.04em}body[data-navn="7"] #nav svg{width:22px;height:22px}}
 @media (min-width:1000px) and (min-aspect-ratio:5/4){body[data-navn="6"] #nav,body[data-navn="7"] #nav{grid-template-rows:repeat(var(--nnav),72px)}body[data-navn] #nav button span{font-size:12.5px;letter-spacing:0}}
 .insignia.en-linea{background:var(--bien)}
 

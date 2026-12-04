@@ -552,11 +552,16 @@ function imagenVisita(v) {
 }
 
 /* ── Pestañas ── */
+let ajSec = '', _visDesdeAj = false; // módulo abierto dentro de Ajustes ('' = menú) y si la visita se abrió desde Ajustes
 function mostrarTab(t) {
+  if (t === 'ajustes' && document.body.dataset.tab === 'ajustes' && ajSec) { ajSec = ''; renderAjustes(); histPedir(); return; } // tocar Ajustes dentro de un módulo vuelve al menú
   if (document.body.dataset.tab === t) return;
+  if (t === 'ajustes') ajSec = '';
   document.body.dataset.tab = t;
   if (t !== 'bitacora') rapSev = ''; // la severidad elegida para el registro rápido no se queda puesta al salir
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activo', b.dataset.tab === t));
+  if (t !== 'visita') _visDesdeAj = false;
+  const tn = t === 'visita' ? 'ajustes' : t; // Visita es un módulo de Ajustes: se marca Ajustes en la barra
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activo', b.dataset.tab === tn));
   if (t === 'visita') renderVisita(); else if (t === 'bitacora') renderBitacora(); else if (t === 'mas') renderMas(); else if (t === 'ajustes') renderAjustes(); else if (t === 'cosecha') renderCosecha(); else if (t === 'calidad') renderCalidad(); else setTimeout(() => map && map.invalidateSize(), 50);
   ubicarAvisos(); histPedir();
 }
@@ -575,6 +580,7 @@ function capasAbiertas() {
   let n = 0;
   if ($('hoja').classList.contains('abierta')) n++;
   if (document.body.dataset.tab !== 'mapa') n++;
+  if ((document.body.dataset.tab === 'ajustes' && ajSec) || (document.body.dataset.tab === 'visita' && _visDesdeAj)) n++; // módulo abierto dentro de Ajustes
   if (typeof medir !== 'undefined' && medir.modo) n++;
   if (selCod && !$('card').classList.contains('oculta')) n += cardFull ? 2 : 1;
   return n;
@@ -609,6 +615,8 @@ function alPopstate() {
 function atrasUnaCapa() {
   if ($('hoja').classList.contains('abierta')) { pedirCerrarHoja(true); return; }
   if (cerrarPregunta(false)) return;
+  if (document.body.dataset.tab === 'ajustes' && ajSec) { ajSec = ''; renderAjustes(); $('tabAjustes').scrollTop = 0; return; }
+  if (document.body.dataset.tab === 'visita' && _visDesdeAj) { mostrarTab('ajustes'); return; }
   if (document.body.dataset.tab !== 'mapa') { mostrarTab('mapa'); return; }
   if (medir.modo) { medirCerrar(); return; }
   if (selCod && !$('card').classList.contains('oculta')) { if (cardFull) { cardFull = false; renderCard(); } else cerrarCard(true); return; }
@@ -841,7 +849,7 @@ function renderVisita() {
   const sinGps = v && gpsVisitaMal(estadoGpsVisita()) ? `<div class="nota est-mal aviso-sin-gps"><b>${ico('alert')} Visita en curso sin GPS</b><span>No se está grabando la ruta, la distancia ni los lotes.</span><button type="button" class="btn pri" onclick="reactivarGpsVisita()">${ico('pin')} Reactivar GPS</button></div>` : '';
   const previas = VISITAS.slice(-10).reverse().map(x => `<div class="bloque"><b>${esc(new Date(x.inicio).toLocaleString('es-NI', {dateStyle: 'medium', timeStyle: 'short'}))}</b><p>${fmtDur(new Date(x.fin || x.inicio) - new Date(x.inicio))} · ${fmtDist(x.dist || 0)} · ${lotesVisitados(x).length} lote(s)</p>
       <div class="obs-acc"><button type="button" onclick="reporteVisita(visitaPorId('${x.id}'))">${ico('file')} Reporte</button><button type="button" onclick="verRuta(visitaPorId('${x.id}'))">${ico('map')} Ruta</button><button type="button" onclick="excelVisita(visitaPorId('${x.id}'))">Excel</button><button type="button" onclick="borrarVisita('${x.id}')">${ico('trash')}</button></div></div>`).join('');
-  el.innerHTML = `<header><h2>Visita de campo</h2><p>Registra ruta, distancia y los lotes en los que realmente estuvo.</p></header>
+  el.innerHTML = `<button type="button" class="aj-volver" onclick="mostrarTab('ajustes')">${ico('chevL')} Ajustes</button><header><h2>Visita de campo</h2><p>Registra ruta, distancia y los lotes en los que realmente estuvo.</p></header>
     ${sinGps}${v ? `<div class="cifras c4 grande">${cifra('Tiempo', `<em id="visTiempo">${fmtDur(Date.now() - new Date(v.inicio))}</em>`)}${cifra('Distancia', fmtDist(v.dist))}${cifra('Lotes', lotesVisitados(v).length)}${cifra('GPS', GPS.fix && !sinGps ? '±' + GPS.fix.acc + ' m' : '—')}</div>
       ${lotesVisitados(v).length ? `<p class="pie">Visitados: ${lotesVisitados(v).map(esc).join(' · ')}</p>` : ''}
       <div class="acciones"><button type="button" class="btn sec" onclick="verRuta(VISITA)">${ico('map')} Ver ruta</button></div>`
@@ -1019,7 +1027,7 @@ function pedirPinAdmin() {
     const h = await hashPin(inp.value);
     if (h && h === ADMIN_HASH) {
       _pinFallos = 0; try { localStorage.setItem(ADMIN_KEY, String(Date.now() + ADMIN_DIAS * 86400000)); } catch (_) {}
-      _adminAbrir = true; cerrarHoja(); renderAjustes(); pintarNavAdmin(); toast('Administración desbloqueada en este equipo por 30 días.', {tipo: 'bien'});
+      _adminAbrir = true; ajSec = 'admin'; cerrarHoja(); renderAjustes(); histPedir(); pintarNavAdmin(); toast('Administración desbloqueada en este equipo por 30 días.', {tipo: 'bien'});
       const d = document.querySelector('#tabAjustes .aj-admin'); if (d) d.scrollIntoView({block: 'start', behavior: 'smooth'});
     } else {
       _pinFallos++; if (_pinFallos >= 5) { _pinEspera = Date.now() + 5 * 60000; _pinFallos = 0; fallo('PIN incorrecto. Bloqueado 5 minutos.'); } else fallo(`PIN incorrecto (${_pinFallos} de 5).`);
@@ -1126,10 +1134,10 @@ function editarAlcance(id) {
 /* Barra de abajo: 5 botones fijos, más Cosecha y Calidad si están activados y Usuarios en el teléfono del administrador.
    Con más de 7, Usuarios se abre desde Ajustes → Administración para que las letras sigan legibles. */
 function ajustarNav() {
-  const cos = cosechaOk(), cal = calidadOk(), adm = nubeLista() && adminOk(), verAdm = adm && 5 + cos + cal + 1 <= 7;
+  const cos = cosechaOk(), cal = calidadOk(), verAdm = nubeLista() && adminOk(); // Mapa, Bitácora, Resumen y Ajustes + Cosecha, Calidad y Usuarios: máximo 7
   const bt = t => document.querySelector(`#nav button[data-tab=${t}]`);
   if (bt('cosecha')) bt('cosecha').hidden = !cos; if (bt('calidad')) bt('calidad').hidden = !cal; if ($('navAdmin')) $('navAdmin').hidden = !verAdm;
-  const n = 5 + cos + cal + (verAdm ? 1 : 0); $('nav').style.setProperty('--nnav', n); document.body.dataset.navn = n;
+  const n = 4 + cos + cal + (verAdm ? 1 : 0); $('nav').style.setProperty('--nnav', n); document.body.dataset.navn = n;
   if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
   if (typeof pintarAccesoCalidad === 'function') pintarAccesoCalidad();
 }
@@ -1181,7 +1189,7 @@ function pintarPanelUsuarios(filas, hist = []) {
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
-function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pintarNavAdmin(); _adminAbrir = false; renderAjustes(); toast('Administración bloqueada.'); }
+function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pintarNavAdmin(); _adminAbrir = false; ajSec = ''; renderAjustes(); histPedir(); toast('Administración bloqueada.'); }
 
 /* ── Pestaña Ajustes: preferencias del teléfono, datos y actualización ── */
 function renderAjustes() {
@@ -1195,10 +1203,11 @@ function renderAjustes() {
   const ayuda = (id, val) => ((AYUDAS[id].find(o => o[0] === val) || AYUDAS[id][0])[2]);
   const selA = (id, val) => sel(id, AYUDAS[id], val) + `<small class="ayuda" id="${id}Ayuda">${ayuda(id, val)}</small>`;
   const meta = META || {}, fDatos = fechaCorta(meta.datos_al || meta.generated_at), vencidos = Object.values(LOTES).filter(corteVencido).length;
-  $('tabAjustes').innerHTML = `<header><h2>Ajustes</h2></header>
-    <section class="aj-tarjeta aj-estado" aria-labelledby="ajEstTit">
-      <h3 id="ajEstTit">${ico('check')} Estado de la app</h3>
-      <div class="aj-filas">
+  const AYS = (id, v) => (AYUDAS[id].find(o => o[0] === v) || AYUDAS[id][0])[1];
+  const fila = (k, ic, tit, sub, extra = '') => `<button type="button" class="aj-mod${extra}" data-sec="${k}"><i>${ico(ic)}</i><span><b>${tit}</b><small>${sub}</small></span>${ico('chevR')}</button>`;
+  const v = VISITA, admNube = nubeLista() && adminOk();
+  const SEC = {
+    estado: ['check', 'Estado de la app', `<div class="aj-filas">
         <div><span>Datos del aforo</span><b>al ${fDatos}</b></div>
         <div><span>Fechas de corte</span><b>${vencidos ? `<em class="mal">${vencidos} vencida${vencidos === 1 ? '' : 's'}</em>` : 'al día'}</b></div>
         <div><span>Cortes de la zafra en curso</span><b>${meta.cortes_al ? 'al ' + fechaCorta(meta.cortes_al) : 'aún no cargados'}</b></div>
@@ -1206,27 +1215,18 @@ function renderAjustes() {
         ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}
       </div>
       <div class="acciones"><button type="button" class="btn pri" onclick="actualizarApp()">${ico('download')} Buscar actualización</button><button type="button" class="btn ter" onclick="abrirNovedades()">${ico('star')} Novedades</button></div>
-      ${instalarEvt ? '<div class="acciones"><button type="button" class="btn sec" onclick="instalarApp()">' + ico('download') + ' Instalar en este teléfono</button></div>' : ''}
-    </section>
-    <section class="aj-tarjeta" aria-labelledby="ajPerTit">
-      <h3 id="ajPerTit">${ico('edit')} Mis preferencias</h3>
-      <label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
+      ${instalarEvt ? '<div class="acciones"><button type="button" class="btn sec" onclick="instalarApp()">' + ico('download') + ' Instalar en este teléfono</button></div>' : ''}`],
+    pref: ['edit', 'Mis preferencias', `<label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
       <label class="campo">Escenario de producción${sel('ajEsc', [['opt', 'Optimista (principal)'], ['est', 'Estimado']], esOpt() ? 'opt' : 'est')}</label>
       <label class="campo">Tamaño de letra${sel('ajLetra', [['normal', 'Normal'], ['grande', 'Grande'], ['muygrande', 'Muy grande']], S.letra || 'normal')}</label>
       <label class="campo">Colores de pantalla${selA('ajTema', S.tema)}</label>
-      <label class="interruptor"><input type="checkbox" id="ajTab" ${S.tableroAbrir ? 'checked' : ''}><span>Mostrar el tablero del día al abrir</span></label>
-    </section>
-    <section class="aj-tarjeta" aria-labelledby="ajGpsTit">
-      <h3 id="ajGpsTit">${ico('pin')} Ubicación y recorridos</h3>
-      <label class="campo">Cómo recorre el campo${selA('ajGps', S.gpsPerfil)}</label>
+      <label class="interruptor"><input type="checkbox" id="ajTab" ${S.tableroAbrir ? 'checked' : ''}><span>Mostrar el tablero del día al abrir</span></label>`],
+    gps: ['pin', 'Ubicación y recorridos', `<label class="campo">Cómo recorre el campo${selA('ajGps', S.gpsPerfil)}</label>
       <label class="campo">Orientación del mapa${selA('ajGiro', S.giro)}</label>
       <label class="interruptor"><input type="checkbox" id="ajAuto" ${S.gpsAuto ? 'checked' : ''}><span>Ubicarme al abrir la app</span></label>
       <label class="interruptor"><input type="checkbox" id="ajPant" ${S.pantalla ? 'checked' : ''}><span>Pantalla siempre encendida durante la visita</span></label>
-      <label class="interruptor"><input type="checkbox" id="ajVib" ${S.vibrar ? 'checked' : ''}><span>Vibrar al entrar a un lote</span></label>
-    </section>
-    ${!adminOk() ? `<section class="aj-tarjeta aj-admin cerrada"><h3>${ico('lock')} Administración de datos</h3><p class="pie">Solo administrador.</p><button type="button" class="btn sec ancho" onclick="pedirPinAdmin()">${ico('unlock')} Desbloquear</button></section>` : `<details class="aj-tarjeta aj-admin"${_adminAbrir ? ' open' : ''}>
-      <summary>${ico('lock')} Administración de datos <small>para quien actualiza la información</small></summary>
-      <div class="nota est-neutro"><b>Para actualizar los datos:</b> descargue la plantilla de Excel, actualícela y súbala a la carpeta <b>fuentes</b> con el mismo nombre. En unos minutos todos los teléfonos reciben los datos nuevos.</div>
+      <label class="interruptor"><input type="checkbox" id="ajVib" ${S.vibrar ? 'checked' : ''}><span>Vibrar al entrar a un lote</span></label>`],
+    admin: ['lock', 'Administración de datos', `<div class="nota est-neutro"><b>Para actualizar los datos:</b> descargue la plantilla de Excel, actualícela y súbala a la carpeta <b>fuentes</b> con el mismo nombre. En unos minutos todos los teléfonos reciben los datos nuevos.</div>
       <div class="acciones"><a class="btn sec" href="./fuentes/Plantilla_CASUR_Maps.xlsx" download>${ico('download')} Descargar plantilla</a><a class="btn ter" href="https://github.com/Kem111079/cmaps-nc-301126/upload/main/fuentes" target="_blank" rel="noopener">${ico('share')} Subir plantilla</a></div>
       <div class="aj-filas">
         <div><span>Lotes en el mapa</span><b>${nf0.format(meta.codlotes_shape || Object.values(LOTES).filter(l => l.nPoly).length)} lotes · ${nf0.format(meta.poligonos || 0)} tablones</b></div>
@@ -1236,21 +1236,51 @@ function renderAjustes() {
       </div>
       ${meta.cortes_al ? '' : '<p class="pie">Mientras no se carguen cortes de la zafra en curso, la edad y el TCH de la zafra anterior vienen de la zafra 25/26.</p>'}
       <div class="acciones"><button type="button" class="btn sec" onclick="revisarDatos()">${ico('rotate')} Volver a descargar los datos</button><button type="button" class="btn ter" onclick="borrarMapas()">Borrar mapas guardados</button></div>
-      ${nubeLista() ? `<div class="acciones"><button type="button" class="btn pri" onclick="abrirPanelUsuarios()">${ico('chart')} Usuarios de la app</button></div>` : ''}
-      <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>
-    </details>`}`;
-  $('ajTec').addEventListener('change', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
-  $('ajEsc').addEventListener('change', e => cambiarEscenario(e.target.value));
-  $('ajGps').addEventListener('change', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
-  $('ajTema').addEventListener('change', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });
-  $('ajLetra').addEventListener('change', e => { S.letra = e.target.value; guardarAjustes(); aplicarTema(); if (selCod) renderCard(); pintarLeyenda(); }); // la tarjeta vuelve a medir su alto
-  Object.keys(AYUDAS).forEach(id => $(id).addEventListener('change', e => { $(id + 'Ayuda').textContent = ayuda(id, e.target.value); }));
-  $('ajTab').addEventListener('change', e => { S.tableroAbrir = e.target.checked; guardarAjustes(); });
-  $('ajGiro').addEventListener('change', e => ponerGiro(e.target.value, false));
-  $('ajAuto').addEventListener('change', e => { S.gpsAuto = e.target.checked; guardarAjustes(); });
-  $('ajPant').addEventListener('change', e => { S.pantalla = e.target.checked; guardarAjustes(); S.pantalla ? pedirPantalla() : soltarPantalla(); });
-  $('ajVib').addEventListener('change', e => { S.vibrar = e.target.checked; guardarAjustes(); vibrar(); });
-  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('espacio'); if (el) el.textContent = nf0.format((e.usage || 0) / 1048576) + ' MB'; }).catch(() => {});
+      ${admNube ? `<div class="acciones"><button type="button" class="btn pri" onclick="abrirPanelUsuarios()">${ico('users')} Usuarios de la app</button></div>` : ''}
+      <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>`]
+  };
+  if (ajSec === 'admin' && !adminOk()) ajSec = '';
+  const sec = SEC[ajSec];
+  if (sec) {
+    $('tabAjustes').innerHTML = `<button type="button" class="aj-volver" data-sec="">${ico('chevL')} Ajustes</button>
+      <header><h2>${sec[1]}</h2></header><section class="aj-tarjeta aj-sec-${ajSec}">${sec[2]}</section>`;
+  } else {
+    const visSub = v ? `<em class="bien">En curso</em> · ${fmtDur(Date.now() - new Date(v.inicio))} · ${fmtDist(v.dist || 0)}` : `${LISTA.length ? `${LISTA.filter(x => !x.hecho).length} lote${LISTA.length === 1 ? '' : 's'} por visitar · ` : ''}${VISITAS.length ? `${VISITAS.length} visita${VISITAS.length === 1 ? '' : 's'} guardada${VISITAS.length === 1 ? '' : 's'}` : 'Sin visitas guardadas · toque para iniciar'}`;
+    $('tabAjustes').innerHTML = `<header><h2>Ajustes</h2></header>
+      <div class="aj-resumen"><span>${APP_VERSION} · datos al ${fDatos}${vencidos ? ` · <em class="mal">${vencidos} corte${vencidos === 1 ? '' : 's'} vencido${vencidos === 1 ? '' : 's'}</em>` : ''}</span><button type="button" class="btn-texto" onclick="actualizarApp()">${ico('download')} Actualizar</button></div>
+      <h3 class="aj-grupo">Trabajo de campo</h3>
+      <div class="aj-menu">${fila('visita', 'flag', 'Visita de campo', visSub, v ? ' activa' : '')}</div>
+      <h3 class="aj-grupo">Esta app</h3>
+      <div class="aj-menu">
+        ${fila('pref', 'edit', 'Mis preferencias', `${esc(S.tecnico || 'Sin nombre')} · ${esOpt() ? 'Optimista' : 'Estimado'} · letra ${({normal: 'normal', grande: 'grande', muygrande: 'muy grande'})[S.letra || 'normal']}`)}
+        ${fila('gps', 'pin', 'Ubicación y recorridos', `${AYS('ajGps', S.gpsPerfil)} · ${AYS('ajGiro', S.giro).replace(' (recomendado)', '')}`)}
+        ${fila('estado', 'check', 'Estado de la app', `Versión ${APP_VERSION} · novedades e instalación`)}
+      </div>
+      <h3 class="aj-grupo">Administración</h3>
+      <div class="aj-menu">
+        ${adminOk() ? fila('admin', 'unlock', 'Administración de datos', 'Plantilla, archivos y datos del teléfono') : `<button type="button" class="aj-mod aj-admin cerrada" onclick="pedirPinAdmin()"><i>${ico('lock')}</i><span><b>Administración de datos</b><small>Solo administrador · toque para desbloquear</small></span>${ico('chevR')}</button>`}
+        ${admNube ? `<button type="button" class="aj-mod" onclick="abrirPanelUsuarios()"><i>${ico('users')}</i><span><b>Usuarios de la app</b><small>Permisos, zonas y acceso de cada teléfono</small></span>${ico('chevR')}</button>` : ''}
+      </div>`;
+  }
+  $('tabAjustes').querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => abrirSecAjustes(b.dataset.sec)));
+  const on = (id, fn) => { const e = $(id); if (e) e.addEventListener('change', fn); };
+  on('ajTec', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
+  on('ajEsc', e => cambiarEscenario(e.target.value));
+  on('ajGps', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
+  on('ajTema', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });
+  on('ajLetra', e => { S.letra = e.target.value; guardarAjustes(); aplicarTema(); if (selCod) renderCard(); pintarLeyenda(); }); // la tarjeta vuelve a medir su alto
+  Object.keys(AYUDAS).forEach(id => on(id, e => { $(id + 'Ayuda').textContent = ayuda(id, e.target.value); }));
+  on('ajTab', e => { S.tableroAbrir = e.target.checked; guardarAjustes(); });
+  on('ajGiro', e => ponerGiro(e.target.value, false));
+  on('ajAuto', e => { S.gpsAuto = e.target.checked; guardarAjustes(); });
+  on('ajPant', e => { S.pantalla = e.target.checked; guardarAjustes(); S.pantalla ? pedirPantalla() : soltarPantalla(); });
+  on('ajVib', e => { S.vibrar = e.target.checked; guardarAjustes(); vibrar(); });
+  if ($('espacio') && navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('espacio'); if (el) el.textContent = nf0.format((e.usage || 0) / 1048576) + ' MB'; }).catch(() => {});
+}
+/* Ajustes por módulos: el menú muestra un resumen de cada uno y un toque abre solo ese módulo (Atrás vuelve al menú). */
+function abrirSecAjustes(k) {
+  if (k === 'visita') { mostrarTab('visita'); _visDesdeAj = true; histPedir(); return; }
+  ajSec = k; renderAjustes(); $('tabAjustes').scrollTop = 0; histPedir();
 }
 
 /* ── Resumen de renovación: área por zona, TCH estimado, referencia y ganancias ── */
@@ -1468,6 +1498,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Ajustes por módulos', 'Ajustes ahora es un menú: Visita de campo, Mis preferencias, Ubicación y recorridos, Estado de la app y Administración. Toque uno para abrirlo; Atrás vuelve al menú. La Visita de campo se abre desde Ajustes.'],
   ['Control de calidad agrícola', 'Nuevo módulo Calidad: evalúe en el lote cosecha, siembra, aplicaciones, suelo, riego y malezas con 5 puntos y GPS. Calcula el % dentro de la meta (Bueno, Regular, Malo), lo muestra por labor y contratista, en el mapa y en Excel. Lo activa el administrador para cada usuario.'],
   ['Caña Intercambio y Cosecha', 'Sucuya aparece aparte como Caña Intercambio en el mapa, Resumen y Análisis. Nuevo módulo Cosecha con el plan de la zafra 26/27: lo activa el administrador para cada usuario.'],
   ['Brújula y giro del mapa', 'El botón de la brújula ahora tiene modo Brújula (MAG): el mapa gira con el teléfono. Con Norte arriba puede girar el mapa con dos dedos.'],
