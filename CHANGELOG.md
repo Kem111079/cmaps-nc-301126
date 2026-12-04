@@ -1,5 +1,11 @@
 # Cambios
 
+## V041226C · 04-dic-2026 · Ajustes por módulos y Visita dentro de Ajustes
+- Barra de abajo: sale Visita; Usuarios queda siempre visible para el administrador. Máximo 7 botones: Mapa, Bitácora, Cosecha, Calidad, Resumen, Usuarios y Ajustes.
+- Ajustes rediseñado como menú de módulos, cada uno con un resumen de su estado: Visita de campo, Mis preferencias, Ubicación y recorridos, Estado de la app, Administración de datos y Usuarios de la app. Un toque abre solo ese módulo; «‹ Ajustes» o Atrás vuelve al menú.
+- Visita de campo se abre desde Ajustes (también desde el tablero del día y el aviso de visita en curso); mientras está abierta se marca Ajustes en la barra.
+- Pruebas nuevas: menú de Ajustes, módulos y Atrás, Visita dentro de Ajustes y barra de 7 botones del administrador (183 comprobaciones).
+
 ## V041226B · 04-dic-2026 · Control de calidad agrícola
 - Módulo nuevo «Calidad» (solo con permiso: el administrador y cada teléfono al que él se lo activa en Usuarios con «Dar Calidad» / «Quitar Calidad»). Requiere ejecutar docs/supabase_v6_calidad.sql en Supabase.
 - Formatos de evaluación con metas propuestas:

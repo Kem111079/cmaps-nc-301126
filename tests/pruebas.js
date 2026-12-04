@@ -83,7 +83,7 @@ async function suite(nav, disp, extra) {
   const sinPermiso = await p.evaluate(() => { const b = document.querySelector('#nav button[data-tab=cosecha]'); mostrarTab('cosecha'); const r = {oculto: b.hidden, tab: document.body.dataset.tab, capa: !!document.querySelector('[data-capa=frente]') || temaVisible('frente')}; return r; });
   ok('Cosecha oculta sin permiso del administrador', sinPermiso.oculto && sinPermiso.tab === 'mapa' && !sinPermiso.capa);
   await p.evaluate(() => aplicarCosecha(true)); await espera(300); // como si el administrador se lo activara
-  ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.dataset.navn === '6'));
+  ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.dataset.navn === '5'));
   await p.evaluate(() => mostrarTab('cosecha')); await espera(400);
   ok('pestaña Cosecha con semanas y frentes', await p.evaluate(() => document.querySelectorAll('#tabCosecha .cos-fila').length > 0 && !!document.getElementById('cosSem')));
   ok('Cosecha sin desborde lateral', await desborde('#tabCosecha') <= 0);
@@ -94,8 +94,12 @@ async function suite(nav, disp, extra) {
   // Control de calidad agrícola
   ok('Calidad oculta sin permiso del administrador', await p.evaluate(() => { mostrarTab('calidad'); return document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.tab === 'mapa' && !temaVisible('calidad'); }));
   await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); calB = null; }); await espera(300);
-  ok('Calidad visible con permiso (7 botones)', await p.evaluate(() => !document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.navn === '7'));
-  ok('barra de 7 botones sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
+  ok('Calidad visible con permiso (6 botones, sin Visita)', await p.evaluate(() => !document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.navn === '6' && !document.querySelector('#nav button[data-tab=visita]')));
+  const n7 = await p.evaluate(async () => { localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4)); ajustarNav(); await new Promise(r => setTimeout(r, 200));
+    const r = {n: document.body.dataset.navn, usu: !$('navAdmin').hidden, corte: [...document.querySelectorAll('#nav button:not([hidden]) span')].filter(s => s.scrollWidth > s.parentElement.clientWidth + 1).map(s => s.textContent)};
+    localStorage.removeItem('casur_admin_hasta'); ajustarNav(); return r; });
+  ok('administrador: 7 botones con Usuarios, sin texto cortado', n7.n === '7' && n7.usu && !n7.corte.length, n7.corte.join(','));
+  ok('barra de 6 botones sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
   await p.evaluate(() => nuevaEvalCal('1301')); await espera(400);
   await p.click('#calLabor button[data-v=cosecha]'); await espera(300);
   const llenar = async vals => { for (const [k, v] of Object.entries(vals)) await p.fill(`.cal-act input[data-k=${k}]`, String(v)); };
@@ -173,6 +177,24 @@ async function suite(nav, disp, extra) {
   // Administración con PIN
   await p.evaluate(() => mostrarTab('ajustes')); await espera(400);
   ok('administración bloqueada sin PIN', await p.evaluate(() => !document.querySelector('#tabAjustes a[href*="Plantilla"]') && !!document.querySelector('.aj-admin.cerrada')));
+  // Ajustes por módulos y Visita dentro de Ajustes
+  const aj = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms)), r = {};
+    r.menu = [...document.querySelectorAll('#tabAjustes .aj-mod[data-sec]')].map(b => b.dataset.sec).join(',');
+    r.sinCampos = !document.getElementById('ajTec') && !document.getElementById('ajGps');
+    document.querySelector('#tabAjustes .aj-mod[data-sec=pref]').click(); await esp(200);
+    r.pref = !!document.getElementById('ajTec') && !document.getElementById('ajGps') && /Mis preferencias/.test(document.querySelector('#tabAjustes h2').textContent);
+    atrasUnaCapa(); await esp(200);
+    r.atras = document.body.dataset.tab === 'ajustes' && !!document.querySelector('#tabAjustes .aj-mod[data-sec=gps]');
+    document.querySelector('#tabAjustes .aj-mod[data-sec=visita]').click(); await esp(200);
+    r.visita = document.body.dataset.tab === 'visita' && document.querySelector('#nav button.activo').dataset.tab === 'ajustes' && !!document.querySelector('#tabVisita .aj-volver');
+    atrasUnaCapa(); await esp(200);
+    r.vuelve = document.body.dataset.tab === 'ajustes' && !ajSec;
+    return r; });
+  ok('Ajustes: menú de módulos', aj.menu === 'visita,pref,gps,estado' && aj.sinCampos, aj.menu);
+  ok('Ajustes: un módulo abre solo lo suyo y Atrás vuelve al menú', aj.pref && aj.atras);
+  ok('Visita dentro de Ajustes (Atrás vuelve a Ajustes)', aj.visita && aj.vuelve);
+  ok('Ajustes sin desborde lateral', await desborde('#tabAjustes') <= 0);
 
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
