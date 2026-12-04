@@ -1,5 +1,16 @@
 # Cambios
 
+## V041226F · 04-dic-2026 · Programa de cosecha (fase 3): avance, curva de zafra, transporte e importar báscula
+- Vista nueva «Avance» en Cosecha, con dos modos:
+  - Semana (lunes a domingo, con flechas): báscula contra meta, programado y plan original; gráfica por día (báscula, programado y meta); tabla por frente con horas perdidas y lotes terminados; tiempos perdidos por causa; lotes terminados con TCH real; resumen para enviar como imagen por WhatsApp.
+  - Zafra completa: molienda real y % del plan, promedio diario contra la meta, fin proyectado contra el fin del plan, lotes terminados; curva de avance (real, proyección del programa ajustado, meta y plan original, con detalle al tocar un día); tabla por semana (toque una para ver su detalle); por frente: báscula, lo que falta, lotes terminados, TCH real contra plan, horas perdidas y transporte; tiempos perdidos de la zafra por causa.
+- Importar báscula: Excel (.xlsx) o CSV del ingenio, por boleta o por lote y día. Reconoce las columnas Fecha, Lote, Toneladas o peso neto, Frente y Viajes (se pueden cambiar), la unidad (t, kg, libras o quintales) y la fila de encabezados; suma por lote y día y cuenta los viajes; avisa de los lotes que no están en el plan. Lo importado reemplaza la báscula de ese lote y día. Los envíos grandes a la nube van en tandas.
+- Transporte: viajes (camiones o rastras) en cada registro de báscula; carga promedio por viaje real de cada frente, o la carga estándar que pone el coordinador en «Meta y transporte»; tabla «Transporte necesario» con los viajes del día por frente; viajes en el parte diario y en el Excel.
+- Horas perdidas por frente: una parada de todos los frentes cuenta en cada frente que cortaba (los totales coinciden con la suma de los frentes).
+- Excel del programa: hoja nueva «Semanas»; viajes en Báscula y Avance diario.
+- No requiere script nuevo de Supabase.
+- Pruebas nuevas: importar Excel y CSV, transporte, avance semanal y de zafra.
+
 ## V041226E · 04-dic-2026 · Programa de cosecha (fase 2): báscula, tiempos perdidos y parte diario
 - Báscula: el coordinador registra las toneladas entregadas por lote y día (botón «+ Báscula» en cada frente o en la hoja del lote), con el frente que lo cortó y si el lote quedó terminado. Sugiere los lotes del programa de ese frente y muestra lo ya registrado ese día.
 - Avance real: un lote con báscula pasa a «en corte» y se corta primero; lo que falta se reprograma con las toneladas pendientes. El día de hoy descuenta lo ya entregado. Al terminar un lote se calcula su TCH real contra el del plan.

@@ -131,6 +131,32 @@ async function suite(nav, disp, extra) {
   ok('Parte diario: datos, hoja e imagen para compartir', pc.parte && pc.hojaParte && pc.img);
   ok('Lote: entregas de báscula y Excel del avance', pc.loteBas && pc.xls === true, String(pc.xls));
   ok('Programa sin desborde lateral', await desborde('#tabCosecha') <= 0);
+  // Fase 3: importar báscula (Excel y CSV), transporte, avance por semana y de zafra
+  await p.evaluate(() => { localStorage.setItem('casur_coord', '1'); ajustarNav(); _progVer++; verCosechaVista('avance'); progImportar(); }); await espera(250);
+  await p.setInputFiles('#imArch', path.join(__dirname, 'datos', 'bascula_prueba.xlsx')); await espera(700);
+  const im1 = await p.evaluate(async () => { const c = document.getElementById('imCuerpo'), r = {fila: /fila 3/i.test(c.textContent), sinLote: /77777/.test(c.textContent), kg: document.getElementById('imUni').value === 'kg'};
+    document.getElementById('imOk').click(); await new Promise(r => setTimeout(r, 200)); const E = progEstado(); r.b1 = E.bas['2026-12-01|1932']; r.b2 = E.bas['2026-12-01|3105']; r.n = Object.keys(E.bas).length; return r; });
+  ok('Importar báscula de Excel: suma boletas por lote y día, kg a t y cuenta viajes', im1.fila && im1.kg && im1.sinLote && im1.b1 && im1.b1.t === 90.8 && im1.b1.v === 3 && im1.b1.f === 'F3' && im1.b2 && im1.b2.t === 58.35 && im1.b2.v === 2 && im1.n === 4, JSON.stringify(im1.b1));
+  await p.evaluate(() => progImportar()); await espera(250);
+  await p.setInputFiles('#imArch', {name: 'bascula.csv', mimeType: 'text/csv', buffer: Buffer.from('Fecha;Lote;Toneladas;Viajes\n02/12/2026;1908;"1.045,5";35\n02/12/2026;1908;10;1\n')}); await espera(500);
+  const im2 = await p.evaluate(async () => { document.getElementById('imOk').click(); await new Promise(r => setTimeout(r, 200)); return progEstado().bas['2026-12-02|1908']; });
+  ok('Importar báscula de CSV (punto y coma, coma decimal, viajes)', im2 && im2.t === 1055.5 && im2.v === 36 && im2.f === 'F3', JSON.stringify(im2));
+  const av = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms));
+    progCambio('meta', {t: 4800, tv: 30}); const R = progCalcular(), c = cargaViaje(R, 'F3'), r = {tv: R.E.tv === 30, carga: !!c && c.real && Math.abs(c.t - 1176.7 / 40) < 0.01};
+    const W = datosSemana(R, '2026-11-30'); r.sem = Math.abs(W.real - 1263.05) < 0.01 && W.v === 43;
+    avModo = 'semana'; avSem = '2026-11-30'; renderCosecha(); await esp(100); r.graf = document.querySelectorAll('#tabCosecha .av-graf .g-hit').length === 7 && !!document.querySelector('#tabCosecha [data-avs]');
+    const bl = await imagenSemana(W); r.img = !!bl && bl.size > 10000;
+    avModo = 'zafra'; renderCosecha(); await esp(100); r.curva = document.querySelectorAll('#tabCosecha .av-graf.curva path.g-l').length >= 3 && document.querySelectorAll('#tabCosecha .av-semanas tr[data-avir]').length > 10;
+    r.filas = filasSemanas(R).length > 10; try { excelPrograma(); r.xls = true; } catch (e) { r.xls = e.message; }
+    return r; });
+  ok('Transporte: carga por viaje real de la báscula y carga estándar', av.tv && av.carga);
+  ok('Avance semanal: cifras, gráfica por día e imagen para compartir', av.sem && av.graf && av.img);
+  ok('Avance de zafra: curva y tabla por semana; Excel con semanas', av.curva && av.filas && av.xls === true, String(av.xls));
+  ok('Avance sin desborde lateral', await desborde('#tabCosecha') <= 0);
+  const tr = await p.evaluate(async () => { verCosechaVista('programa'); progFecha = progCalcular().desde; renderCosecha(); await new Promise(r => setTimeout(r, 100)); const r = !!document.querySelector('#tabCosecha .prog-trans');
+    localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_coord'); avModo = 'semana'; avSem = ''; _progVer++; ajustarNav(); renderCosecha(); return r; });
+  ok('Programa: transporte necesario del día', tr);
   const pm = await p.evaluate(async () => { mostrarTab('mapa'); setColorear('programa'); await new Promise(r => setTimeout(r, 200)); const ley = temaLeyenda.map(x => x.txt).join('|'); seleccionarLote('1301', {zoom: false}); cardFull = true; renderCard(); await new Promise(r => setTimeout(r, 200));
     const r = {ley, card: /Programa ajustado/.test(document.getElementById('card').textContent)}; cardFull = false; cerrarCard(); setColorear('ninguno'); mostrarTab('cosecha'); return r; });
   ok('Programa: capa del mapa y dato en la tarjeta', /Más adelante/.test(pm.ley) && pm.card, pm.ley);

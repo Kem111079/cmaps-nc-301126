@@ -986,3 +986,30 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .prog-sug{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .chip-btn{min-height:40px;padding:0 12px;border:1px solid var(--linea);border-radius:20px;background:var(--sup2);color:var(--texto);font-weight:800}
 .prog-horas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.prog-horas input{min-width:0;width:100%}
+/* ── Programa de cosecha (fase 3): transporte, avance por semana y zafra, importar báscula ── */
+:root{--g-s1:#257de0;--g-s2:#f47230;--g-s3:#00b894;--g-ref:#c9d1d8;--g-grid:#e6eaee}
+[data-tema=oscuro]{--g-s1:#338ced;--g-s2:#e76624;--g-s3:#00a888;--g-ref:#3d4a57;--g-grid:#26313b}
+.prog-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prog-2 input{min-width:0;width:100%}
+.prog-trans small{color:var(--texto2);font-weight:600}
+.av-modo{grid-template-columns:1fr 1fr;margin:4px 0 10px}.av-modo button{min-height:44px}
+.av-sem>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.av-sem>div b{font-size:calc(16px * var(--esc))}.av-sem>div span{font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:700}
+.av-graf{margin:12px 0 4px;padding:8px 6px 6px;border:1px solid var(--linea);border-radius:14px;background:var(--sup)}
+.av-graf svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.av-graf .g-grid{stroke:var(--g-grid);stroke-width:1}.av-graf .g-base{stroke:var(--texto2);stroke-width:1}.av-graf .g-tick{stroke:var(--texto2)}
+.av-graf .g-ref{fill:var(--g-ref)}.av-graf .g-s1{fill:var(--g-s1)}
+.av-graf line.g-s3{stroke:var(--g-s3);stroke-width:2}
+.av-graf .g-l{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.av-graf .g-l.grueso{stroke-width:3}
+.av-graf .g-l.s1{stroke:var(--g-s1)}.av-graf .g-l.s2{stroke:var(--g-s2);stroke-dasharray:5 4}.av-graf .g-l.s3{stroke:var(--g-s3)}.av-graf .g-l.ref{stroke:var(--texto2);stroke-dasharray:2 4;opacity:.8}
+.av-graf .g-hoy,.av-graf .g-cruz{stroke:var(--texto2);stroke-width:1;stroke-dasharray:3 3}
+.av-graf text{font-family:inherit;font-size:10px;fill:var(--texto2)}.av-graf .g-val{font-weight:800;fill:var(--texto)}.av-graf .g-eje.hoy{font-weight:800;fill:var(--texto)}
+.av-graf .g-hit{fill:transparent;cursor:pointer}.av-graf .g-hit.sel{fill:var(--texto);fill-opacity:.06}
+.g-ley{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 4px 0;font-size:calc(12px * var(--esc));color:var(--texto2);font-weight:700}
+.g-ley span{display:inline-flex;align-items:center;gap:5px}.g-ley i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.g-ley i.s1{background:var(--g-s1)}.g-ley i.s2{background:var(--g-s2)}.g-ley i.s3{background:var(--g-s3)}.g-ley i.ref{background:var(--g-ref)}
+.g-ley i.linea{height:3px;border-radius:2px;width:16px}.g-ley i.linea.ref{background:var(--texto2)}.g-ley i.pun.s2{background:repeating-linear-gradient(90deg,var(--g-s2) 0 5px,transparent 5px 8px)}.g-ley i.pun.ref{background:repeating-linear-gradient(90deg,var(--texto2) 0 2px,transparent 2px 5px)}
+.g-tip{margin:6px 4px 0;min-height:1.4em;font-size:calc(13px * var(--esc));color:var(--texto);font-weight:600}
+.av-semanas tr[data-avir]{cursor:pointer}.av-semanas tr.actual td{background:var(--info-f);font-weight:800}
+.im-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.im-cols select{min-width:0;width:100%}
+.tabla.compacta.envuelve td:first-child{white-space:normal;overflow-wrap:break-word;min-width:6.5em}
+.av-semanas td:first-child small{color:var(--texto2);font-weight:600;white-space:nowrap}
