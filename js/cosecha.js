@@ -3,9 +3,7 @@
    la cosecha Montelimar: conserva su fecha programada y se lista aparte. Un lote repetido en el plan cuenta una vez. */
 /* Botón, capa «Frente de cosecha» y bloque de la tarjeta: solo con el módulo activado (o para el administrador). */
 function pintarAccesoCosecha() {
-  const on = cosechaOk(), b = document.querySelector('#nav button[data-tab=cosecha]');
-  if (b) b.hidden = !on; document.body.classList.toggle('nav-cos', on);
-  if (on) return;
+  if (cosechaOk()) return;
   if (document.body.dataset.tab === 'cosecha') mostrarTab('mapa');
   if (S.colorear === 'frente') { if (capaLotes) setColorear('ninguno'); else S.colorear = 'ninguno'; }
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();

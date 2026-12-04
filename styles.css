@@ -391,7 +391,7 @@ ol.pasos{margin:4px 0 8px;padding-left:22px;font-size:calc(15px * var(--esc));li
 .tab>*{max-width:640px;margin-left:auto;margin-right:auto}
 .tab header p{color:var(--texto2);font-size:calc(14.5px * var(--esc))}
 .tab>.btn.ancho+header{margin-top:22px}
-[data-tab=visita] #tabVisita,[data-tab=bitacora] #tabBitacora,[data-tab=mas] #tabMas,[data-tab=cosecha] #tabCosecha,[data-tab=ajustes] #tabAjustes{display:block;animation:entra .2s ease-out}
+[data-tab=visita] #tabVisita,[data-tab=bitacora] #tabBitacora,[data-tab=mas] #tabMas,[data-tab=cosecha] #tabCosecha,[data-tab=calidad] #tabCalidad,[data-tab=ajustes] #tabAjustes{display:block;animation:entra .2s ease-out}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 #tabVisita,#tabBitacora{padding-bottom:110px}
 .barra-accion{position:fixed;z-index:1250;left:0;right:0;bottom:calc(var(--nav) + var(--sab));padding:10px 16px;background:linear-gradient(to top,var(--fondo) 70%,transparent);display:flex;max-width:none!important}
@@ -420,7 +420,7 @@ ol.pasos{margin:4px 0 8px;padding-left:22px;font-size:calc(15px * var(--esc));li
 .tabla tr[data-zona]:focus-visible,.tabla tr[data-finca]:focus-visible{outline:3px solid var(--acento);outline-offset:-3px}
 .tabla tr.total td{font-weight:800;background:var(--sup2)}.tabla.ancha tr.total td:first-child{background:var(--sup2)}
 #nav::before{content:'';position:absolute;left:0;right:0;top:-1px;height:3px;background:linear-gradient(90deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
-#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(5,1fr);background:var(--sup);border-top:1px solid var(--linea)}
+#nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(var(--nnav,5),1fr);background:var(--sup);border-top:1px solid var(--linea)}
 #nav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--texto2);font-size:calc(12.5px * min(var(--esc), 1.12));font-weight:700}
 #nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav button{transition:color .15s}#nav svg{transition:transform .15s}#nav button.activo svg{transform:translateY(-2px)}
@@ -568,7 +568,7 @@ body[data-tab=mapa] .toast{max-width:none}
 /* Riel de navegación a la izquierda en tableta horizontal: deja toda la altura para el mapa. */
 @media (min-width:1000px) and (min-aspect-ratio:5/4){
   :root{--nav:0px;--rail:96px}
-  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(5,84px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
+  #nav{top:0;right:auto;width:var(--rail);height:auto;padding:calc(10px + var(--sat)) 0 calc(10px + var(--sab));grid-template-columns:1fr;grid-template-rows:repeat(var(--nnav,5),84px);align-content:center;border-top:0;border-right:1px solid var(--linea)}
   #nav::before{left:auto;right:-1px;top:0;bottom:0;width:3px;height:auto;background:linear-gradient(180deg,#0b7f3a 0 45%,#005baa 45% 85%,#f4c542 85%)}
   #nav button{font-size:13px}
   #nav button.activo{background:color-mix(in srgb,var(--pri) 10%,transparent)}
@@ -733,14 +733,12 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 .hist-us{display:flex;align-items:flex-end;gap:2px;height:70px;padding:4px 0;border-bottom:1px solid var(--linea)}
 .hist-us div{flex:1;height:100%;display:flex;align-items:flex-end}.hist-us i{display:block;width:100%;background:var(--azul);border-radius:3px 3px 0 0;min-height:2px}
 
-/* Barra principal: 5 botones; 6 con Cosecha (si el administrador la activó) o con Usuarios; 7 con los dos */
-body.nav-cos #nav,body.nav-admin #nav{grid-template-columns:repeat(6,1fr)}
-body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
-@media (max-width:379px){body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:10.5px;letter-spacing:-.02em}body.nav-cos #nav svg,body.nav-admin #nav svg{width:24px;height:24px}}
-body.nav-cos.nav-admin #nav{grid-template-columns:repeat(7,1fr)}
-body.nav-cos.nav-admin #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));letter-spacing:-.02em}
-@media (max-width:379px){body.nav-cos.nav-admin #nav button span{font-size:9.5px;letter-spacing:-.03em}body.nav-cos.nav-admin #nav svg{width:22px;height:22px}}
-@media (min-width:1000px) and (min-aspect-ratio:5/4){body.nav-cos #nav button span,body.nav-admin #nav button span{font-size:13px}body.nav-cos #nav,body.nav-admin #nav{grid-template-columns:1fr;grid-template-rows:repeat(6,76px)}body.nav-cos.nav-admin #nav{grid-template-rows:repeat(7,70px)}body.nav-cos.nav-admin #nav button span{font-size:12px}}
+/* Barra principal: 5 botones fijos y hasta 7 con los módulos (Cosecha, Calidad) y Usuarios; letra más chica cuantos más haya */
+body[data-navn="6"] #nav button span{font-size:calc(11.5px * min(var(--esc),1.1))}
+@media (max-width:379px){body[data-navn="6"] #nav button span{font-size:10.5px;letter-spacing:-.02em}body[data-navn="6"] #nav svg{width:24px;height:24px}}
+body[data-navn="7"] #nav button span{font-size:calc(10.5px * min(var(--esc),1.1));letter-spacing:-.02em}
+@media (max-width:379px){body[data-navn="7"] #nav button span{font-size:9.5px;letter-spacing:-.03em}body[data-navn="7"] #nav svg{width:22px;height:22px}}
+@media (min-width:1000px) and (min-aspect-ratio:5/4){body[data-navn="6"] #nav,body[data-navn="7"] #nav{grid-template-rows:repeat(var(--nnav),72px)}body[data-navn] #nav button span{font-size:12.5px;letter-spacing:0}}
 .insignia.en-linea{background:var(--bien)}
 
 /* ── Tarjeta del lote: casillas alineadas, histórico en franja y botones compactos ── */
@@ -859,3 +857,50 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .inter-pan h3{margin-top:2px}
 .cos-monte{margin:10px 0}
 .fila-us .us-acc .us-bloq.us-on{border-color:#d9b27a;background:#f6ead8;color:#5a3a0a}
+
+/* ── Control de calidad agrícola ── */
+#tabCalidad{padding-bottom:40px}
+.cal-nueva{margin:4px 0 12px}
+.cal-curso{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cal-curso span{flex:1 1 160px}
+.cal-fil{margin:6px 0 8px}
+.cal-dias{font:inherit;font-weight:700;padding:8px 10px;border-radius:10px;border:1px solid var(--linea);background:var(--sup);color:var(--texto);margin-bottom:10px;max-width:100%}
+.cal-gs{display:flex;flex-direction:column;gap:6px}
+.cal-g{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nom pct" "bar bar";align-items:center;gap:4px 10px;padding:6px 2px}
+.cal-g .cal-pct{grid-area:pct}.cal-g .cal-barra{grid-area:bar}
+.cal-g-nom{grid-area:nom;min-width:0;overflow-wrap:break-word;font-weight:700}.cal-g-nom small{display:block;color:var(--texto2);font-weight:600;font-size:.82em}
+.cal-barra{height:10px;border-radius:5px;background:var(--linea);overflow:hidden}.cal-barra i{display:block;height:100%}
+.cal-barra i.est-bien{background:var(--bien)}.cal-barra i.est-medio{background:#e69f00}.cal-barra i.est-mal{background:var(--mal)}
+.cal-pct{flex:none;min-width:54px;text-align:center;border-radius:999px;padding:4px 8px;font-size:.85em;font-variant-numeric:tabular-nums}
+.cal-form h3 small{display:block;color:var(--texto2);font-weight:600;font-size:.75em;margin-top:2px}
+.cal-lab{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cal-lab button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;text-align:left;line-height:1.15}
+.cal-lab button .ico{flex:none;width:20px;height:20px}
+.cal-2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 10px}
+.cal-v{border-left:4px solid transparent;padding-left:8px;margin-left:-12px}
+.cal-v[data-ok="1"]{border-left-color:var(--bien)}.cal-v[data-ok="0"]{border-left-color:var(--mal)}
+.cal-v .cal-t .u{font-weight:600;color:var(--texto2)}
+.cal-meta{display:block;color:var(--texto2);font-weight:700;font-size:.82em}
+.cal-conv{display:block;font-weight:800;font-size:.9em;margin-top:2px}
+.cal-v[data-ok="0"] .cal-conv{color:var(--mal)}.cal-v[data-ok="1"] .cal-conv{color:var(--bien)}
+.cal-op button{min-height:44px}
+.cal-act{border:1px dashed var(--linea);border-radius:14px;padding:4px 12px 8px 16px;margin:8px 0}
+.cal-act h4{margin:8px 0 2px}
+.cal-pts{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.cal-pt{display:flex;align-items:center;gap:10px;border:1px solid var(--linea);border-radius:12px;padding:6px 6px 6px 12px;background:var(--sup)}
+.cal-pt span{flex:1;min-width:0;color:var(--texto2);font-size:.88em}
+.cal-pt-x{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto2);display:grid;place-items:center}
+.cal-res{display:flex;flex-direction:column;gap:2px}.cal-res span{font-weight:600}
+.cal-vars{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.cal-vars div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-top:1px solid var(--linea);border-left:4px solid var(--linea)}
+.cal-vars div:first-child{border-top:0}
+.cal-vars div.ok{border-left-color:var(--bien)}.cal-vars div.medio{border-left-color:#e69f00}.cal-vars div.no{border-left-color:var(--mal)}
+.cal-vars span{min-width:0}.cal-vars small{display:block;color:var(--texto2);font-weight:600;font-size:.8em}.cal-vars b{text-align:right}
+.tabla-cal{overflow-x:auto;border:1px solid var(--linea);border-radius:12px}
+.tabla-cal table{border-collapse:collapse;width:100%;font-size:.88em}
+.tabla-cal th,.tabla-cal td{padding:6px 8px;border-bottom:1px solid var(--linea);text-align:center;white-space:nowrap}
+.tabla-cal thead th{font-size:.82em;vertical-align:bottom;white-space:normal;min-width:64px}.tabla-cal thead small{display:block;color:var(--texto2);font-weight:600}
+.tabla-cal td.ok{color:var(--bien);font-weight:800}.tabla-cal td.no{color:var(--mal);font-weight:800;background:var(--mal-f)}
+.tabla-cal th .ico{width:14px;height:14px;vertical-align:-2px}
+.cal-fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cal-fotos img{width:100%;border-radius:10px;display:block}
+.cal-lote{margin-bottom:8px}
+.fila-us .us-acc .us-bloq:last-child:nth-child(odd){grid-column:1/-1}

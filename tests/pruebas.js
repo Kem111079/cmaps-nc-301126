@@ -83,7 +83,7 @@ async function suite(nav, disp, extra) {
   const sinPermiso = await p.evaluate(() => { const b = document.querySelector('#nav button[data-tab=cosecha]'); mostrarTab('cosecha'); const r = {oculto: b.hidden, tab: document.body.dataset.tab, capa: !!document.querySelector('[data-capa=frente]') || temaVisible('frente')}; return r; });
   ok('Cosecha oculta sin permiso del administrador', sinPermiso.oculto && sinPermiso.tab === 'mapa' && !sinPermiso.capa);
   await p.evaluate(() => aplicarCosecha(true)); await espera(300); // como si el administrador se lo activara
-  ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.classList.contains('nav-cos')));
+  ok('Cosecha visible con permiso', await p.evaluate(() => !document.querySelector('#nav button[data-tab=cosecha]').hidden && document.body.dataset.navn === '6'));
   await p.evaluate(() => mostrarTab('cosecha')); await espera(400);
   ok('pestaña Cosecha con semanas y frentes', await p.evaluate(() => document.querySelectorAll('#tabCosecha .cos-fila').length > 0 && !!document.getElementById('cosSem')));
   ok('Cosecha sin desborde lateral', await desborde('#tabCosecha') <= 0);
@@ -91,6 +91,25 @@ async function suite(nav, disp, extra) {
   ok('Cosecha: lista de Montelimar', await p.evaluate(n => document.querySelectorAll('#tabCosecha .cos-fila').length === n && /Montelimar, no CASUR/.test(document.getElementById('tabCosecha').textContent), cz.monte));
   ok('nav con Cosecha sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
   await p.evaluate(() => { verCosechaVista('semana'); mostrarTab('mapa'); });
+  // Control de calidad agrícola
+  ok('Calidad oculta sin permiso del administrador', await p.evaluate(() => { mostrarTab('calidad'); return document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.tab === 'mapa' && !temaVisible('calidad'); }));
+  await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); calB = null; }); await espera(300);
+  ok('Calidad visible con permiso (7 botones)', await p.evaluate(() => !document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.navn === '7'));
+  ok('barra de 7 botones sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
+  await p.evaluate(() => nuevaEvalCal('1301')); await espera(400);
+  await p.click('#calLabor button[data-v=cosecha]'); await espera(300);
+  const llenar = async vals => { for (const [k, v] of Object.entries(vals)) await p.fill(`.cal-act input[data-k=${k}]`, String(v)); };
+  await llenar({perdidas: 1.2, tocon: 2, despunte: 8}); await p.click('#calPtGuardar'); await espera(300);
+  await llenar({perdidas: 3, tocon: 2, despunte: 4}); await p.click('#calPtGuardar'); await espera(300);
+  await p.fill('input[data-k=materia][data-s=u]', '2'); await p.click('.cal-op[data-k=quema] button[data-v=Buena]');
+  ok('Calidad: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  await p.fill('#calContr', 'Frente prueba'); await p.click('#calFin'); await espera(400);
+  const conf = await p.$('.pregunta [data-r="1"]'); if (conf) { await conf.click(); await espera(400); }
+  const ev = await p.evaluate(() => { const a = calTodas(); return a.length === 1 ? {pct: a[0].pct, res: a[0].res, sub: a[0].sub, n: a[0].puntos.length, tot: a[0].tot} : null; });
+  ok('Calidad: evaluación guardada y calificada', ev && ev.sub === 'manual' && ev.n === 2 && ev.tot === 8 && ev.pct === 75 && ev.res === 'Regular', JSON.stringify(ev));
+  ok('Calidad: lista con resumen por labor', await p.evaluate(() => document.querySelectorAll('#tabCalidad .cal-fila').length === 1 && document.querySelectorAll('#tabCalidad .cal-g').length >= 2));
+  ok('Calidad: lista sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  ok('Calidad: capa del mapa y tarjeta del lote', await p.evaluate(() => { mostrarTab('mapa'); setColorear('calidad'); const ley = temaLeyenda.some(x => x.txt === 'Calidad regular'); setColorear('ninguno'); seleccionarLote('1301'); cardFull = true; renderCard(); const t = /Control de calidad/.test(document.getElementById('card').textContent); cerrarCard(true); return ley && t; }));
 
   // Resumen: 5 pestañas completas, sin desborde
   await p.evaluate(() => { mostrarTab('mas'); verMas('panorama'); }); await espera(400);
@@ -133,7 +152,7 @@ async function suite(nav, disp, extra) {
   await p.tap('.chips-fil button[data-sev=Alta]'); await espera(300);
   ok('Bitácora: filtro por severidad', await p.evaluate(() => document.querySelectorAll('#bitLista .desliza').length === 2));
   ok('Bitácora sin desborde lateral', await desborde('#tabBitacora') <= 0);
-  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()], ['plan de cosecha', () => excelCosecha()]]) {
+  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()], ['plan de cosecha', () => excelCosecha()], ['calidad', () => excelCalidad()]]) {
     const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}).catch(() => null), p.evaluate(fn)]);
     let okx = false; if (dl) { const f = await dl.path(); const b = fs.readFileSync(f); okx = b[0] === 0x50 && b[1] === 0x4b && /\.xlsx$/.test(dl.suggestedFilename()); }
     ok(`Excel de ${nom}`, okx, dl ? dl.suggestedFilename() : 'sin descarga');
