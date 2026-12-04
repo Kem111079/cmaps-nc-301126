@@ -557,7 +557,7 @@ function mostrarTab(t) {
   document.body.dataset.tab = t;
   if (t !== 'bitacora') rapSev = ''; // la severidad elegida para el registro rápido no se queda puesta al salir
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activo', b.dataset.tab === t));
-  if (t === 'visita') renderVisita(); else if (t === 'bitacora') renderBitacora(); else if (t === 'mas') renderMas(); else if (t === 'ajustes') renderAjustes(); else setTimeout(() => map && map.invalidateSize(), 50);
+  if (t === 'visita') renderVisita(); else if (t === 'bitacora') renderBitacora(); else if (t === 'mas') renderMas(); else if (t === 'ajustes') renderAjustes(); else if (t === 'cosecha') renderCosecha(); else setTimeout(() => map && map.invalidateSize(), 50);
   ubicarAvisos(); histPedir();
 }
 
@@ -1052,6 +1052,13 @@ async function bloquearTelefono(id, bloquear) {
   catch (e) { toast('No se pudo: ' + e.message + (/admin_bloquear|function/i.test(e.message) ? ' (falta ejecutar el script v2 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
 }
 let _panelFilas = [];
+/* Dar o quitar el módulo Cosecha a un teléfono (solo el administrador, con la clave del panel). */
+async function permisoCosecha(id, dar) {
+  const f = (_panelFilas || []).find(x => x.id === id), nom = f && f.tecnico || 'este teléfono';
+  let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+  try { await nubeRpc('admin_cosecha', {p_clave: clave, p_id: id, p_cosecha: dar}); toast(dar ? `${nom} ya puede ver Cosecha (al abrir la app con internet).` : `${nom} ya no verá Cosecha.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+  catch (e) { toast('No se pudo: ' + e.message + (/admin_cosecha|function|PGRST202/i.test(e.message) ? ' (falta ejecutar el script v5 en Supabase)' : ''), {tipo: 'mal', ms: 8000}); }
+}
 /* Resumen precalculado (aforo por finca y zona) recortado a lo que ve este teléfono: solo sus fincas,
    y las zonas y el total sumados a partir de ellas. */
 function recortarResumen(R) {
@@ -1114,6 +1121,7 @@ let _admT = null;
 function pintarNavAdmin() {
   const b = $('navAdmin'); if (!b) return;
   const on = nubeLista() && adminOk(); b.hidden = !on; document.body.classList.toggle('nav-admin', on);
+  if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
   clearInterval(_admT); if (!on) return;
   const contar = async () => { let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {} const ins = $('insigniaAdm'); if (!clave || !ins || !navigator.onLine) { if (ins) ins.hidden = true; return; }
     try { const f = await nubeRpc('panel_dispositivos', {p_clave: clave}, 8000); const n = (f || []).filter(x => Date.now() - new Date(x.ultima).getTime() < EN_LINEA_MS).length; ins.textContent = n; ins.hidden = !n; ins.title = n + ' en línea'; } catch (_) {} };
@@ -1149,11 +1157,11 @@ function pintarPanelUsuarios(filas, hist = []) {
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
     ${histHtml}
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc"><button type="button" class="us-bloq" onclick="editarAlcance('${esc(f.id)}')">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" >${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}${f.cosecha ? ' <small class="chip monte">Cosecha</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc"><button type="button" class="us-bloq" onclick="editarAlcance('${esc(f.id)}')">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq${f.cosecha ? ' us-on' : ''}" aria-pressed="${!!f.cosecha}" onclick="permisoCosecha('${esc(f.id)}', ${!f.cosecha})">${ico('truck')}<span>${f.cosecha ? 'Quitar Cosecha' : 'Dar Cosecha'}</span></button><button type="button" class="us-bloq" onclick="bloquearTelefono('${esc(f.id)}', ${!f.bloqueado})" >${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" onclick="borrarTelefono('${esc(f.id)}')">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
-      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Id del teléfono', w: 38}],
-      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', textoAlcance(normAlcance(f.alcance)), f.id])};
+      cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Módulo Cosecha', w: 12}, {t: 'Id del teléfono', w: 38}],
+      filas: filas.map(f => [f.tecnico || 'Sin nombre', f.cargo || '', f.plataforma, f.instalada ? 'Sí' : 'No', f.version, f.escenario === 'est' ? 'Estimado' : 'Optimista', f.aperturas, new Date(f.primera), new Date(f.ultima), f.bloqueado ? 'Suspendido' : ahora - t(f) < EN_LINEA_MS ? 'En línea' : '', textoAlcance(normAlcance(f.alcance)), f.cosecha ? 'Sí' : 'No', f.id])};
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
@@ -1350,7 +1358,7 @@ async function iniciar() {
     setLoader('Abriendo datos…');
     const d = await cargarDatos();
     DATA = d.geo; META = d.meta || {}; RESUMEN = d.resumen || {};
-    construirLotes(d.geo, d.metricas, d.cortes, d.renov); RESUMEN = recortarResumen(RESUMEN); construirIndice();
+    construirLotes(d.geo, d.metricas, d.cortes, d.renov, d.cosecha, d.inter); RESUMEN = recortarResumen(RESUMEN); construirIndice(); pintarAccesoCosecha();
     try { if (localStorage.getItem('casur_alcance_aviso')) { localStorage.removeItem('casur_alcance_aviso'); const a = alcanceActivo(); setTimeout(() => toast(a ? `El administrador ajustó lo que puede ver: ${textoAlcance(a)}.` : 'El administrador le habilitó todas las zonas y fincas.', {fijo: true}), 1500); } } catch (_) {}
     initMap(); bindBusqueda();
     $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); arrancarBrujula(); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
@@ -1444,6 +1452,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Caña Intercambio y Cosecha', 'Sucuya aparece aparte como Caña Intercambio en el mapa, Resumen y Análisis. Nuevo módulo Cosecha con el plan de la zafra 26/27: lo activa el administrador para cada usuario.'],
   ['Brújula y giro del mapa', 'El botón de la brújula ahora tiene modo Brújula (MAG): el mapa gira con el teléfono. Con Norte arriba puede girar el mapa con dos dedos.'],
   ['Zonas y fincas por usuario', 'El administrador puede elegir qué zonas y fincas ve cada teléfono; el registro ahora solo pide el nombre.'],
   ['Tarjeta del lote', 'Cifras alineadas y el histórico en una franja con el máximo y el mínimo marcados.'],
@@ -1469,13 +1478,14 @@ function abrirNovedades() {
    Misma regla del aforo: toneladas estimadas de molienda / hectáreas de molienda. Δ = mismos lotes frente a 25/26. */
 const ANA_DIMS = [['variedad', 'Variedad'], ['riego', 'Riego'], ['mes', 'Mes de cosecha'], ['tenencia', 'Tenencia'], ['corte', 'N.º de corte'], ['admin', 'Administración']];
 /* Administración directa = todas las zonas menos Productores. Se puede elegir como «zona» o ver como agrupación. */
-const ZONA_PROD = '5-Productores', AD = '__AD';
+const ZONA_PROD = '5-Productores', AD = '__AD', INTER_Z = '__INTER'; // INTER_Z: Caña Intercambio, aparte de CASUR
 const esDirecta = l => l.zona !== ZONA_PROD;
-const zonaTxt = z => z === AD ? 'Administración directa' : z || 'Global';
-const enZona = (l, z) => !z || (z === AD ? esDirecta(l) : l.zona === z);
+const zonaTxt = z => z === AD ? 'Administración directa' : z === INTER_Z ? 'Caña Intercambio' : z || 'Global';
+const enZona = (l, z) => !z || z === INTER_Z || (z === AD ? esDirecta(l) : l.zona === z);
 let anaZona = (() => { try { return localStorage.getItem('casur_ana_zona') || ''; } catch (_) { return ''; } })();
 let anaDim = (() => { try { return localStorage.getItem('casur_ana_dim') || 'variedad'; } catch (_) { return 'variedad'; } })();
-const lotesAforo = () => Object.values(LOTES).filter(l => esMolienda(l) && l.conAforo && (l.areaAforo || 0) > 0); // como el aforo: toda el área de molienda (un lote sin estimado aporta 0 t)
+const lotesAforo = (inter = false) => Object.values(LOTES).filter(l => !!l.inter === inter && esMolienda(l) && l.conAforo && (l.areaAforo || 0) > 0); // Caña Intercambio nunca se mezcla con CASUR
+const hayInter = () => lotesAforo(true).length > 0; // como el aforo: toda el área de molienda (un lote sin estimado aporta 0 t)
 const zonasAforo = () => [...new Set(lotesAforo().map(l => l.zona).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', {numeric: true}));
 function claveAna(l, dim) {
   if (dim === 'variedad') return rotulo(l.variedad) || 'Sin dato';
@@ -1492,7 +1502,7 @@ function grupoAna(ls) {
   return {n: ls.length, area, ton, tch: area ? ton / area : null, prev, delta: prev !== null && estC !== null ? estC - prev : null, cods: ls.map(l => l.cod)};
 }
 function datosAna(zona, dim) {
-  const ls = lotesAforo().filter(l => enZona(l, zona)), g = new Map();
+  const ls = lotesAforo(zona === INTER_Z).filter(l => enZona(l, zona)), g = new Map();
   ls.forEach(l => { const k = claveAna(l, dim); (g.get(k) || g.set(k, []).get(k)).push(l); });
   let filas = [...g].map(([k, arr]) => Object.assign({k}, grupoAna(arr)));
   filas = dim === 'mes' || dim === 'corte' || dim === 'admin' ? filas.sort((a, b) => a.k.localeCompare(b.k)) : filas.sort((a, b) => b.area - a.area);
@@ -1500,13 +1510,13 @@ function datosAna(zona, dim) {
   return {filas, total: grupoAna(ls)};
 }
 function analisisHtml() {
-  const zs = zonasAforo(); if (anaZona && anaZona !== AD && !zs.includes(anaZona)) anaZona = '';
+  const zs = zonasAforo(); if (anaZona && anaZona !== AD && !(anaZona === INTER_Z && hayInter()) && !zs.includes(anaZona)) anaZona = '';
   if (anaZona && anaDim === 'admin') anaDim = 'variedad'; // dentro de una zona, «Administración» no compara nada
   const {filas, total} = datosAna(anaZona, anaDim), max = Math.max(...filas.map(f => Math.max(f.tch || 0, f.prev || 0)), 1);
   const fila = (f, i) => `<button type="button" class="rank-fila" data-i="${i}"><span class="rank-nom">${esc(rotuloAna(f.k, anaDim))}<small>${nf0.format(f.n)} lotes · ${nfHa.format(f.area)} ha · ${nfT.format(f.ton)} t</small></span><span class="rank-barra"><i style="width:${((f.tch || 0) / max * 100).toFixed(1)}%"></i>${f.prev ? `<s style="left:${(f.prev / max * 100).toFixed(1)}%"></s>` : ''}</span><span class="rank-val">${fmtTch(f.tch)}${f.delta !== null ? `<small class="${f.delta > 0.05 ? 'sube' : f.delta < -0.05 ? 'baja' : ''}">${signo(f.delta)}</small>` : ''}</span></button>`;
   return `<section class="ejec ana">
     <h2>Análisis del aforo</h2>
-    <div class="ana-ctl"><select id="anaZona" aria-label="Zona"><option value="">Global</option><option value="${AD}" ${anaZona === AD ? 'selected' : ''}>Administración directa (sin Productores)</option>${zs.map(z => `<option ${z === anaZona ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+    <div class="ana-ctl"><select id="anaZona" aria-label="Zona"><option value="">Global</option><option value="${AD}" ${anaZona === AD ? 'selected' : ''}>Administración directa (sin Productores)</option>${zs.map(z => `<option ${z === anaZona ? 'selected' : ''}>${esc(z)}</option>`).join('')}${hayInter() ? `<option value="${INTER_Z}" ${anaZona === INTER_Z ? 'selected' : ''}>Caña Intercambio (aparte)</option>` : ''}</select>
       <div class="chips-fil" role="group" aria-label="Ver por">${ANA_DIMS.filter(d => !(anaZona && d[0] === 'admin')).map(d => `<button type="button" data-dim="${d[0]}" class="${anaDim === d[0] ? 'activo' : ''}" aria-pressed="${anaDim === d[0]}">${d[1]}</button>`).join('')}</div></div>
     <div class="cifras c4 ana-tot">${cifra('Lotes', nf0.format(total.n))}${cifra('Área', conUnidad(nfHa.format(total.area), ' ha'))}${cifra('Toneladas', conUnidad(nfT.format(total.ton), ' t'))}${cifra('TCH 26/27', fmtTch(total.tch), 'c-est', total.delta !== null ? `<small class="kpi-d ${total.delta > 0.05 ? 'sube' : total.delta < -0.05 ? 'baja' : ''}">${signo(total.delta)} vs 25/26</small>` : '')}</div>
     <h3 class="h-ley">${esc(ANA_DIMS.find(d => d[0] === anaDim)[1])} <span><i></i>26/27 <s></s>25/26</span></h3>
@@ -1543,7 +1553,7 @@ function excelLotes(titulo, ls, base) {
 }
 /* Libro completo del análisis: una hoja por dimensión, con el global y cada zona en bloques (subtotal por bloque). */
 function excelAnalisis() {
-  const zonas = ['', AD, ...zonasAforo()], cols = [{t: 'Zona', w: 15}, {t: '', w: 22}, {t: 'Lotes', w: 8, f: 'int'}, {t: 'Área (ha)', w: 11, f: 'd1'}, {t: `Toneladas (${escNom()})`, w: 14, f: 'int'}, {t: 'TCH 26/27', w: 11, f: 'd1'}, {t: 'TCH 25/26', w: 11, f: 'd1'}, {t: 'Δ t/ha', w: 9, f: 'd1'}, {t: '% del área', w: 10, f: 'd1'}];
+  const zonas = ['', AD, ...zonasAforo(), ...(hayInter() ? [INTER_Z] : [])], cols = [{t: 'Zona', w: 15}, {t: '', w: 22}, {t: 'Lotes', w: 8, f: 'int'}, {t: 'Área (ha)', w: 11, f: 'd1'}, {t: `Toneladas (${escNom()})`, w: 14, f: 'int'}, {t: 'TCH 26/27', w: 11, f: 'd1'}, {t: 'TCH 25/26', w: 11, f: 'd1'}, {t: 'Δ t/ha', w: 9, f: 'd1'}, {t: '% del área', w: 10, f: 'd1'}];
   const hojas = ANA_DIMS.map(([dim, nom]) => {
     const filas = [];
     (dim === 'admin' ? [''] : zonas).forEach(z => { const {filas: fs, total} = datosAna(z, dim);
@@ -1590,7 +1600,7 @@ function ejecutivoPartes() {
   const rankFila = (x, max, onclick) => `<button type="button" class="rank-fila" onclick="${onclick}"><span class="rank-nom">${esc(rotulo(x.k))}<small>${nf0.format(x.area)} ha · ${nfT.format(x.ton)} t${x.val ? ` · <span class="rank-val-aviso">${ico('alert')} ${x.val} a validar</span>` : ''}</small></span><span class="rank-barra"><i style="width:${(x.est / max * 100).toFixed(1)}%"></i>${x.prev ? `<s style="left:${(x.prev / max * 100).toFixed(1)}%" title="25/26: ${nfTch.format(x.prev)} t/ha"></s>` : ''}</span><span class="rank-val">${nfTch.format(x.est)}${x.prev ? `<small class="${x.est - x.prev > 0.05 ? 'sube' : x.est - x.prev < -0.05 ? 'baja' : ''}">${signo(x.est - x.prev)}</small>` : ''}</span></button>`;
   const fs = e.fincas.slice().sort((a, b) => b.est - a.est), maxF = Math.max(...fs.map(f => Math.max(f.est || 0, f.prev || 0)), 1);
   const fincaFila = f => rankFila(f, maxF, `abrirFinca('${esc(f.k).replace(/'/g, '&#39;')}')`);
-  const todos = Object.values(LOTES).filter(l => l.nPoly), w0 = SEMANAS_PROX[0];
+  const todos = Object.values(LOTES).filter(l => l.nPoly && !l.inter), w0 = SEMANAS_PROX[0];
   const preg = [
     ['bajo40', ico('alert'), `Lotes TCH < 40`, todos.filter(l => esMolienda(l) && l.tchEst > 0 && l.tchEst < 40).length],
     ['prox', ico('calendar'), 'Corte de la próxima semana', w0 ? todos.filter(l => !l.cosechado && l.semProg && l.semProg.clave === w0.clave).length : 0],
@@ -1602,6 +1612,7 @@ function ejecutivoPartes() {
     ${kpi}
     <h3>Ver en el mapa</h3>
     <div class="preguntas">${preg.map(p => `<button type="button" onclick="preguntaRapida('${p[0]}')">${p[1]}<span>${p[2]}</span><b class="cuenta${p[3] ? '' : ' cero'}">${nf0.format(p[3])}</b>${ico('chevRight')}</button>`).join('')}</div>
+    ${interPanoramaHtml()}
   </section>`,
     zafra: `<section class="ejec"><h2>Zafra 26/27</h2>
     <h3>Avance de cosecha</h3>
@@ -1623,6 +1634,16 @@ function ejecutivoPartes() {
     <div class="rank">${fs.slice(0, 5).map(fincaFila).join('')}</div>
     <div class="rank menor">${fs.slice(-5).reverse().map(fincaFila).join('')}</div>
   </section>`};
+}
+/* Caña Intercambio en Panorama: sus cifras aparte (plan de cosecha), sin sumarse a CASUR. */
+function interPanoramaHtml() {
+  const ls = Object.values(LOTES).filter(l => l.inter); if (!ls.length) return '';
+  const pl = ls.filter(l => l.cos), area = ls.reduce((s, l) => s + (l.areaAforo || l.areaShape || 0), 0), aP = pl.reduce((s, l) => s + (l.cos.area || 0), 0), tP = pl.reduce((s, l) => s + (l.cos.ton || 0), 0);
+  const fincas = [...new Set(ls.map(l => l.hac))].join(', ');
+  return `<div class="inter-pan"><h3>Caña Intercambio · ${esc(fincas)}</h3>
+    <div class="cifras c4">${cifra('Lotes', nf0.format(ls.length))}${cifra('Área', conUnidad(nfHa.format(area), ' ha'))}${cifra('Toneladas plan', conUnidad(nfT.format(tP), ' t'))}${cifra('TCH plan', fmtTch(aP ? tP / aP : null), 'c-est')}</div>
+    <p class="pie">Aparte: no se suma a las cifras de CASUR.${pl.length < ls.length ? ` ${nf0.format(pl.length)} de ${nf0.format(ls.length)} lotes están en el plan de cosecha.` : ''}</p>
+    <button type="button" class="btn sec ancho" onclick="verZonaMapa('Caña Intercambio')">${ico('map')} Ver Caña Intercambio en el mapa</button></div>`;
 }
 /* Pregunta rápida: pone la capa, filtra la clase, encuadra esos lotes en el mapa y ofrece la lista. */
 function preguntaRapida(q, sem = 0) {

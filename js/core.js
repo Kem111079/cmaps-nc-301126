@@ -1,14 +1,17 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V031226C';
+const APP_VERSION = 'V041226A';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
   resumen: './data/aforo_resumen.json',
   cortes: './data/cortes_zafra.json',
   renov: './data/renovacion.json',
+  cosecha: './data/cosecha_zafra.json',
+  inter: './data/intercambio.json',
   meta: './data/metadata.json'
 };
+const DATOS_OPC = ['cortes', 'renov', 'cosecha', 'inter']; // si faltan, la app sigue funcionando
 const HIST_URL = './data/produccion_historica_lote.json';
 const DATA_CACHE = 'casur-data-v1';
 /* Registro de teléfonos (Supabase): solo para que el administrador vea cuántos usan la app.
@@ -43,6 +46,7 @@ async function latido(apertura = false) {
     const r = await nubeRpc('latido', Object.assign({p_cargo: S.cargo || null}, base), 8000);
     if (r && typeof r.bloqueado === 'boolean') aplicarBloqueo(r.bloqueado);
     if (r && 'alcance' in r) aplicarAlcance(r.alcance); // base de datos con la v4
+    if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
@@ -86,6 +90,17 @@ function aplicarAlcance(a) {
   const ocupado = document.getElementById('hoja') && document.getElementById('hoja').classList.contains('abierta');
   if (!ocupado) location.reload(); else toast('El administrador cambió las zonas y fincas que puede ver. Se aplicará al volver a abrir la app.', {fijo: true, accion: 'Aplicar', alAccion: () => location.reload()});
 }
+/* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
+   Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
+const COS_KEY = 'casur_cosecha';
+const cosechaPermitida = () => { try { return localStorage.getItem(COS_KEY) === '1'; } catch (_) { return false; } };
+const cosechaOk = () => (typeof adminOk === 'function' && adminOk()) || cosechaPermitida();
+function aplicarCosecha(ok) {
+  const v = ok === true; if (v === cosechaPermitida()) return;
+  try { if (v) localStorage.setItem(COS_KEY, '1'); else localStorage.removeItem(COS_KEY); } catch (_) {}
+  if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
+  if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'El administrador le activó el módulo Cosecha.' : 'El administrador quitó el módulo Cosecha de este teléfono.', {tipo: v ? 'bien' : ''});
+}
 function zonaPrincipalFincas(pares) {
   const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });
   const r = {}; Object.entries(c).forEach(([h, o]) => { r[h] = Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; }); return r;
@@ -120,7 +135,7 @@ function iniciarLatidos() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(false); });
 }
 
-let DATA = null, META = {}, RESUMEN = {}, LOTES = {}, FINCAS = {}, HIST = null;
+let DATA = null, META = {}, RESUMEN = {}, LOTES = {}, FINCAS = {}, HIST = null, COSECHA = null, INTER = null;
 
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('es-NI', {maximumFractionDigits: 2});
@@ -481,7 +496,7 @@ async function leerCache(cache, url) { if (!cache) return null; try { const r = 
 async function descargarDatos(cache, meta) {
   const out = {meta};
   const claves = Object.keys(DATA_FILES).filter(k => k !== 'meta');
-  const res = await Promise.all(claves.map(k => fetchJson(DATA_FILES[k], 90000).catch(e => { if (k === 'cortes' || k === 'renov') return null; throw new Error(DATA_FILES[k].split('/').pop() + ': ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message)); })));
+  const res = await Promise.all(claves.map(k => fetchJson(DATA_FILES[k], 90000).catch(e => { if (DATOS_OPC.includes(k)) return null; throw new Error(DATA_FILES[k].split('/').pop() + ': ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message)); })));
   claves.forEach((k, i) => { out[k] = res[i] ? res[i].json : null; });
   if (cache) {
     await Promise.all(claves.map((k, i) => res[i] ? cache.put(DATA_FILES[k], res[i].resp) : null));
@@ -493,12 +508,12 @@ async function cargarDatos() {
   const cache = await dataCache();
   const metaLocal = await leerCache(cache, DATA_FILES.meta);
   if (metaLocal) {
-    const [geo, metricas, resumen, cortes, renov] = await Promise.all(['geo', 'metricas', 'resumen', 'cortes', 'renov'].map(k => leerCache(cache, DATA_FILES[k])));
+    const [geo, metricas, resumen, cortes, renov, cosecha, inter] = await Promise.all(['geo', 'metricas', 'resumen', 'cortes', 'renov', 'cosecha', 'inter'].map(k => leerCache(cache, DATA_FILES[k])));
     if (geo && metricas) {
       // Si a la copia local le falta un archivo (por ejemplo, lo descargó una versión anterior de la app que aún no lo conocía), se completa.
-      const faltan = Object.entries({resumen, cortes, renov}).filter(([, v]) => !v).map(([k]) => k);
+      const faltan = Object.entries({resumen, cortes, renov, cosecha, inter}).filter(([, v]) => !v).map(([k]) => k);
       setTimeout(() => buscarActualizacion(cache, metaLocal, false, faltan), 2500);
-      return {geo, metricas, resumen, cortes, renov, meta: metaLocal, origen: 'local'};
+      return {geo, metricas, resumen, cortes, renov, cosecha, inter, meta: metaLocal, origen: 'local'};
     }
   }
   setLoader('Descargando datos por primera vez…');
@@ -615,9 +630,15 @@ function completarDesdeHist() {
 }
 
 /* ── Modelo por lote: une métricas, aforo y cortes de la zafra en curso ── */
-function construirLotes(geo, metricas, cortes, renov) {
+function construirLotes(geo, metricas, cortes, renov, cosecha = null, inter = null) {
   const RV = (renov || {}).lotes || {};
-  const M = (metricas || {}).lotes || {}, C = (cortes || {}).lotes || {}, zafraFeed = (cortes || {}).zafra || '26/27';
+  const C = (cortes || {}).lotes || {}, zafraFeed = (cortes || {}).zafra || '26/27';
+  // Caña Intercambio (Sucuya): sus campos entran al mapa como lotes, marcados para no mezclarse con CASUR.
+  const M = Object.assign({}, (metricas || {}).lotes || {});
+  if (inter && inter.lotes) Object.entries(inter.lotes).forEach(([k, v]) => { M[codKey(k)] = v; });
+  if (inter && inter.features && geo && !geo._conInter) { geo.features = (geo.features || []).concat(inter.features); geo._conInter = true; }
+  COSECHA = cosecha && cosecha.lotes ? cosecha : null; INTER = inter && inter.lotes ? inter : null;
+  const P = COSECHA ? COSECHA.lotes : {};
   LOTES = {}; FINCAS = {};
   const A = alcanceActivo(), zs = new Set(A ? A.zonas : []), fs = new Set(A ? A.fincas : []);
   // Un lote sin zona cuenta en la zona principal de su finca (la de más lotes).
@@ -633,8 +654,18 @@ function construirLotes(geo, metricas, cortes, renov) {
       tchPrev: m.ultima_zafra_label === '25/26' ? num(m.tch_ultima_zafra) : null, // TCH 25/26 para comparar, aunque llegue el corte real de 26/27
       fProg: m.fecha_cosecha_prog || '', grCorte: rv.gr_corte || '', renovar: typeof rv.renovar === 'boolean' ? rv.renovar : null, histProm: num(rv.hist_prom), histMax: num(rv.hist_max), histN: rv.hist_n || 0,
       tchEst: num(m.aforo_actTCH_2627), tonEst: num(m.aforo_toneladas_2627), tchOpt: num(m.aforo_tch_opt_2627), tonOpt: num(m.aforo_toneladas_opt_2627),
-      conAforo: m.aforo_actTCH_2627 !== undefined, cosechado: false, feats: [], bbox: null
+      conAforo: m.aforo_actTCH_2627 !== undefined, cosechado: false, feats: [], bbox: null,
+      inter: !!m.intercambio, interInfo: m.intercambio ? m : null
     };
+    // Plan de cosecha: su fecha manda. Molienda de CASUR fuera del plan = la cosecha Montelimar (conserva su fecha).
+    const p = P[cod];
+    if (p) {
+      l.cos = p; if (p.fecha) l.fProg = p.fecha;
+      if (l.inter) { // Intercambio: el TCH y las toneladas salen del plan de cosecha
+        if (p.variedad) l.variedad = p.variedad;
+        if (p.tch > 0) { l.tchEst = l.tchOpt = p.tch; l.tonEst = l.tonOpt = p.ton || p.tch * (p.area || 0); l.areaAforo = p.area || l.areaAforo; l.conAforo = true; }
+      }
+    } else if (COSECHA && !l.inter && /^molienda$/i.test(l.clas)) l.montelimar = true;
     // El grupo de corte es más reciente que el NC del cronológico: si no coinciden, manda el grupo.
     if (l.grCorte) { const g = /^planta/i.test(l.nc) ? 'Planta' : Number(l.nc) > 5 ? 'Mayor a 5' : l.nc ? 'Corte ' + l.nc : ''; if (g !== l.grCorte) l.nc = l.grCorte === 'Planta' ? 'Planta' : l.grCorte === 'Mayor a 5' ? '>5' : l.grCorte.replace('Corte ', ''); }
     // Corte de la zafra en curso: manda sobre la fecha anterior y, si trae TCH real, sobre el TCH de la última zafra.
@@ -796,7 +827,7 @@ function aplicarEscenario(refrescar = true) {
   calcularRenovacion();
   if (typeof prepararTema === 'function' && typeof capaLotes !== 'undefined' && capaLotes) { prepararTema(); restilar(); pintarLeyenda(); }
   if (typeof selCod !== 'undefined' && selCod) renderCard();
-  const t = document.body.dataset.tab; if (t === 'mas') renderMas(); if (t === 'ajustes') renderAjustes();
+  const t = document.body.dataset.tab; if (t === 'mas') renderMas(); if (t === 'ajustes') renderAjustes(); if (t === 'cosecha' && typeof renderCosecha === 'function') renderCosecha();
 }
 function cambiarEscenario(v) {
   if ((v === 'est') === !esOpt()) return;

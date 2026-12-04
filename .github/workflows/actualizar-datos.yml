@@ -38,6 +38,11 @@ jobs:
             if [ -n "$CORTES" ]; then python tools/actualizar_cortes.py "$CORTES" --salida data; fi
             if [ -n "$RENOV" ]; then python tools/actualizar_renovacion.py "$RENOV" --salida data; fi
           fi
+          # Plan de cosecha de la zafra (Excel de logística) y Caña Intercambio (KMZ de la finca).
+          COSECHA=$(ls fuentes/[Cc]osecha*.xlsx 2>/dev/null | head -1 || true)
+          if [ -n "$COSECHA" ]; then python tools/actualizar_cosecha.py "$COSECHA" --salida data; fi
+          KMZ=$(ls fuentes/*.kmz fuentes/*.kml 2>/dev/null | head -1 || true)
+          if [ -n "$KMZ" ]; then python tools/actualizar_intercambio.py "$KMZ" --salida data; fi
       - name: Publicar datos
         run: |
           git config user.name "github-actions[bot]"
