@@ -71,10 +71,25 @@ async function suite(nav, disp, extra) {
   const e = await p.evaluate(() => { cambiarEscenario('est'); const t = datosAna('', 'variedad').total; const r = {ton: t.ton, tch: t.tch, capa: TEMAS.tchEst.t}; cambiarEscenario('opt'); return r; });
   ok('estimado cuadra con el aforo', Math.abs(e.ton - g.glob.toneladas) < 1 && Math.abs(e.tch - g.glob.tch_ponderado) < 0.01, `${Math.round(e.ton)} t · ${e.tch.toFixed(2)}`);
   ok('la capa sigue el escenario', e.capa === 'TCH estimado 26/27');
+  // Plan de cosecha y Caña Intercambio
+  const cz = await p.evaluate(() => { const ls = Object.values(LOTES), plan = COSECHA ? COSECHA.lotes : {};
+    return {hay: !!COSECHA && !!INTER, fechas: Object.entries(plan).every(([k, x]) => !LOTES[k] || !x.fecha || LOTES[k].fProg === x.fecha), monte: ls.filter(l => l.montelimar).length,
+      monteBien: ls.filter(l => l.montelimar).every(l => !l.inter && !plan[l.cod] && esMolienda(l)), inter: ls.filter(l => l.inter).length, interEnCasur: lotesAforo().some(l => l.inter),
+      unaVez: (COSECHA.repetidos || []).every(k => Object.keys(plan).filter(x => x === k).length === 1)}; });
+  ok('plan de cosecha y Caña Intercambio cargados', cz.hay, cz.inter + ' lotes de intercambio');
+  ok('las fechas del plan de cosecha mandan', cz.fechas);
+  ok('molienda fuera del plan marcada «Montelimar»', cz.monte > 0 && cz.monteBien, cz.monte + ' lotes');
+  ok('Caña Intercambio no se suma a CASUR', !cz.interEnCasur && cz.unaVez);
+  await p.evaluate(() => mostrarTab('cosecha')); await espera(400);
+  ok('pestaña Cosecha con semanas y frentes', await p.evaluate(() => document.querySelectorAll('#tabCosecha .cos-fila').length > 0 && !!document.getElementById('cosSem')));
+  ok('Cosecha sin desborde lateral', await desborde('#tabCosecha') <= 0);
+  await p.evaluate(() => verCosechaVista('montelimar')); await espera(300);
+  ok('Cosecha: lista de Montelimar', await p.evaluate(n => document.querySelectorAll('#tabCosecha .cos-fila').length === n && /Montelimar, no CASUR/.test(document.getElementById('tabCosecha').textContent), cz.monte));
+  await p.evaluate(() => { verCosechaVista('semana'); mostrarTab('mapa'); });
 
   // Resumen: 5 pestañas completas, sin desborde
   await p.evaluate(() => { mostrarTab('mas'); verMas('panorama'); }); await espera(400);
-  const tabs = await p.evaluate(() => [...document.querySelectorAll('.mas-tabs button')].map(b => [b.textContent, b.scrollWidth > b.clientWidth + 1]));
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('#tabMas .mas-tabs button')].map(b => [b.textContent, b.scrollWidth > b.clientWidth + 1]));
   ok('pestañas de Resumen en orden', tabs.map(t => t[0]).join('-').endsWith('Análisis-Zafra-Fincas-Renovación'), tabs.map(t => t[0]).join('-'));
   ok('ninguna pestaña cortada', tabs.every(t => !t[1]));
   for (const v of ['panorama', 'analisis', 'zafra', 'fincas', 'renov']) { await p.evaluate(v => verMas(v), v); await espera(300); ok(`Resumen · ${v} sin desborde lateral`, await desborde('#tabMas') <= 0); }
@@ -113,7 +128,7 @@ async function suite(nav, disp, extra) {
   await p.tap('.chips-fil button[data-sev=Alta]'); await espera(300);
   ok('Bitácora: filtro por severidad', await p.evaluate(() => document.querySelectorAll('#bitLista .desliza').length === 2));
   ok('Bitácora sin desborde lateral', await desborde('#tabBitacora') <= 0);
-  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()]]) {
+  for (const [nom, fn] of [['bitácora', () => exportarExcel()], ['lista de lotes', () => { setColorear('tchEst'); filtrarClase('< 40'); excelFiltro(); }], ['análisis', () => excelAnalisis()], ['plan de cosecha', () => excelCosecha()]]) {
     const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}).catch(() => null), p.evaluate(fn)]);
     let okx = false; if (dl) { const f = await dl.path(); const b = fs.readFileSync(f); okx = b[0] === 0x50 && b[1] === 0x4b && /\.xlsx$/.test(dl.suggestedFilename()); }
     ok(`Excel de ${nom}`, okx, dl ? dl.suggestedFilename() : 'sin descarga');

@@ -154,13 +154,17 @@ const OI = {azul: '#0072B2', naranja: '#E69F00', verde: '#009E73', purpura: '#CC
 const CATS_RESERVA = ['#882255', '#44AA99', '#999933', '#332288', '#AA4499'];
 const CATS_MAX = 8, COLOR_OTRAS = '#7b8794';
 const CAT_COLORES = {
-  zona: {'1-Sur': OI.azul, '2-Centro': OI.naranja, '3-Norte': OI.verde, '5-Productores': OI.purpura},
+  zona: {'1-Sur': OI.azul, '2-Centro': OI.naranja, '3-Norte': OI.verde, '5-Productores': OI.purpura, 'Caña Intercambio': '#332288'},
   riego: {Gravedad: OI.azul, Secano: OI.naranja, Goteo: OI.verde, Aspersion: OI.celeste, Ventana: OI.amarillo, Pivote: OI.purpura, 'Mini-Aspersion': '#882255'},
   variedad: {'CP 72-2086': OI.azul, 'NA 56-42': OI.naranja, 'B 82-333': OI.verde, 'RB 84-5210': OI.purpura, 'RB 86-7515': OI.celeste, 'CG02-163': OI.amarillo, 'MX 79-431': OI.bermellon},
   destino: {Molienda: OI.verde, Semilla: OI.celeste, 'Sin Caña': OI.amarillo, 'Baja rentabilidad': OI.bermellon, Investigacion: OI.purpura}
 };
 const CAT_NEUTROS = new Set(['', 'SIN DATO', 'SIN AFORO', 'VARIEDADES', 'SIN DEFINIR']);
 const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
+/* Frente de cosecha (plan de la zafra): un color por frente; la molienda que no está en el plan la cosecha Montelimar. */
+const FRENTE_COL = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99'];
+const frentesPlan = () => COSECHA && COSECHA.frentes ? Object.keys(COSECHA.frentes).filter(f => f !== 'Sin frente').sort((a, b) => a.localeCompare(b, 'es', {numeric: true})) : [];
+const nomFrente = f => 'Frente ' + String(f).replace(/^F\s*/i, '');
 const TEMAS = {
   socas: {t: 'Plantillas y socas', sin: 'Sin grupo de corte', clave: l => { const i = GR_CORTE.indexOf(l.grCorte); return i < 0 ? null : i; }, clases: () => [
     {txt: 'Plantilla', color: '#1a9850'}, {txt: 'Soca, corte 2', color: '#a6d96a'}, {txt: 'Soca, corte 3', color: '#fee08b'},
@@ -173,6 +177,8 @@ const TEMAS = {
     {txt: SEMANAS_PROX[1] ? `Sem. ${SEMANAS_PROX[1].sem} · ${rangoSemana(SEMANAS_PROX[1])}` : 'Semana siguiente', color: '#1f77b4'},
     {txt: 'Más adelante', color: '#cde8c4'},
     {txt: 'Cosechado', color: '#6b7280'}]},
+  frente: {t: 'Frente de cosecha', sin: 'Sin plan de cosecha', clave: l => { const fs = frentesPlan(); if (l.cos && l.cos.frente) { const i = fs.indexOf(l.cos.frente); return i < 0 ? null : i; } return l.montelimar ? fs.length : null; },
+    clases: () => [...frentesPlan().map((f, i) => ({txt: nomFrente(f), color: FRENTE_COL[i % FRENTE_COL.length]})), {txt: 'Montelimar (no CASUR)', color: '#8c510a'}]},
   tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
   zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
   riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
@@ -230,7 +236,7 @@ function prepararTema() {
 const nivelZoom = z => z < 12 ? 0 : z < 15 ? 1 : 2;
 const estiloPlano = (col, op) => ({stroke: true, color: col, weight: 1, opacity: op, fillColor: col, fillOpacity: op});
 let nivelEstilo = 2;
-function estiloFeat(f) {
+function estiloFeatBase(f) {
   const sat = S.base === 'satelite', oscuro = S.base === 'ninguno' && temaEfectivo() === 'oscuro', n = nivelEstilo;
   if (temaFiltro !== null && (temaClase.get(f._cod) || (TEMAS[S.colorear] || {}).sin || 'Sin dato') !== temaFiltro) {
     if (n === 0) return estiloPlano(sat || oscuro ? '#ffffff' : '#9aa3ad', sat || oscuro ? .12 : .2);
@@ -263,6 +269,15 @@ function estiloFeat(f) {
   if (n === 1) return {stroke: true, color: oscuro ? '#e6edf3' : '#1c2733', weight: .4, opacity: oscuro ? .35 : .5, fillColor: c, fillOpacity: filtrado ? .85 : .72};
   return {stroke: true, color: '#1c2733', weight: .7, opacity: .9, fillColor: c, fillOpacity: .68};
 }
+/* Caña Intercambio: contorno a trazos (y morado sin capa) para distinguir esos lotes de los de CASUR. */
+function estiloFeat(f) {
+  const e = estiloFeatBase(f);
+  if (f.properties && f.properties._inter && nivelEstilo > 0) {
+    e.dashArray = '5 4';
+    if (S.colorear === 'ninguno') { const sat = S.base === 'satelite'; e.color = sat ? '#e9c8ff' : '#5b2a86'; e.fillColor = sat ? '#e9c8ff' : '#8e5cc0'; e.weight = Math.max(e.weight || 1, 1.2); }
+  }
+  return e;
+}
 /* Resaltado del lote seleccionado. Sin capa: contorno dorado y relleno amarillo suave.
    Con capa temática: solo contorno dorado grueso (con halo oscuro para que se vea sobre la mostaza) y el lote
    conserva el color de su clase, redibujado sobre el velo que atenúa el resto del mapa. */
@@ -274,7 +289,7 @@ function estiloSel(f) {
   return {color: '#ffd400', weight: 5, opacity: 1, fillColor: e.fillColor, fillOpacity: e.fillOpacity};
 }
 /* Cambio rápido de capa desde la leyenda: nombres cortos, orden por uso y la capa anterior primero (botón A/B). */
-const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
+const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', frente: 'Frente', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
 let capaAnterior = '';
 function cambiarCapaRapida(k) {
   if (!TEMAS[k] || k === S.colorear) return;
@@ -440,13 +455,31 @@ function franjaLote(l, sem) {
   else datos.push(dato('Sin fecha', 'de corte'));
   return `<div class="franja est-${sem.cls}" role="group" aria-label="Estado del lote: ${esc(sem.txt)}"><div class="sem"><i aria-hidden="true"></i><b>${esc(sem.txt)}</b><span>${esc(sem.motivos[0] || '')}</span></div><div class="fr-datos">${datos.join('')}</div></div>`;
 }
+const quienCosecha = l => l.cos && l.cos.frente ? ' · ' + nbsp(esc(nomFrente(l.cos.frente))) : l.montelimar ? ' · Montelimar' : '';
+/* Bloque «Cosecha 26/27» de la tarjeta completa: lo que dice el plan de cosecha, o el aviso de Montelimar. */
+function cosechaLoteHtml(l) {
+  const p = l.cos;
+  if (!p) return l.montelimar ? `<div class="nota est-medio cos-monte">${ico('truck')} <b>La cosecha Montelimar, no CASUR.</b> Este lote no está en el plan de cosecha de CASUR; conserva su fecha programada${l.fProg ? ' (' + fechaCorta(l.fProg) + ')' : ''}.</div>` : '';
+  const f = COSECHA && COSECHA.frentes ? COSECHA.frentes[p.frente] : null;
+  return `<h4>${ico('truck')} Plan de cosecha ${esc(COSECHA.zafra || '26/27')}</h4><div class="kvs">
+    ${kv('Frente', p.frente ? `${nomFrente(p.frente)}${p.cap ? ' · ' + nf0.format(p.cap) + ' t/día' : ''}` : '')}${kv('Fecha media de corte', p.fecha ? fechaCorta(p.fecha) : '')}
+    ${kv('Semana de zafra', p.sem ? 'Semana ' + p.sem + (p.sec ? ' · secuencia ' + p.sec : '') : '')}${kv('Corte', [p.tipo, p.cond].filter(Boolean).join(' · '))}
+    ${kv('Edad al corte', p.edad ? nf.format(p.edad) + ' meses' : '')}${kv('Plan: TCH y toneladas', p.tch ? `${nfTch.format(p.tch)} t/ha · ${nfT.format(p.ton || 0)} t` : '')}
+    ${kv('Zona de cosecha', p.zonaCos)}${kv('Renovación', p.renov ? 'Sí, se renueva tras el corte' : '')}${f ? kv('Total del frente', `${nf0.format(f.n)} lotes · ${nfT.format(f.ton)} t`) : ''}</div>`;
+}
+/* Datos propios de Caña Intercambio (atributos del KMZ de la finca). */
+function interLoteHtml(l) {
+  const m = l.interInfo; if (!m) return '';
+  return `<h4>Caña Intercambio</h4><div class="kvs">${kv('Campo', m.campo)}${kv('Propiedad', m.propiedad)}${kv('Municipio', m.municipio)}${kv('Sistema de riego', m.sistema_riego)}${kv('Suelo', m.suelo)}${kv('Uso', m.uso)}${kv('Manejo 25/26', m.manejo)}</div>
+    <p class="pie">Finca de intercambio: sus datos van aparte y no se suman a los de CASUR.</p>`;
+}
 function corteInfo(l) {
   if (l.cosechado) return {txt: `${ico('check')} Cosechado el ${fechaCorta(l.fCorte)}`, alerta: ''};
   if (!l.fProg) return {txt: '', alerta: ''};
   const d = diasPara(l.fProg), w = l.semProg;
   if (d < 0) return {txt: '', alerta: `<div class="corte est-mal">${ico('alert')} Fecha de corte vencida: ${fechaCorta(l.fProg)} (hace ${-d} día${d === -1 ? '' : 's'}). Actualice el programa o cargue el corte.</div>`};
   // Espacios no separables: «faltan 20 d» y «sem. 51» nunca quedan partidos entre número y unidad.
-  return {txt: `<span class="${d <= 14 ? 'pronto' : ''}">${ico('calendar')} Corte ${nbsp(fechaCorta(l.fProg))} · ${d === 0 ? '<b>hoy</b>' : `faltan&nbsp;<b>${d}</b>&nbsp;d`}${w ? ' · sem.&nbsp;' + w.sem : ''}</span>`, alerta: ''};
+  return {txt: `<span class="${d <= 14 ? 'pronto' : ''}">${ico('calendar')} Corte ${nbsp(fechaCorta(l.fProg))} · ${d === 0 ? '<b>hoy</b>' : `faltan&nbsp;<b>${d}</b>&nbsp;d`}${w ? ' · sem.&nbsp;' + w.sem : ''}${quienCosecha(l)}</span>`, alerta: ''};
 }
 /* Mini gráfico del TCH de todas las zafras del histórico (la misma ventana que el gráfico y el promedio de la ficha),
    dentro de la casilla «TCH zafra anterior». */
@@ -659,7 +692,7 @@ function renderCard() {
       <button type="button" class="card-x" onclick="cerrarCard(true)" aria-label="Cerrar">${ico('x')}</button>
     </div>
     ${franjaLote(l, sem)}
-    ${l.renovar || validar ? `<div class="fila-estado">${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
+    ${l.renovar || validar || l.inter || l.montelimar ? `<div class="fila-estado">${l.inter ? '<span class="chip inter">Caña Intercambio</span>' : ''}${l.montelimar ? '<span class="chip monte">Cosecha Montelimar</span>' : ''}${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
     ${corte.alerta}
     ${typeof GPS !== 'undefined' && GPS.salio && GPS.salio === l.cod ? `<div class="nota est-medio card-salio">${ico('pin')} Ya no está en este lote según el GPS.</div>` : ''}
     <div class="cifras v2">
@@ -673,6 +706,7 @@ function renderCard() {
     <div class="solo-full">
       <div class="nota est-${sem.cls === 'bien' ? 'bien' : sem.cls}"><b>${esc(sem.txt)}:</b> ${sem.motivos.map(esc).join(' · ')}${st.det && st.cls !== 'bien' ? `<br><small>Zafra anterior: ${esc(st.det)}</small>` : ''}</div>
       ${validar ? `<div class="nota est-medio">${ico('alert')} Dato a validar: el ${tchTit()} es ${nfTch.format(l.tchEst)} t/ha y su ${l.histProm !== null ? 'promedio histórico' : 'TCH de la zafra anterior'} es ${nfTch.format(refHistorica(l))} t/ha. Parece un valor provisional: confírmelo con el aforo antes de usarlo. Se mantiene en todos los totales.</div>` : ''}
+      ${cosechaLoteHtml(l)}${interLoteHtml(l)}
       <div class="kvs">
         ${tab ? kv('Tablón', pt.Tablon) + kv('Área del tablón', `${nfHaTab.format(aT)} ha · ${nfHaTab.format(aT / 0.704225)} mz`) + kv('Parte del lote', l.areaShape ? nf0.format(aT / l.areaShape * 100) + ' % de ' + nfHaLote.format(l.areaShape) + ' ha' : '') + kv('Centro del tablón', c ? `${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '') : selToque ? kv('Tablón tocado', pt.Tablon) : ''}
         ${kv('Área del lote', l.areaAforo > 0 ? `${fmtHaLote(l.areaAforo)} · ${l.conAforo ? 'aforo 26/27' : 'área registrada (sin aforo 26/27)'}` : l.areaShape > 0 ? `${fmtHaLote(l.areaShape)} · medida en el mapa (sin área de aforo)` : '')}
