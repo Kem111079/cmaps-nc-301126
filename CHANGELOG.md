@@ -1,5 +1,18 @@
 # Cambios
 
+## V041226B · 04-dic-2026 · Control de calidad agrícola
+- Módulo nuevo «Calidad» (solo con permiso: el administrador y cada teléfono al que él se lo activa en Usuarios con «Dar Calidad» / «Quitar Calidad»). Requiere ejecutar docs/supabase_v6_calidad.sql en Supabase.
+- Formatos de evaluación con metas propuestas:
+  - Cosecha: corte manual y mecanizado (pérdidas t/ha, altura de tocón, despunte, cepas arrancadas, materia extraña, calidad de quema).
+  - Siembra: siembra (yemas por metro, fallas, profundidad, tapado, distancia entre surcos) y germinación.
+  - Aplicaciones: fertilización, herbicida y madurante (dosis, cobertura, ubicación, control, daño, equipo calibrado).
+  - Suelo, riego y malezas: preparación, riego y cobertura de malezas.
+- Cada evaluación toma 5 puntos con GPS por lote, observaciones y hasta 2 fotos. Resultado = % de mediciones dentro de la meta: Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %.
+- Pestaña Calidad: evaluaciones del periodo, filtros por labor y días, resumen por labor y por contratista/frente/cuadrilla, detalle de cada evaluación y Excel (hojas Evaluaciones y Detalle). Las evaluaciones se guardan solo en el teléfono.
+- Mapa: capa «Calidad» (buena, regular, mala, sin evaluación) y bloque de calidad en la tarjeta del lote con botón «Evaluar calidad».
+- Barra de abajo: con 8 botones posibles, Usuarios pasa a Ajustes → Administración para dejar como máximo 7.
+- Pruebas nuevas del módulo Calidad (168 comprobaciones).
+
 ## V041226A · 04-dic-2026 · Módulo Cosecha y Caña Intercambio (Sucuya)
 - Módulo Cosecha solo con permiso: lo ve el administrador y cada teléfono al que él se lo activa en el panel de Usuarios («Dar Cosecha» / «Quitar Cosecha»). Sin permiso no aparecen el botón, la capa «Frente de cosecha» ni el bloque del plan en la tarjeta. Requiere ejecutar docs/supabase_v5_cosecha.sql en Supabase.
 - Botón «Cosecha» en la barra de abajo con el plan de cosecha de la zafra 26/27 (Excel de logística):

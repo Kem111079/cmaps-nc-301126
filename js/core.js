@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226A';
+const APP_VERSION = 'V041226B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -47,6 +47,7 @@ async function latido(apertura = false) {
     if (r && typeof r.bloqueado === 'boolean') aplicarBloqueo(r.bloqueado);
     if (r && 'alcance' in r) aplicarAlcance(r.alcance); // base de datos con la v4
     if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
+    if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
@@ -92,15 +93,19 @@ function aplicarAlcance(a) {
 }
 /* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
    Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
-const COS_KEY = 'casur_cosecha';
-const cosechaPermitida = () => { try { return localStorage.getItem(COS_KEY) === '1'; } catch (_) { return false; } };
+/* Igual para el módulo Control de calidad (v6). */
+const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok';
+const permitidoModulo = k => { try { return localStorage.getItem(k) === '1'; } catch (_) { return false; } };
+const cosechaPermitida = () => permitidoModulo(COS_KEY), calidadPermitida = () => permitidoModulo(CALP_KEY);
 const cosechaOk = () => (typeof adminOk === 'function' && adminOk()) || cosechaPermitida();
-function aplicarCosecha(ok) {
-  const v = ok === true; if (v === cosechaPermitida()) return;
-  try { if (v) localStorage.setItem(COS_KEY, '1'); else localStorage.removeItem(COS_KEY); } catch (_) {}
-  if (typeof pintarAccesoCosecha === 'function') pintarAccesoCosecha();
-  if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'El administrador le activó el módulo Cosecha.' : 'El administrador quitó el módulo Cosecha de este teléfono.', {tipo: v ? 'bien' : ''});
+const calidadOk = () => (typeof adminOk === 'function' && adminOk()) || calidadPermitida();
+function aplicarModulo(k, ok, nombre) {
+  const v = ok === true; if (v === permitidoModulo(k)) return;
+  try { if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (_) {}
+  if (typeof ajustarNav === 'function') ajustarNav();
+  if (!(typeof adminOk === 'function' && adminOk())) toast(v ? `El administrador le activó el módulo ${nombre}.` : `El administrador quitó el módulo ${nombre} de este teléfono.`, {tipo: v ? 'bien' : ''});
 }
+const aplicarCosecha = ok => aplicarModulo(COS_KEY, ok, 'Cosecha'), aplicarCalidad = ok => aplicarModulo(CALP_KEY, ok, 'Control de calidad');
 function zonaPrincipalFincas(pares) {
   const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });
   const r = {}; Object.entries(c).forEach(([h, o]) => { r[h] = Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; }); return r;
@@ -198,6 +203,7 @@ const ICONOS = {
   leaf: '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l8-8"/>', bug: '<ellipse cx="12" cy="14" rx="4" ry="5"/><path d="M12 9V7M9 5l1.5 2.5M15 5l-1.5 2.5M8 12H4M20 12h-4M8 16l-3 2M16 16l3 2"/>',
   droplet: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
   sparse: '<path d="M4 20V9M9 20v-5M20 20V7"/><path stroke-dasharray="1.5 3" d="M14.5 20v-9"/>', barrier: '<path d="M4 9h16v5H4zM7 14v6M17 14v6M8 9l-3 5M13 9l-3 5M18 9l-3 5"/>',
+  calidad: '<path d="M9 3h6v3H9z"/><path d="M9 4.5H6V21h12V4.5h-3"/><path d="m9 13.5 2 2 4-4"/>',
   truck: '<path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>', eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   sprout: '<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2.5-5 6-5 0 3-2.5 5-6 5z"/>', flask: '<path d="M10 3h4M10.5 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19L13.5 9V3M8 15h8"/>',
   dots: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'

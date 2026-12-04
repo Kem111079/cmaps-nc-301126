@@ -164,7 +164,7 @@ const esNeutro = k => CAT_NEUTROS.has(sinTildes(k).trim());
 /* Frente de cosecha (plan de la zafra): un color por frente; la molienda que no está en el plan la cosecha Montelimar. */
 const FRENTE_COL = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99'];
 const frentesPlan = () => COSECHA && COSECHA.frentes ? Object.keys(COSECHA.frentes).filter(f => f !== 'Sin frente').sort((a, b) => a.localeCompare(b, 'es', {numeric: true})) : [];
-const temaVisible = k => k !== 'frente' || cosechaOk(); // la capa de frentes es parte del módulo Cosecha
+const temaVisible = k => k === 'frente' ? cosechaOk() : k === 'calidad' ? calidadOk() : true; // capas de los módulos Cosecha y Calidad
 const nomFrente = f => 'Frente ' + String(f).replace(/^F\s*/i, '');
 const TEMAS = {
   socas: {t: 'Plantillas y socas', sin: 'Sin grupo de corte', clave: l => { const i = GR_CORTE.indexOf(l.grCorte); return i < 0 ? null : i; }, clases: () => [
@@ -180,6 +180,8 @@ const TEMAS = {
     {txt: 'Cosechado', color: '#6b7280'}]},
   frente: {t: 'Frente de cosecha', sin: 'Sin plan de cosecha', clave: l => { const fs = frentesPlan(); if (l.cos && l.cos.frente) { const i = fs.indexOf(l.cos.frente); return i < 0 ? null : i; } return l.montelimar ? fs.length : null; },
     clases: () => [...frentesPlan().map((f, i) => ({txt: nomFrente(f), color: FRENTE_COL[i % FRENTE_COL.length]})), {txt: 'Montelimar (no CASUR)', color: '#8c510a'}]},
+  calidad: {t: 'Calidad (última evaluación)', sin: 'Sin evaluación de calidad', clave: l => { const e = typeof calUltimaDe === 'function' ? calUltimaDe(l.cod) : null; return !e ? null : e.res === 'Bueno' ? 0 : e.res === 'Regular' ? 1 : 2; },
+    clases: () => [{txt: 'Calidad buena', color: '#1a9850'}, {txt: 'Calidad regular', color: '#fdae61'}, {txt: 'Calidad mala', color: '#d7191c'}]},
   tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},
   zona: {t: 'Zona', cat: l => l.zona || 'Sin dato'},
   riego: {t: 'Tipo de riego', cat: l => l.riego || 'Sin dato'},
@@ -290,7 +292,7 @@ function estiloSel(f) {
   return {color: '#ffd400', weight: 5, opacity: 1, fillColor: e.fillColor, fillOpacity: e.fillOpacity};
 }
 /* Cambio rápido de capa desde la leyenda: nombres cortos, orden por uso y la capa anterior primero (botón A/B). */
-const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', frente: 'Frente', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
+const CAPA_CORTA = {socas: 'Plantillas y socas', renovacion: 'Renovación', semana: 'S. Corte', frente: 'Frente', calidad: 'Calidad', tchEst: 'TCH 26/27', zona: 'Zona', riego: 'Riego', variedad: 'Variedad', edad: 'Edad', destino: 'Destino', ninguno: 'Sin color'};
 let capaAnterior = '';
 function cambiarCapaRapida(k) {
   if (!TEMAS[k] || k === S.colorear) return;
@@ -708,7 +710,7 @@ function renderCard() {
     <div class="solo-full">
       <div class="nota est-${sem.cls === 'bien' ? 'bien' : sem.cls}"><b>${esc(sem.txt)}:</b> ${sem.motivos.map(esc).join(' · ')}${st.det && st.cls !== 'bien' ? `<br><small>Zafra anterior: ${esc(st.det)}</small>` : ''}</div>
       ${validar ? `<div class="nota est-medio">${ico('alert')} Dato a validar: el ${tchTit()} es ${nfTch.format(l.tchEst)} t/ha y su ${l.histProm !== null ? 'promedio histórico' : 'TCH de la zafra anterior'} es ${nfTch.format(refHistorica(l))} t/ha. Parece un valor provisional: confírmelo con el aforo antes de usarlo. Se mantiene en todos los totales.</div>` : ''}
-      ${cosechaLoteHtml(l)}${interLoteHtml(l)}
+      ${cosechaLoteHtml(l)}${typeof calidadLoteHtml === 'function' ? calidadLoteHtml(l) : ''}${interLoteHtml(l)}
       <div class="kvs">
         ${tab ? kv('Tablón', pt.Tablon) + kv('Área del tablón', `${nfHaTab.format(aT)} ha · ${nfHaTab.format(aT / 0.704225)} mz`) + kv('Parte del lote', l.areaShape ? nf0.format(aT / l.areaShape * 100) + ' % de ' + nfHaLote.format(l.areaShape) + ' ha' : '') + kv('Centro del tablón', c ? `${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '') : selToque ? kv('Tablón tocado', pt.Tablon) : ''}
         ${kv('Área del lote', l.areaAforo > 0 ? `${fmtHaLote(l.areaAforo)} · ${l.conAforo ? 'aforo 26/27' : 'área registrada (sin aforo 26/27)'}` : l.areaShape > 0 ? `${fmtHaLote(l.areaShape)} · medida en el mapa (sin área de aforo)` : '')}
