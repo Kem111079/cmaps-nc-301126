@@ -188,9 +188,12 @@ async function abrirRegistro(cod, id = '', pre = null) {
   $('regSev').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; reg.sev = b.dataset.v; reg.sevTocada = true; pintarSevReg(); });
   $('hojaBody').querySelectorAll('.foto input').forEach(inp => inp.addEventListener('change', async () => {
     const f = inp.files && inp.files[0], i = Number(inp.dataset.i); if (!f) return;
-    try { reg.fotos[i] = await comprimirFoto(f); pintarFotoReg(i, reg.fotos[i]); pintarRequisitoFoto(); } catch (e) { errorCampo('regFotoErr', e.message); }
+    try { reg.fotos[i] = await comprimirFoto(f); pintarFotoReg(i, reg.fotos[i]); pintarRequisitoFoto(); persistirBorrador(); } catch (e) { errorCampo('regFotoErr', e.message); }
   }));
   $('regVoz').addEventListener('click', alternarDictado);
+  ['regNota', 'regTec'].forEach(k => $(k).addEventListener('input', persistirLuego));
+  ['regCat', 'regSev'].forEach(k => $(k).addEventListener('click', persistirLuego));
+  $('hojaBody').querySelectorAll('.foto input').forEach(inp => inp.addEventListener('click', () => { persistirBorrador(); }));
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) $('regVoz').innerHTML = ico('mic') + ' Use el micrófono del teclado para dictar';
   for (let i = 0; i < 2; i++) if (reg.ids[i] && !reg.fotos[i]) { const r = await fotoGet(reg.ids[i]).catch(() => null); if (r && reg && reg.id === id && !reg.fotos[i]) pintarFotoReg(i, r.data_url); }
 }
@@ -218,7 +221,31 @@ function guardarBorrador() {
   _borrador = {cod: reg.cod, id: reg.id, cat: reg.cat, sev: reg.sev, sevTocada: reg.sevTocada, nota: $('regNota').value, tec: $('regTec').value, fotos: reg.fotos.slice()};
   return _borrador;
 }
-function olvidarBorrador(r = reg) { if (_borrador && r && _borrador.cod === r.cod && _borrador.id === r.id) _borrador = null; }
+function olvidarBorrador(r = reg) {
+  if (_borrador && r && _borrador.cod === r.cod && _borrador.id === r.id) _borrador = null;
+  // Mismo registro aunque el formulario haya pasado a otro lote.
+  if (_borGuardado && r && _borGuardado.id === r.id) { _borGuardado = null; clearTimeout(_borT); kvSet(BOR_KEY, null); }
+}
+/* El borrador también se guarda en el teléfono (IndexedDB, con las fotos): si Android cierra la app mientras la cámara
+   está abierta o el técnico cambia de app, al volver a abrirla se ofrece retomarlo. Se guarda al escribir (con pausa),
+   al tocar una foto (antes de abrir la cámara) y al salir de la app. Vence a los 7 días. */
+const BOR_KEY = 'registro_borrador', BOR_VENCE = 7 * 864e5;
+let _borGuardado = null, _borT = null;
+async function persistirBorrador() {
+  clearTimeout(_borT); if (!reg || !registroSucio()) return;
+  const b = guardarBorrador(); _borGuardado = {cod: b.cod, id: b.id};
+  await kvSet(BOR_KEY, Object.assign({t: Date.now()}, b));
+}
+const persistirLuego = () => { clearTimeout(_borT); _borT = setTimeout(persistirBorrador, 800); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistirBorrador(); });
+window.addEventListener('pagehide', () => { persistirBorrador(); });
+async function recuperarBorrador() {
+  const b = await kvGet(BOR_KEY, null); if (!b || !b.cod) return;
+  if (Date.now() - (b.t || 0) > BOR_VENCE || !LOTES[b.cod] || (b.id && !obsTodas().some(o => o.id === b.id))) { kvSet(BOR_KEY, null); return; }
+  _borrador = {cod: b.cod, id: b.id || '', cat: b.cat || '', sev: b.sev || 'Media', sevTocada: !!b.sevTocada, nota: b.nota || '', tec: b.tec || '', fotos: Array.isArray(b.fotos) ? b.fotos.slice(0, 2).concat([null, null]).slice(0, 2) : [null, null]};
+  _borGuardado = {cod: b.cod, id: b.id || ''};
+  _borradorAviso = toast(`Hay un ${b.id ? 'cambio' : 'hallazgo'} sin guardar en el lote ${b.cod}.`, {accion: 'Retomar', fijo: true, alAccion: () => abrirRegistro(b.cod, b.id || '')});
+}
 function descartarBorrador() { const r = reg; olvidarBorrador(); if (r) abrirRegistro(r.cod, r.id); }
 function soltarRegistro() { detenerDictado(); clearInterval(_regGpsT); reg = null; } // al cerrar la hoja, el formulario deja de estar en curso
 function pintarFotoReg(i, url) { const l = $('regFotoL' + i); if (l) { l.style.backgroundImage = `url(${url})`; l.classList.add('con-foto'); l.querySelector('span').innerHTML = ico('rotate') + ' Cambiar'; } }
@@ -500,6 +527,9 @@ function datosVisita(v) {
   const obs = obsTodas().filter(o => { const t = new Date(o.fecha_hora).getTime(); return t >= ini && t <= fin; });
   return {ini, fin, cods, obs, pend: obs.filter(esPendiente), alta: obs.filter(o => o.severidad === 'Alta')};
 }
+/* Huecos de GPS (pantalla apagada o GPS pausado): se avisa cuánto tiempo y que ese tramo no suma distancia. */
+const huecoTxt = v => { const h = v && v.huecos; if (!h || !h.n) return ''; const min = Math.round(h.ms / 60000);
+  return `La ruta se cortó ${h.n === 1 ? 'una vez' : h.n + ' veces'} (${min} min sin GPS, por pantalla apagada o señal perdida). Esos tramos (≈ ${fmtDist(h.m)} en línea recta) no suman distancia: mantenga la pantalla encendida durante la visita.`; };
 function cierreVisita(v) {
   const d = datosVisita(v);
   abrirHoja('Visita finalizada', `
@@ -507,6 +537,7 @@ function cierreVisita(v) {
     ${(() => { const pl = v.plan || [], t = pl.length; if (!t) return ''; const h = pl.filter(x => x.hecho).length, pc = Math.round(h / t * 100), falt = pl.filter(x => !x.hecho).map(x => x.cod);
       return `<div class="cumple ${pc >= 100 ? 'est-bien' : pc >= 60 ? 'est-medio' : 'est-mal'}"><div><b>${pc} %</b><span>Cumplimiento de la lista del día: ${h} de ${t} lotes</span></div><i><u style="width:${pc}%"></u></i>${falt.length ? `<small>Faltaron: ${falt.slice(0, 12).map(esc).join(' · ')}${falt.length > 12 ? ' …' : ''}</small>` : ''}</div>`; })()}
     ${d.cods.length ? `<p class="pie">Lotes visitados: ${d.cods.map(esc).join(' · ')}</p>` : '<p class="vacio">No se registró ningún lote visitado (hay que estar dentro del lote).</p>'}
+    ${huecoTxt(v) ? `<div class="nota est-medio">${ico('alert')} ${huecoTxt(v)}</div>` : ''}
     ${d.pend.length ? `<h4>Pendientes abiertos (${d.pend.length})</h4>${d.pend.slice(0, 6).map(o => `<div class="hist-fila"><b>Lote ${esc(o.codlote)}</b><span>${esc(o.categoria)} · ${esc(o.severidad)}${o.nota ? ' · ' + esc(o.nota.slice(0, 60)) : ''}</span></div>`).join('')}` : '<div class="nota est-bien">Sin pendientes abiertos en esta visita.</div>'}
     <button type="button" class="btn pri ancho grande" onclick="compartirVisita('${esc(v.id)}')">${ico('share')} Enviar resumen por WhatsApp</button>
     <div class="acciones"><button type="button" class="btn sec" onclick="reporteVisita(visitaPorId('${esc(v.id)}'))">${ico('file')} Reporte completo</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cerrar</button></div>`, 'alta');
@@ -758,6 +789,7 @@ function renderBitacora() {
   _destHtml = '';
   $('tabBitacora').innerHTML = `<header><h2>Bitácora</h2></header>
     <div id="destinoBox"></div>
+    ${avisoExportarHtml(sinExportar('bit', todas.map(o => o.fecha_hora)), ['registro', 'registros'], '<button type="button" class="enlace" onclick="exportarZip()">Exportar ZIP con fotos</button>')}
     <div id="rapidosBox">${rapidosHtml()}</div>
     <h3>Registros</h3>
     <div class="cifras c3">${cifra('Pendientes', pend.length, pend.length ? 'c-alerta' : '')}${cifra('Últimos 7 días', semana)}${cifra('Total', todas.length)}</div>
@@ -823,19 +855,24 @@ function excelBitacora() {
   return crearXlsx([reg, fin]);
 }
 function exportarCsv() { exportarExcel(); } // compatibilidad
-function exportarExcel() { if (!obsTodas().length) { toast('No hay registros para exportar.'); return; } descargarBlob(nombreExport('xlsx'), excelBitacora()); toast('Excel de la bitácora generado.', {tipo: 'bien'}); }
+const renderBitacoraSiVisible = () => { if (document.body.dataset.tab === 'bitacora') renderBitacora(); };
+function exportarExcel() { if (!obsTodas().length) { toast('No hay registros para exportar.'); return; } descargarBlob(nombreExport('xlsx'), excelBitacora()); marcarExportado('bit'); renderBitacoraSiVisible(); toast('Excel de la bitácora generado.', {tipo: 'bien'}); }
 async function exportarZip() {
   const obs = obsTodas(); if (!obs.length) { toast('No hay registros para exportar.'); return; }
   const ahora = new Date(), archivos = [{nombre: 'bitacora.xlsx', datos: new Uint8Array(await excelBitacora().arrayBuffer()), fecha: ahora}];
   // Solo las fotos de los registros que existen, con el nombre que aparece en el CSV.
   const nombre = new Map(); obs.forEach(o => { const n = nombresFotos(o); if (o.photo_id) nombre.set(o.photo_id, n[0]); if (o.photo_id2) nombre.set(o.photo_id2, n[1]); });
   (await fotoAll().catch(() => [])).forEach(r => { const n = nombre.get(r.id); if (n && r.data_url) archivos.push({nombre: 'fotos/' + n, datos: dataUrlBytes(r.data_url), fecha: fechaValida(r.created_at) || ahora}); });
-  descargarBlob(nombreExport('zip'), crearZip(archivos));
+  descargarBlob(nombreExport('zip'), crearZip(archivos)); marcarExportado('bit'); renderBitacoraSiVisible();
   toast(`ZIP generado: ${obs.length} registros y ${archivos.length - 1} foto(s).`, {tipo: 'bien'});
 }
 async function vaciarBitacora() {
-  if (!await preguntar('¿Borrar toda la bitácora?', 'Se borran TODOS los registros y fotos de este teléfono. Exporte antes si los necesita.', 'Borrar todo', 'Cancelar')) return;
-  obsGuardar([]); _fotosPorBorrar.clear(); _rapUlt = null; try { await fotoTx('readwrite', s => s.clear()); } catch (_) {} renderBitacora(); toast('Bitácora vacía.');
+  if (!await preguntar('¿Borrar toda la bitácora?', 'Se borran TODOS los registros de la bitácora y sus fotos de este teléfono (las evaluaciones de Calidad se quedan). Exporte antes si los necesita.', 'Borrar todo', 'Cancelar')) return;
+  if (!obsGuardar([])) return; _fotosPorBorrar.clear(); _rapUlt = null;
+  // Solo las fotos de la bitácora: las de Calidad (evaluaciones y borrador) se quedan.
+  const deCal = typeof calFotosUsadas === 'function' ? calFotosUsadas() : new Set();
+  try { const ids = (await fotoAll()).map(r => r.id).filter(id => !deCal.has(id)); await fotoTx('readwrite', s => ids.forEach(id => s.delete(id))); } catch (_) {}
+  renderBitacora(); toast('Bitácora vacía.');
 }
 
 let _visT = null;
@@ -852,6 +889,7 @@ function renderVisita() {
   el.innerHTML = `<button type="button" class="aj-volver" onclick="mostrarTab('ajustes')">${ico('chevLeft')} Ajustes</button><header><h2>Visita de campo</h2><p>Registra ruta, distancia y los lotes en los que realmente estuvo.</p></header>
     ${sinGps}${v ? `<div class="cifras c4 grande">${cifra('Tiempo', `<em id="visTiempo">${fmtDur(Date.now() - new Date(v.inicio))}</em>`)}${cifra('Distancia', fmtDist(v.dist))}${cifra('Lotes', lotesVisitados(v).length)}${cifra('GPS', GPS.fix && !sinGps ? '±' + GPS.fix.acc + ' m' : '—')}</div>
       ${lotesVisitados(v).length ? `<p class="pie">Visitados: ${lotesVisitados(v).map(esc).join(' · ')}</p>` : ''}
+      ${huecoTxt(v) ? `<div class="nota est-medio">${ico('alert')} ${huecoTxt(v)}</div>` : ''}
       <div class="acciones"><button type="button" class="btn sec" onclick="verRuta(VISITA)">${ico('map')} Ver ruta</button></div>`
       : '<p class="vacio">Sin visita en curso. Use el botón de abajo para iniciar.</p>'}
     <div class="titulo-fila"><h3>Lista del día</h3>${LISTA.length ? `<button type="button" class="btn-texto" onclick="listaVaciar()">${ico('trash')} Vaciar lista</button>` : ''}</div>
@@ -887,7 +925,7 @@ function planClick(e) {
   listaGuardar(); toast(`${nuevos.length} lote(s) agregados a la lista del día.`, {tipo: 'bien'});
 }
 const visitaPorId = id => VISITAS.find(x => x.id === id);
-async function borrarVisita(id) { if (!await preguntar('¿Borrar esta visita?', '', 'Borrar', 'Cancelar')) return; VISITAS = VISITAS.filter(x => x.id !== id); await kvSet('visitas', VISITAS); renderVisita(); }
+async function borrarVisita(id) { if (!await preguntar('¿Borrar esta visita?', '', 'Borrar', 'Cancelar')) return; const antes = VISITAS; VISITAS = VISITAS.filter(x => x.id !== id); if (!await kvSet('visitas', VISITAS)) { VISITAS = antes; toast('No se pudo borrar la visita.', {tipo: 'mal'}); } renderVisita(); }
 function csvVisita(v) { excelVisita(v); } // compatibilidad
 function excelVisita(v) {
   if (!v) return;
@@ -1224,6 +1262,8 @@ function renderAjustes() {
         <div><span>Fechas de corte</span><b>${vencidos ? `<em class="mal">${vencidos} vencida${vencidos === 1 ? '' : 's'}</em>` : 'al día'}</b></div>
         <div><span>Cortes de la zafra en curso</span><b>${meta.cortes_al ? 'al ' + fechaCorta(meta.cortes_al) : 'aún no cargados'}</b></div>
         <div><span>Versión de la app</span><b>${APP_VERSION}</b></div>
+        <div><span>Protección de sus datos</span><b>${_persistente === true ? 'activada: el teléfono no los borra solo' : _persistente === false ? '<em class="mal">no activada: instale la app para protegerlos</em>' : 'el navegador no lo informa'}</b></div>
+        <div><span>Bitácora sin exportar</span><b>${(() => { const se = sinExportar('bit', obsTodas().map(o => o.fecha_hora)); return se.n ? `<em class="${se.dias >= 3 ? 'mal' : ''}">${nf0.format(se.n)} registro${se.n === 1 ? '' : 's'}</em>` : 'nada pendiente'; })()}</b></div>
         ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}
       </div>
       <div class="acciones"><button type="button" class="btn pri" onclick="actualizarApp()">${ico('download')} Buscar actualización</button><button type="button" class="btn ter" onclick="abrirNovedades()">${ico('star')} Novedades</button></div>
@@ -1435,7 +1475,7 @@ async function iniciar() {
     pintarGpsBtn(); pintarLista(); actualizarRed(); pintarInsignia(); pintarRegistros();
     $('btnPanorama').addEventListener('click', alternarPanorama);
     $('loader').hidden = true; map.invalidateSize();
-    await cargarVisitas(); await cargarVuelos();
+    await cargarVisitas(); await cargarVuelos(); await recuperarBorrador(); pedirPersistencia();
     const lote = new URLSearchParams(location.search).get('lote'), conEnlace = lote && LOTES[codKey(lote)];
     if (conEnlace) seleccionarLote(lote, {zoom: true});
     // Tras aplicar una actualización: vuelve a la pestaña (o al lote) donde estaba y confirma la versión.
@@ -1493,16 +1533,31 @@ function registrarSW() {
     _swRevisado = Date.now(); _swReg.update().catch(() => {});
   });
 }
-/* Botón manual: descarga la versión publicada aunque el teléfono tenga guardada una anterior. No toca registros, fotos ni visitas. */
+/* Botón manual: busca la versión publicada y la aplica solo cuando ya bajó completa. No toca registros, fotos ni visitas.
+   La copia sin internet de la versión actual no se borra antes: si la descarga falla, la app sigue abriendo como estaba. */
+function esperarSW(w, ms = 90000) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('tiempo')), ms);
+    const ver = () => { if (w.state === 'activated') { clearTimeout(t); res(); } else if (w.state === 'redundant') { clearTimeout(t); rej(new Error('incompleta')); } };
+    w.addEventListener('statechange', ver); ver();
+  });
+}
 async function actualizarApp() {
   if (!navigator.onLine) { toast('Sin señal: conéctese para buscar la versión nueva.', {tipo: 'mal'}); return; }
   const aviso = toast('Buscando la versión nueva…', {fijo: true});
+  let nueva = false;
   try {
-    if (_swReg) await _swReg.update().catch(() => {});
-    const claves = await caches.keys();
-    await Promise.all(claves.filter(k => k.startsWith('casur-maps-shell-')).map(k => caches.delete(k)));
-  } catch (_) {}
-  aviso && aviso.remove();
+    if (_swReg) {
+      await _swReg.update();
+      const w = _swReg.installing || _swReg.waiting;
+      if (w) { nueva = true; const sp = aviso && aviso.querySelector('span'); if (sp) sp.textContent = 'Descargando la versión nueva…'; await esperarSW(w); }
+    }
+  } catch (_) {
+    if (aviso) aviso.remove();
+    toast('No se pudo bajar la versión nueva completa. Sigue la que tiene; intente con mejor señal.', {tipo: 'mal', ms: 7000}); return;
+  }
+  if (aviso) aviso.remove();
+  if (!nueva && _swReg) { toast(`Ya tiene la versión más reciente (${APP_VERSION}).`, {tipo: 'bien'}); return; }
   try { sessionStorage.setItem('casur_recarga', String(Date.now())); } catch (_) {}
   recargarApp();
 }
@@ -1510,6 +1565,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Sus datos de campo, más protegidos', 'La app avisa cuando hay registros de Bitácora o de Calidad sin exportar y pide al teléfono que no los borre. Calidad ahora exporta Excel y fotos en un ZIP. Un hallazgo a medio escribir se recupera si el teléfono cierra la app. La visita no se da por terminada si no se pudo guardar, y avisa si la ruta se cortó por pantalla apagada.'],
   ['Programa más seguro', 'El programa de cosecha se guarda mejor en el teléfono y se actualiza aunque falle un envío; si la nube rechaza un cambio, lo avisa. Al importar báscula, la app reconoce si los números usan punto o coma y si las fechas son día/mes o mes/día. «Subir uno» y «Cortar a continuación» ponen el lote en el lugar correcto.'],
   ['Avance de cosecha', 'Nueva vista Avance en Cosecha: resumen de la semana con gráfica por día y de toda la zafra con la curva de avance contra la meta y el plan. El Coordinador puede importar la báscula desde Excel o CSV, y la app calcula los viajes de transporte de cada frente.'],
   ['Báscula y parte diario', 'En Cosecha → Programa el Coordinador registra la báscula de cada lote y los tiempos perdidos con su causa. El programa se ajusta solo con lo entregado y el Parte diario se envía como imagen por WhatsApp.'],

@@ -2,7 +2,7 @@
    - Aplicación: se sirve desde caché al instante y se refresca en segundo plano.
    - data/: no se toca aquí; la app administra su propia copia y solo descarga cuando cambia la versión.
    - Mapa base: caché aparte con tope, para que nunca desplace a los polígonos. */
-const VERSION = 'v041226g';
+const VERSION = 'v041226h';
 const SHELL = 'casur-maps-shell-' + VERSION;
 const TILES = 'casur-tiles-v1';
 const TILES_MAX = 2500;
@@ -11,9 +11,12 @@ const CORE = ['./', './index.html', './styles.css', './manifest.json', './offlin
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
   './assets/logo_casur.png', './icons/app-180.png', './icons/app-192.png', './icons/app-512.png', './icons/app-maskable-512.png', './icons/favicon-32.png'];
 
+// La versión nueva se instala solo si bajó completa. Si falla un archivo (mala señal), la instalación se cancela
+// y el teléfono sigue con la versión anterior y su copia sin internet intacta.
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
-  await Promise.allSettled(CORE.map(u => c.add(new Request(u, {cache: 'reload'}))));
+  try { await c.addAll(CORE.map(u => new Request(u, {cache: 'reload'}))); }
+  catch (err) { await caches.delete(SHELL); throw err; }
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {

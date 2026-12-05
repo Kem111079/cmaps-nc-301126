@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226G';
+const APP_VERSION = 'V041226H';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -344,6 +344,29 @@ function preguntar(titulo, texto, si = 'Aceptar', no = 'Cancelar') {
 }
 function cerrarPregunta(v) { const p = _pregunta; if (!p) return false; _pregunta = null; p.el.remove(); p.res(v); return true; }
 
+/* ── Datos de campo que solo viven en este teléfono ──
+   Se pide al navegador que no los borre si le falta espacio (almacenamiento persistente) y se anota cuándo se exportó
+   cada módulo, para avisar cuando hay registros que todavía no salieron del teléfono. */
+const EXP_KEY = 'casur_exportado';
+let _persistente = null; // true, false o null (el navegador no lo informa)
+async function pedirPersistencia() {
+  try { if (!navigator.storage || !navigator.storage.persist) return null; _persistente = await navigator.storage.persisted() || await navigator.storage.persist(); }
+  catch (_) { _persistente = null; }
+  return _persistente;
+}
+const exportados = () => { try { const x = JSON.parse(localStorage.getItem(EXP_KEY) || '{}'); return x && typeof x === 'object' ? x : {}; } catch (_) { return {}; } };
+function marcarExportado(k) { const x = exportados(); x[k] = new Date().toISOString(); try { localStorage.setItem(EXP_KEY, JSON.stringify(x)); } catch (_) {} }
+/* fechas: lista de fechas (ISO o ms) de los registros. Devuelve cuántos son posteriores a la última exportación y los días del más viejo. */
+function sinExportar(k, fechas) {
+  const e = exportados()[k], t0 = e ? new Date(e).getTime() : 0, xs = fechas.map(f => new Date(f).getTime()).filter(t => Number.isFinite(t) && t > t0);
+  return {n: xs.length, dias: xs.length ? Math.floor((Date.now() - Math.min(...xs)) / 864e5) : 0, nunca: !e};
+}
+/* Aviso cuando hay registros sin exportar desde hace 3 días o más (o 20 o más): ofrece exportar en ese momento. */
+function avisoExportarHtml(se, [uno, varios, fem], boton) {
+  if (!se.n || (se.dias < 3 && se.n < 20)) return '';
+  return `<div class="nota est-medio aviso-exp">${ico('alert')} <span><b>${nf0.format(se.n)} ${se.n === 1 ? uno : varios} sin exportar</b>${se.dias ? ` (${se.n === 1 ? '' : fem ? 'la más vieja, ' : 'el más viejo, '}de hace ${se.dias} día${se.dias === 1 ? '' : 's'})` : ''}. Solo ${se.n === 1 ? 'está' : 'están'} en este teléfono: si se pierde o se borra el navegador, se ${se.n === 1 ? 'pierde' : 'pierden'}. ${boton}</span></div>`;
+}
+
 /* ── IndexedDB: clave/valor para visitas y recorrido (sin el límite de ~5 MB de localStorage) ── */
 let _kvDb = null;
 function kvDb() {
@@ -376,7 +399,7 @@ function fotoDb() {
 }
 async function fotoTx(modo, fn) {
   const db = await fotoDb();
-  return new Promise((res, rej) => { const tx = db.transaction('photos', modo); const q = fn(tx.objectStore('photos')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); });
+  return new Promise((res, rej) => { const tx = db.transaction('photos', modo); const q = fn(tx.objectStore('photos')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('abortada')); });
 }
 const fotoPut = rec => fotoTx('readwrite', s => s.put(rec));
 const fotoGet = id => fotoTx('readonly', s => s.get(id));

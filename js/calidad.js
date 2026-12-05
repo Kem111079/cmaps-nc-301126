@@ -128,7 +128,9 @@ function pintarListaCal() {
       <h3>Evaluaciones</h3><div class="cos-lista">${es.map(e => `<button type="button" class="cos-fila cal-fila" data-id="${esc(e.id)}">${calPctChip(e.pct, e.res)}
         <span class="cos-nom"><b>Lote ${esc(e.cod)}</b> ${esc(e.hac || '')}<small>${esc(fechaCortaDM(e.fecha))} · ${esc(calNom(e))}${e.contratista ? ' · ' + esc(e.contratista) : ''}</small></span>${ico('chevRight')}</button>`).join('')}</div>`
         : `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono. Toque «Nueva evaluación» o «Evaluar calidad» en la tarjeta de un lote.'}</p>`}
+      ${todas ? avisoExportarHtml(sinExportar('cal', calTodas().map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : ''}
       ${todas ? `<button type="button" class="btn sec ancho" id="calXl">${ico('download')} Excel de calidad (${nf0.format(n)} evaluaci${n === 1 ? 'ón' : 'ones'})</button>` : ''}
+      ${todas && calFiltradas().some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter ancho" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}
     </section>`;
 }
 function calFix() { const f = typeof GPS !== 'undefined' ? GPS.fix : null; return f && Date.now() - (f.reloj || 0) < 30000 ? {lat: Number(f.lat.toFixed(6)), lng: Number(f.lng.toFixed(6)), acc: Math.round(f.acc)} : null; }
@@ -231,6 +233,7 @@ function enlazarCal(el) {
     if (t.id === 'calNueva') return nuevaEvalCal();
     if (t.id === 'calSeguir') { calVista = 'form'; return renderCalidad(); }
     if (t.id === 'calXl') return excelCalidad();
+    if (t.id === 'calZip' || t.dataset.calexp) return zipCalidad();
     if (t.dataset.lab !== undefined && t.closest('.cal-fil')) { calFil.labor = t.dataset.lab; try { localStorage.setItem('casur_calidad_fil', JSON.stringify(calFil)); } catch (_) {} return pintarListaCal(); }
     if (t.classList.contains('cal-fila')) return abrirEvalCal(t.dataset.id);
     if (!calB) return;
@@ -314,8 +317,8 @@ function calidadLoteHtml(l) {
     ${es.length ? `<div class="cos-lista cal-lote">${es.map(e => `<button type="button" class="cos-fila" onclick="abrirEvalCal('${esc(e.id)}')">${calPctChip(e.pct, e.res)}<span class="cos-nom"><b>${esc(calNom(e))}</b><small>${esc(fechaCorta(e.fecha))}${e.contratista ? ' · ' + esc(e.contratista) : ''}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : '<p class="pie">Sin evaluaciones de calidad en este teléfono.</p>'}
     <button type="button" class="btn sec ancho" onclick="nuevaEvalCal('${esc(l.cod)}')">${ico('plus')} Evaluar calidad</button>`;
 }
-function excelCalidad() {
-  const es = calFiltradas(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return; }
+function excelCalidad(soloLibro = false) {
+  const es = calFiltradas(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
   const fecha = s => parseISO(s) || '';
   const ev = {nombre: 'Evaluaciones', titulo: 'Control de calidad agrícola', sub: subXlsx(`${es.length} evaluaciones · Bueno ≥ 90 % · Regular 75–89 % · Malo < 75 %`),
     cols: [{t: 'Fecha', w: 11, f: 'fecha'}, {t: 'Lote', w: 9}, {t: 'Hacienda', w: 24}, {t: 'Zona', w: 13}, {t: 'Labor', w: 22}, {t: 'Tipo', w: 22}, {t: 'Contratista, frente o cuadrilla', w: 24}, {t: 'Evaluador', w: 20},
@@ -330,6 +333,18 @@ function excelCalidad() {
   const detalle = {nombre: 'Detalle', titulo: 'Mediciones por punto', sub: subXlsx('una fila por medición · «Valor comparado» es el que se compara con la meta'),
     cols: [{t: 'Fecha', w: 11, f: 'fecha'}, {t: 'Lote', w: 9}, {t: 'Hacienda', w: 22}, {t: 'Labor', w: 28}, {t: 'Contratista', w: 20}, {t: 'Punto', w: 11}, {t: 'Variable', w: 30}, {t: 'Valor anotado', w: 12}, {t: 'Unidad', w: 12},
       {t: 'Valor comparado', w: 12}, {t: 'Unidad comparada', w: 12}, {t: 'Meta', w: 16}, {t: 'Cumple', w: 9}, {t: 'Latitud', w: 12, f: 'd6'}, {t: 'Longitud', w: 12, f: 'd6'}], filas: det};
+  if (soloLibro) return {libro: crearXlsx([ev, detalle]), es};
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([ev, detalle]));
+  if (es.length === calTodas().length) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); }
   toast('Excel de calidad generado.', {tipo: 'bien'});
+}
+/* Las fotos de Calidad solo viven en este teléfono: el ZIP las saca junto con el Excel (fotos/fecha_lote_labor_id_n.jpg). */
+const calFotosUsadas = () => new Set(calTodas().concat(calLeerBor() || []).flatMap(e => e.fotos || []).filter(Boolean));
+async function zipCalidad() {
+  const x = excelCalidad(true); if (!x) return;
+  const hoy = fechaLocalTxt(new Date()), archivos = [{nombre: `calidad_agricola_${hoy}.xlsx`, datos: new Uint8Array(await x.libro.arrayBuffer()), fecha: new Date()}];
+  const nombre = new Map(); x.es.forEach(e => (e.fotos || []).filter(Boolean).forEach((id, i) => nombre.set(id, `fotos/${e.fecha}_${String(e.cod).replace(/[^\w-]/g, '')}_${String(e.labor || '').replace(/[^\w-]/g, '')}_${String(e.id).slice(-6)}_${i + 1}.jpg`)));
+  (await fotoAll().catch(() => [])).forEach(r => { const n = nombre.get(r.id); if (n && r.data_url) archivos.push({nombre: n, datos: dataUrlBytes(r.data_url), fecha: fechaValida(r.created_at) || new Date()}); });
+  descargarBlob(`calidad_agricola_${hoy}.zip`, crearZip(archivos));
+  if (x.es.length === calTodas().length) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); } toast(`ZIP generado: Excel y ${archivos.length - 1} foto(s).`, {tipo: 'bien'});
 }
