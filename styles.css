@@ -579,7 +579,7 @@ body[data-tab=mapa] .toast{max-width:none}
 .fr-dato b.sube{color:var(--bien)}.fr-dato b.baja{color:var(--mal)}.fr-dato b.pronto{color:var(--acento)}
 .fr-dato small{font-size:calc(12px * var(--esc));color:var(--texto2);line-height:1.2}
 /* Cambio rápido de capa dentro de la leyenda */
-.ley-capas{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px;margin:0 -2px 4px;border-bottom:1px solid var(--linea);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ley-capas{display:flex;gap:5px;overflow-x:auto;padding:2px 8px 8px;margin:0 -2px 4px;border-bottom:1px solid var(--linea);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ley-capas::-webkit-scrollbar{display:none}
 .ley-capas button{flex:none;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto);font-weight:700;font-size:calc(13px * var(--esc));white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .ley-capas button.ant{background:var(--pri);color:var(--pri-t);border-color:var(--pri)}
@@ -588,9 +588,14 @@ body[data-tab=mapa] .toast{max-width:none}
 .ley-ab .ico{width:22px;height:22px}
 .ley-cuerpo .ley-capas button{width:auto;margin:0;background-image:none;background-color:var(--fondo);border:1px solid var(--linea);border-radius:999px;padding:0 12px;min-height:40px;gap:5px}
 .ley-cuerpo .ley-capas button.ant{background-color:var(--pri);color:var(--pri-t);border-color:var(--pri)}
-.ley-cuerpo .ley-capas button{padding:0 11px}
-.ley-cuerpo .ley-capas button.mas{width:40px;padding:0;justify-content:center;background-color:transparent;color:var(--azul)}
-.ley-cuerpo .ley-capas button.mas .ico{width:20px;height:20px}
+/* Una sola fila: dos capas con nombre, dos con icono y, al final a la derecha, el acceso a todas las capas */
+.ley-cuerpo .ley-capas button{flex:none;padding:0 11px}
+.ley-cuerpo .ley-capas button.ic{width:40px;padding:0;justify-content:center}
+.ley-cuerpo .ley-capas button.ic .ico{width:20px;height:20px}
+.ley-cuerpo .ley-capas button.mas{margin-left:auto;background-color:transparent;border-color:transparent;color:var(--azul)}
+/* Teléfonos angostos: botones más ceñidos para que los cinco quepan sin deslizar */
+@media (max-width:379px){.ley-capas{gap:4px}.ley-cuerpo .ley-capas button{padding:0 8px}.ley-cuerpo .ley-capas button.ic{width:36px;padding:0}}
+@media (max-width:339px){.ley-capas{gap:3px;padding-left:6px;padding-right:6px}.ley-cuerpo .ley-capas button{padding:0 5px;font-size:min(calc(13px * var(--esc)),14.5px)}.ley-cuerpo .ley-capas button.ic{width:32px;padding:0}.ley-cuerpo .ley-capas button.ic .ico{width:18px;height:18px}}
 .ley-cuerpo .ley-acc button{width:auto;margin:0;background-image:none;border-radius:10px}
 .ley-cuerpo .ley-acc button+button{background-color:var(--fondo)}
 
@@ -921,6 +926,10 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .inter-pan{margin:14px 0;padding:10px 12px 12px;border:1px solid #b79ad8;border-left:5px solid #5b2a86;border-radius:12px}
 .inter-pan h3{margin-top:2px}
 .cos-monte{margin:10px 0}
+.fila-us .us-acc[hidden]{display:none}
+.fila-us:has(.us-mas){cursor:pointer}
+.fila-us .us-mas{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto2);display:grid;place-items:center}
+.fila-us .us-mas .ico{width:20px;height:20px;transition:transform .15s}.fila-us .us-mas[aria-expanded=true]{border-color:var(--pri);color:var(--pri)}.fila-us .us-mas[aria-expanded=true] .ico{transform:rotate(180deg)}
 .fila-us .us-acc .us-bloq.us-on{border-color:#d9b27a;background:#f6ead8;color:#5a3a0a}
 
 /* ── Control de calidad agrícola ── */
@@ -1188,4 +1197,4 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 /* Botones de cada teléfono en el panel: en pantallas angostas el texto baja de línea en vez de salirse */
 .fila-us .us-acc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .fila-us .us-acc .us-bloq{min-width:0;white-space:normal;line-height:1.15;padding:4px 6px;text-align:left}
-.fila-us .us-acc .us-bloq span{flex:0 1 auto}
+.fila-us .us-acc .us-bloq span{flex:0 1 auto;overflow-wrap:anywhere}
