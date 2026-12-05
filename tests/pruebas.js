@@ -409,13 +409,22 @@ async function suite(nav, disp, extra) {
   await p.evaluate(() => leyPlegar(true)); await espera(300);
   const ab = await p.evaluate(() => { setColorear('zona'); setColorear('tchEst'); leyPlegar(true); return !!document.querySelector('#leyenda .ley-ab'); });
   ok('leyenda plegada ofrece el botón ⇄', ab);
-  const rap = await p.evaluate(async () => { setColorear('variedad'); const cap = () => [...document.querySelectorAll('#leyenda .ley-capas button')].map(b => b.textContent.trim() + (b.classList.contains('ant') ? '*' : '')).join('|'), r = {otra: cap()};
-    document.querySelector('#leyenda .ley-capas [data-capa=zona]').click(); await new Promise(x => setTimeout(x, 200)); r.zona = cap(); r.capa = S.colorear;
+  const rap = await p.evaluate(async () => { setColorear('variedad');
+    const cap = () => [...document.querySelectorAll('#leyenda .ley-capas button')].map(b => (b.dataset.capa || 'mas') + (b.textContent.trim() ? '=' + b.textContent.trim() : b.querySelector('svg') ? '~' : '?') + (b.classList.contains('ant') ? '*' : '')).join('|'), r = {otra: cap()};
+    r.esperada = 'zona=Zona|tchEst=TCH|renovacion~|' + (temaVisible('programa') ? 'programa~|' : '') + 'mas~';
+    r.nombres = [...document.querySelectorAll('#leyenda .ley-capas button.ic')].every(b => (b.getAttribute('aria-label') || '').length > 3);
+    document.querySelector('#leyenda .ley-capas [data-capa=renovacion]').click(); await new Promise(x => setTimeout(x, 200)); r.capa = S.colorear; r.act = document.querySelector('#leyenda .ley-capas .ant').dataset.capa;
     document.querySelector('#leyenda .ley-capas [data-mas]').click(); await new Promise(x => setTimeout(x, 300));
     r.hoja = $('hoja').classList.contains('abierta') && !document.querySelector('#opColor .opciones').hidden && [...document.querySelectorAll('#opColor .opcion')].length > 8; cerrarHoja(); return r; });
-  ok('leyenda: solo ofrece Zona, TCH y Renovación, más el acceso a las demás', rap.otra === 'Zona|TCH|Renovación|' && rap.zona === 'Zona*|TCH|Renovación|' && rap.capa === 'zona', rap.otra + ' → ' + rap.zona);
+  ok('leyenda: Zona y TCH con nombre; Renovación, Programa y más capas como iconos', rap.otra === rap.esperada && rap.nombres, rap.otra);
+  ok('leyenda: el icono de Renovación cambia la capa y queda resaltado', rap.capa === 'renovacion' && rap.act === 'renovacion');
   ok('leyenda: el botón de más capas abre la hoja con la lista desplegada', rap.hoja);
-  ok('leyenda: las capas rápidas se ven completas, sin desplazar', await p.evaluate(() => { setColorear('tchEst'); const c = document.querySelector('#leyenda .ley-capas'), r = c.getBoundingClientRect(); return c.scrollWidth - c.clientWidth <= 1 && [...c.children].every(b => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= r.right + 1 && b.scrollWidth <= b.clientWidth + 1; }); }));
+  for (const capa of ['tchEst', 'zona', 'programa']) {
+    const f = await p.evaluate(k => { if (!temaVisible(k)) return null; setColorear(k); if ($('leyenda').classList.contains('oculta')) return null; const c = document.querySelector('#leyenda .ley-capas'), bs = [...c.children].map(b => b.getBoundingClientRect()), r = c.getBoundingClientRect();
+      return {filas: new Set(bs.map(x => Math.round(x.top))).size, n: bs.length, dentro: bs.every(x => x.left >= r.left - 1 && x.right <= r.right + 1), ancho: Math.round(r.width)}; }, capa);
+    if (f) ok(`leyenda (${capa}): las capas rápidas van en una sola fila`, f.filas === 1 && (f.dentro || innerWidth < 340), JSON.stringify(f));
+  }
+  await p.evaluate(() => setColorear('tchEst'));
   await p.evaluate(() => leyPlegar(true)); await espera(200);
 
   // Tarjeta del lote
@@ -645,6 +654,12 @@ async function suite(nav, disp, extra) {
     localStorage.removeItem('casur_avisos'); _avSinV10 = false; localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); localStorage.setItem('casur_panel_clave', 'x'); abrirPanelUsuarios();
   }); await espera(900);
   ok('Avisos: el panel de Usuarios tiene «Enviar aviso», sin desborde', await p.evaluate(() => !!$('panAviso') && !!document.querySelector('#hojaBody .us-acc [data-acc=aviso]')) && await desborde('#hojaBody') <= 0);
+  const us = await p.evaluate(() => { const fs = [...document.querySelectorAll('#hojaBody .panel-us .fila-us')].filter(f => f.querySelector('.us-mas')), vis = () => [...document.querySelectorAll('#hojaBody .panel-us .us-acc')].filter(a => a.offsetParent).length, r = {n: fs.length, ini: vis()};
+    if (fs[0]) { fs[0].querySelector('.us-mas').click(); r.uno = vis(); r.exp = fs[0].querySelector('.us-mas').getAttribute('aria-expanded'); r.btn = fs[0].querySelectorAll('.us-acc button').length; }
+    if (fs[1]) { fs[1].querySelector('span').click(); r.otro = vis(); r.cerro = fs[0].querySelector('.us-acc').hidden; fs[1].querySelector('.us-mas').click(); r.fin = vis(); }
+    return r; });
+  ok('Usuarios: las opciones de cada teléfono van plegadas y se abren de una en una', us.n > 0 && us.ini === 0 && us.uno === 1 && us.exp === 'true' && us.btn >= 4 && (us.n < 2 || (us.otro === 1 && us.cerro && us.fin === 0)), JSON.stringify(us));
+  ok('Usuarios: con las opciones abiertas no hay desborde', await p.evaluate(() => { const f = [...document.querySelectorAll('#hojaBody .panel-us .fila-us')].find(x => x.querySelector('.us-mas')); f.querySelector('.us-mas').click(); const h = $('hojaBody'), d = h.scrollWidth - h.clientWidth; f.querySelector('.us-mas').click(); return d <= 0; }));
   await p.click('#panAviso'); await espera(900);
   const av1 = await p.evaluate(() => ({chips: [...document.querySelectorAll('#avPara button')].map(b => b.textContent.trim() + (b.classList.contains('activo') ? '*' : '')).join('|'), max: $('avTexto').maxLength}));
   ok('Avisos: se elige a quién va (en línea, todos o un teléfono); los suspendidos no entran', av1.chips === 'En línea ahora (1)*|Todos (2)|Solo este teléfono (prueba)' && av1.max === 300 && await desborde('#hojaBody') <= 0, av1.chips);

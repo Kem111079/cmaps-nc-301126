@@ -1,5 +1,13 @@
 # Cambios
 
+## V041226O · 05-dic-2026 · Leyenda en una sola fila y panel de Usuarios compacto
+- En la leyenda, las capas rápidas van siempre en una sola fila: Zona y TCH con su nombre; Renovación (flecha circular) y Programa de cosecha (calendario) como iconos. Al final, a la derecha, queda el icono de capas, que abre la lista completa.
+  - El icono de capas ya no baja a una segunda fila, que dejaba un espacio vacío grande en teléfonos angostos o con letra grande.
+  - Programa de cosecha solo aparece en los teléfonos que tienen el módulo de Cosecha.
+  - En los teléfonos angostos los botones van más ceñidos para que los cinco quepan sin deslizar.
+- Panel de Usuarios (administrador): las opciones de cada teléfono (enviar aviso, qué ve, dar Cosecha, dar Calidad, coordinador, suspender y borrar) van plegadas. Se abren al tocar la fila del teléfono o su flecha, de una en una. Los módulos que ya tiene cada teléfono se siguen viendo en las etiquetas junto al nombre.
+  - Al dar o quitar un permiso, el teléfono queda con sus opciones abiertas para seguir con el siguiente.
+
 ## V041226N · 05-dic-2026 · El mapa abre por zona y la leyenda ofrece tres capas
 - El mapa abre coloreado por **Zona**. Aplica a los teléfonos nuevos y, una sola vez, a los que estaban en «Sin color». Quien después elija «Sin color» u otra capa la conserva.
 - La leyenda (el cuadro de la capa, que luego se pliega) ofrece arriba solo tres capas: Zona, TCH 26/27 y Renovación. La activa queda resaltada.

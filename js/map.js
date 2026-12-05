@@ -342,11 +342,12 @@ const pctTxt = p => p > 0 && p < 1 ? '< 1 %' : nf0.format(p) + ' %';
 const lotesTxt = n => n === 1 ? '1 lote' : nf0.format(n) + ' lotes';
 /* Detalle de una fila: número y unidad nunca se separan («132 lotes · 1,119 ha»); si no cabe, baja de línea en el « · ». */
 const leyDetalle = x => (x.n ? nbsp(lotesTxt(x.n)) + ' · ' : '') + nbsp(nf0.format(x.ha) + ' ha');
-/* En la leyenda solo se ofrecen las tres capas de uso diario (la activa queda resaltada); las demás se eligen en la hoja de capas. */
-const CAPAS_RAPIDAS = {zona: 'Zona', tchEst: 'TCH', renovacion: 'Renovación'};
+/* En la leyenda solo se ofrecen las capas de uso diario, en una sola fila: Zona y TCH con su nombre; Renovación y Programa de
+   cosecha (si el teléfono tiene Cosecha) como iconos. La activa queda resaltada y las demás se eligen en la hoja de capas. */
+const CAPAS_RAPIDAS = {zona: {t: 'Zona'}, tchEst: {t: 'TCH'}, renovacion: {t: 'Renovación', i: 'rotate'}, programa: {t: 'Programa de cosecha', i: 'calendar'}};
 function capasRapidas() {
-  return Object.keys(CAPAS_RAPIDAS).filter(k => TEMAS[k]).map(k => `<button type="button" data-capa="${k}" class="${k === S.colorear ? 'ant' : ''}" aria-pressed="${k === S.colorear}">${CAPAS_RAPIDAS[k]}</button>`).join('') +
-    `<button type="button" class="mas" data-mas="1" aria-label="Más capas" title="Más capas">${ico('layers')}</button>`;
+  return Object.entries(CAPAS_RAPIDAS).filter(([k]) => TEMAS[k] && temaVisible(k)).map(([k, c]) => `<button type="button" data-capa="${k}" class="${k === S.colorear ? 'ant' : ''}${c.i ? ' ic' : ''}" aria-pressed="${k === S.colorear}"${c.i ? ` aria-label="${c.t}" title="${c.t}"` : ''}>${c.i ? ico(c.i) : c.t}</button>`).join('') +
+    `<button type="button" class="mas ic" data-mas="1" aria-label="Más capas" title="Más capas">${ico('layers')}</button>`;
 }
 function pintarLeyenda() {
   const el = $('leyenda'); if (!el) return;
