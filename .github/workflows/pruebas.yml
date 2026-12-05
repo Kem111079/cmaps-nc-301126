@@ -17,6 +17,15 @@ jobs:
         with:
           node-version: '20'
       - run: npm install --no-save --no-package-lock playwright@1.49.1
-      - run: npx playwright install --with-deps chromium
+      # El navegador de las pruebas queda guardado entre corridas (antes se bajaba cada vez y una corrida se canceló por eso).
+      - uses: actions/cache@v4
+        id: navegador
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.49.1-chromium-${{ runner.os }}
+      - if: steps.navegador.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.navegador.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Pruebas en Pixel 7 e iPhone SE
         run: node tests/pruebas.js

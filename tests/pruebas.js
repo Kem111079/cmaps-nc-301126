@@ -409,6 +409,85 @@ async function suite(nav, disp, extra) {
   ok('Visita: con la memoria llena no se da por finalizada', dc.noFinaliza);
   ok('Visitas de más de 60 días se compactan sin cambiar distancia', dc.compacta);
   ok('Borrador del hallazgo: se guarda, se ofrece retomar y se descarta', dc.borGuarda && dc.borAviso && dc.borRetoma && dc.borDescarta, JSON.stringify([dc.borGuarda, dc.borAviso, dc.borRetoma, dc.borDescarta]));
+  // Paquete 3 de la auditoría: exactitud de los reportes de cosecha y optimización
+  const p3 = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms)), r = {};
+    localStorage.setItem('casur_coord', '1'); localStorage.removeItem('casur_prog_cola'); _progServ = {n: 0, ev: []}; ajustarNav(); _progVer++;
+    // Meta y capacidad rigen desde una fecha: cambiarlas no toca los días anteriores
+    progCambios([['meta', {t: 5000, fecha: '2026-12-20'}], ['meta', {t: 6000, fecha: '2026-12-25'}], ['cap', {f: 'F3', t: 1000, fecha: '2026-12-22'}]]);
+    let E = progEstado(); r.meta = metaEn(E, '2026-12-19') === META_PPTO && metaEn(E, '2026-12-22') === 5000 && metaEn(E, '2026-12-26') === 6000;
+    r.cap = capDelDia('F3', '2026-12-21', E, null) === 1500 && capDelDia('F3', '2026-12-22', E, null) === 1000;
+    progCambio('meta', {t: 5500, fecha: '2026-12-21'}); E = progEstado(); r.metaUlt = metaEn(E, '2026-12-20') === 5000 && metaEn(E, '2026-12-26') === 5500; // el cambio más nuevo manda desde su fecha
+    const W = datosSemana(progCalcular(), '2026-12-14'); r.metaSem = W.dias.find(x => x.d === '2026-12-20').meta === 5000 && W.dias.find(x => x.d === '2026-12-18').meta === META_PPTO;
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // Frente que terminó todos sus lotes: después no tiene nada programado
+    const R0 = progCalcular(), ini7 = inicioFrente('F7', R0.E), d7 = masDias(ini7, 1);
+    progCambios(R0.colas.F7.map(L => ['lote', {cod: L.cod, fin: d7}]));
+    const R1 = progCalcular(); r.frenteFin = progProgDia(R1, 'F7', d7) > 0 && progProgDia(R1, 'F7', masDias(d7, 2)) === 0 && R1.acabo.F7 === d7;
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // Día sin corte con 24 h perdidas: cuenta lo que el frente habría cortado
+    const D = masDias(progCalcular().desde, 2);
+    progCambios([['dia', {f: 'F3', fecha: D, t: 0, motivo: 'Lluvia'}], ['parada', {id: 'p3-par-1', fecha: D, f: 'F3', causa: 'Lluvia', horas: 24}], ['dia', {f: '*', fecha: masDias(D, 1), t: 0, motivo: 'Lluvia'}], ['parada', {id: 'p3-par-2', fecha: masDias(D, 1), f: '*', causa: 'Lluvia', horas: 24}]]);
+    const R2 = progCalcular(), q1 = perdidaDe(R2, R2.E.par['p3-par-1']), q2 = perdidaDe(R2, R2.E.par['p3-par-2']);
+    r.perdida = Math.round(q1.t) === Math.round(capNormal('F3', D, R2.E, null)) && q1.t > 0 && q2.t > 4000 && q2.hf >= 24 * 4 && datosParte(D).frentes.some(x => x.f === 'F3' && x.h === 24 && x.tp > 0);
+    r.perdidaDet = [Math.round(q1.t), Math.round(q2.t), q2.hf].join(' · ');
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // «Terminado» con la fecha de su última báscula; una entrega posterior mueve la fecha
+    const hoy = isoHoy(), d1 = masDias(hoy, -2), Lt = progCalcular().colas.F5.find(L => !L.real && !L.fin && !L.fuera);
+    progCambio('bascula', {fecha: d1, cod: Lt.cod, t: 120, f: 'F5'});
+    progHojaLote(Lt.cod); await esp(100);
+    const bt = document.querySelector(`#hojaBody [data-pl=terminar][data-d="${d1}"]`); r.btnUlt = !!bt && /Terminado el/.test(bt.textContent) && !!document.querySelector(`#hojaBody [data-pl=terminar][data-d="${hoy}"]`);
+    if (bt) bt.click(); await esp(100); r.finUlt = progEstado().lote[Lt.cod].fin === d1;
+    progHojaBascula(hoy, '', Lt.cod); await esp(100); document.getElementById('pbTon').value = '30'; document.getElementById('pbOk').click(); await esp(100);
+    r.finMueve = progEstado().lote[Lt.cod].fin === hoy; cerrarHoja();
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // La hoja del lote no se redibuja si no cambió nada y conserva lo elegido si cambió
+    const Lh = progCalcular().colas.F4.find(L => !L.real && !L.fin && !L.fuera); progHojaLote(Lh.cod); await esp(100);
+    const sel0 = document.getElementById('plFrente'); sel0.value = 'F5'; document.getElementById('plTon').value = '999';
+    progCambio('meta', {t: 4900}); await esp(100);
+    r.sinRepintar = document.getElementById('plFrente') === sel0 && sel0.value === 'F5';
+    progCambio('lote', {cod: Lh.cod, ton: Math.round(Lh.ton) + 10}); await esp(100);
+    const sel1 = document.getElementById('plFrente'); r.conserva = sel1 !== sel0 && sel1.value === 'F5' && document.getElementById('plTon').value === '999';
+    sel1.value = ''; document.querySelector('#hojaBody [data-pl=mover]').click(); await esp(50); r.moverPide = !progCola().some(e => e.d.frente); cerrarHoja();
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // Importar: los lotes que el frente ya dejó se proponen como terminados (los que quedaron a medias, no)
+    const R3 = progCalcular(), c3 = R3.colas.F3.filter(L => !L.real && !L.fin && !L.fuera && L.ton > 100), [A, B, C] = c3;
+    const xs = [{fecha: '2026-12-01', cod: A.cod, t: Math.round(A.ton * 0.8), f: 'F3'}, {fecha: '2026-12-01', cod: C.cod, t: Math.round(C.ton * 0.2), f: 'F3'}, {fecha: '2026-12-02', cod: B.cod, t: 10, f: 'F3'}, {fecha: '2026-12-03', cod: B.cod, t: 10, f: 'F3'}];
+    const X = lotesDejados(R3, xs); r.dejados = X.terminar.map(x => x.cod).join() === A.cod && X.terminar[0].fecha === '2026-12-01' && X.aMedias.some(x => x.cod === C.cod) && !X.terminar.some(x => x.cod === B.cod);
+    r.cods = [A.cod, B.cod, C.cod];
+    // Errores en campo: se anotan, se cuentan y se mandan con el aviso de uso
+    localStorage.removeItem('casur_errores'); _errSinV9 = false;
+    for (let k = 0; k < 2; k++) window.dispatchEvent(new ErrorEvent('error', {message: 'Prueba de error', filename: location.origin + '/js/programa.js?v=1', lineno: 10, colno: 2}));
+    window.dispatchEvent(new ErrorEvent('error', {message: 'ResizeObserver loop limit exceeded'}));
+    const anot = erroresAnotados(); r.errAnota = anot.length === 1 && anot[0].n === 2 && anot[0].w === 'programa.js:10:2' && anot[0].v === APP_VERSION;
+    const origRpc = window.nubeRpc; let llam = null;
+    window.nubeRpc = async (fn, a) => { llam = {fn, a}; return 1; }; await enviarErrores();
+    r.errEnvia = !!llam && llam.fn === 'app_errores_enviar' && llam.a.p_errores[0].n === 2 && erroresAnotados().length === 0;
+    anotarError('Otro error', 'core.js:1:1'); window.nubeRpc = async () => { throw new Error('Could not find the function public.app_errores_enviar'); }; await enviarErrores();
+    r.errSinV9 = _errSinV9 === true && erroresAnotados().length === 1;
+    window.nubeRpc = origRpc; _errSinV9 = false; localStorage.removeItem('casur_errores');
+    r.errPanel = /supabase_v9_errores/.test(htmlErroresPanel(null)) && /Prueba &lt;b&gt;/.test(htmlErroresPanel([{mensaje: 'Prueba <b>', donde: 'x.js:1:1', version: 'V1', telefonos: 2, veces: 5, ultimo: new Date().toISOString(), tecnicos: 'Ana'}])) && /Ningún teléfono/.test(htmlErroresPanel([]));
+    // Datos: solo se bajan los archivos cuya huella cambió
+    const cache = await dataCache(), meta = (await fetchJson(DATA_FILES.meta, 20000)).json, origFetch = window.fetch; let bajados = [];
+    window.fetch = (u, o) => { if (/\/data\//.test(String(u))) bajados.push(String(u).split('/').pop().split('?')[0]); return origFetch(u, o); };
+    await descargarDatos(cache, meta, meta); const sinCambio = bajados.length;
+    const otra = JSON.parse(JSON.stringify(meta)); otra.archivos['cortes_zafra.json'] = 'otra-huella'; bajados = [];
+    await descargarDatos(cache, meta, otra); window.fetch = origFetch;
+    r.incremental = !!meta.archivos && sinCambio === 0 && bajados.join() === 'cortes_zafra.json' && !datosDistintos(meta, meta) && datosDistintos(meta, otra);
+    r.incDet = sinCambio + ' · ' + bajados.join(',');
+    r.poligonos = DATA.features.filter(f => !esInterCod(f._cod)).length === 8341 && Object.values(LOTES).filter(l => l.nPoly).every(l => l.bbox);
+    r.polDet = DATA.features.length + ' · ' + Object.values(LOTES).filter(l => l.nPoly && !l.bbox).length;
+    localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_coord'); _progServ = {n: 0, ev: []}; _progVer++; ajustarNav(); renderCosecha();
+    return r; });
+  ok('Programa: meta y capacidad rigen desde su fecha (los días pasados no cambian)', p3.meta && p3.cap && p3.metaUlt && p3.metaSem);
+  ok('Programa: un frente que terminó sus lotes no queda con programado y báscula 0', p3.frenteFin);
+  ok('Tiempo perdido en un día sin corte cuenta las toneladas que se dejaron de cortar', p3.perdida, p3.perdidaDet);
+  ok('Lote: «Terminado» con la fecha de su última báscula; una entrega posterior la mueve', p3.btnUlt && p3.finUlt && p3.finMueve);
+  ok('Hoja del lote: no se redibuja sin cambios y conserva lo elegido', p3.sinRepintar && p3.conserva && p3.moverPide, [p3.sinRepintar, p3.conserva, p3.moverPide].join());
+  ok('Importar: propone terminar los lotes que el frente ya dejó', p3.dejados, p3.cods.join(','));
+  ok('Errores en campo: se anotan, se mandan con el aviso y sin la v9 no insiste', p3.errAnota && p3.errEnvia && p3.errSinV9 && p3.errPanel);
+  ok('Datos: solo se baja el archivo que cambió', p3.incremental, p3.incDet);
+  ok('Polígonos simplificados: los 8,341 cargan con su recuadro', p3.poligonos, p3.polDet);
 
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();

@@ -1,5 +1,28 @@
 # Cambios
 
+## V041226I · 05-dic-2026 · Auditoría, paquete 3: exactitud de los reportes y optimización
+- Meta y capacidad con fecha de vigencia:
+  - Cada cambio de meta o de capacidad de un frente rige desde una fecha: la que elija el coordinador o el día en que lo hizo. Lo programado y la meta de los días anteriores ya no cambian.
+  - La hoja «Meta y transporte» tiene «La meta rige desde». La capacidad del frente rige desde el día que se está mirando.
+  - El parte diario, el avance de la semana, la curva de la zafra y el Excel usan la meta de cada día. La meta acumulada es la suma de esas metas.
+- Un frente que terminó todos sus lotes ya no aparece con «programado 1,500 t, báscula 0» en los días siguientes; dice «Terminó su cola de lotes».
+- «Marcar terminado»: si el lote tiene báscula de días anteriores, el botón principal lo termina el día de su última entrega, para que cuente en su semana. También está «Terminado hoy».
+- Una báscula registrada después de la fecha de «terminado» mueve esa fecha a la nueva entrega.
+- Tiempos perdidos: las toneladas perdidas se calculan con la capacidad normal del frente, también en un día marcado sin corte. Antes un día sin corte con 24 h perdidas daba 0 t. Una parada de todos los frentes cuenta en cada frente que ese día tenía programa.
+- Importar báscula:
+  - Propone marcar terminados los lotes que el frente ya dejó: su última entrega es anterior a por lo menos 2 días en que el mismo frente entregó otros lotes, y llevan la mitad o más de lo estimado. Se puede desmarcar.
+  - Los lotes que el frente dejó con menos de la mitad solo se avisan.
+  - Un lote ya terminado con entregas posteriores queda terminado el día de su última entrega.
+- La hoja del lote ya no se redibuja con cada sincronización si nada cambió. Si cambió, conserva lo que el coordinador estaba eligiendo. «Mover a otro frente» pide elegir el frente; ya no viene uno marcado.
+- Optimización:
+  - Polígonos simplificados a 1 m: de 1.31 MB a 0.56 MB comprimidos en la primera descarga. Los mismos 8,341 polígonos con las mismas propiedades. tools/actualizar_shape_y_aforo.py simplifica igual en cada publicación.
+  - Descarga de datos incremental: tools/huellas_datos.py (corre al final de «Actualizar datos») escribe en metadata.json una huella de cada archivo, y el teléfono baja solo los que cambiaron. La primera vez después de esta versión se bajan todos una vez.
+  - Avance → Zafra completa unas 14 veces más rápida (1.5 s → 0.1 s en un teléfono lento simulado).
+  - Revisión automática de GitHub: el navegador de las pruebas queda guardado entre corridas.
+- Errores en campo: la app anota los errores que tiene en cada teléfono (mensaje, parte de la app y versión; nada de los lotes ni de lo que escribe el técnico) y los manda con el aviso de uso. El panel de Usuarios muestra los de los últimos 7 días.
+- Script nuevo docs/supabase_v9_errores.sql, para ver los errores en el panel. Sin él la app funciona igual y no los manda.
+- Pruebas nuevas de cada punto.
+
 ## V041226H · 05-dic-2026 · Auditoría, paquete 2: protección de los datos de campo
 - Datos que solo viven en el teléfono:
   - La app pide al navegador que no los borre aunque le falte espacio. «Estado de la app» muestra si quedó activado.

@@ -724,7 +724,8 @@ body.vuelo #arriba,body.vuelo #chips,body.vuelo .fab.panorama{display:none}
 @media (max-width:379px){.esc-sel span{display:none}.esc-sel button{padding:0 14px}}
 
 /* Panel de usuarios (administrador) */
-.panel-us{display:flex;flex-direction:column;gap:6px}
+.panel-us,.panel-err{display:flex;flex-direction:column;gap:6px}
+.panel-err .fila-us span b{font-weight:600;white-space:normal;word-break:break-word}
 .fila-us{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--linea);border-radius:12px;background:var(--sup)}
 .fila-us i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--linea)}
 .fila-us.on i{background:var(--bien);box-shadow:0 0 0 3px color-mix(in srgb,var(--bien) 25%,transparent)}

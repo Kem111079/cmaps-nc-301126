@@ -43,6 +43,8 @@ jobs:
           if [ -n "$COSECHA" ]; then python tools/actualizar_cosecha.py "$COSECHA" --salida data; fi
           KMZ=$(ls fuentes/*.kmz fuentes/*.kml 2>/dev/null | head -1 || true)
           if [ -n "$KMZ" ]; then python tools/actualizar_intercambio.py "$KMZ" --salida data; fi
+          # Al final: huellas de cada archivo, para que los teléfonos bajen solo lo que cambió.
+          python tools/huellas_datos.py data
       - name: Publicar datos
         run: |
           git config user.name "github-actions[bot]"

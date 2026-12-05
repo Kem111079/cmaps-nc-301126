@@ -37,5 +37,17 @@
   "generated_at": "2026-12-04T00:30:24",
   "cortes_lotes": 0,
   "fuente_renovacion": "Plantilla_CASUR_Maps.xlsx",
-  "renovacion_lotes": 1046
+  "renovacion_lotes": 1046,
+  "archivos": {
+    "aforo_2627.json": "fb9320a755e57584",
+    "aforo_resumen.json": "4cffd9416f7c71f3",
+    "cortes_zafra.json": "dd0a1243d7418736",
+    "cosecha_zafra.json": "af335ae0bb035acd",
+    "intercambio.json": "b0ebbb501d94ca6c",
+    "metricas_lote.json": "c8a277365d375208",
+    "poligonos_casur.geojson": "f6e2776c02fd35ce",
+    "produccion_historica_lote.json": "ac7464b9317fd2ec",
+    "renovacion.json": "960bacca173df0a6",
+    "reporte_actualizacion.json": "d8165bba79e01b4e"
+  }
 }
