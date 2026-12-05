@@ -316,10 +316,20 @@ async function cargarVisitas() {
       lotes: Object.fromEntries(Object.keys(v.lots || {}).map(c => [c, {seg: 0, cerca: 0, visitado: true}]))}));
     await kvSet('visitas', VISITAS);
   }
+  if (VISITAS.some(v => !v.compacta && v.fin && Date.now() - new Date(v.fin) > COMPACTAR_MS)) { VISITAS = VISITAS.map(compactarVisita); await kvSet('visitas', VISITAS); }
   VISITA = await kvGet('visita_activa', null);
   pintarProgreso();
   // La visita guardada se reanuda con el GPS encendido (iniciar() lo activa aunque el GPS automático esté apagado).
   if (VISITA) { dibujarRuta(VISITA); pedirPantalla(); toast('Visita en curso: se sigue grabando.', {accion: 'Ver', alAccion: () => mostrarTab('visita')}); }
+}
+/* Las visitas de hace más de 60 días guardan la ruta con un punto cada 10 m (más los cortes): el mapa se ve igual
+   y el archivo de visitas no crece sin fin. Distancia, lotes, tiempos y cumplimiento no cambian. */
+const COMPACTAR_MS = 60 * 864e5;
+function compactarVisita(v) {
+  if (v.compacta || !v.fin || Date.now() - new Date(v.fin) <= COMPACTAR_MS) return v;
+  const pts = v.pts || [], out = [];
+  pts.forEach((p, i) => { const u = out[out.length - 1]; if (!u || p.corte || i === pts.length - 1 || haversineM(u.lng, u.lat, p.lng, p.lat) >= 10 || p.cod !== u.cod) out.push(p); });
+  return Object.assign({}, v, {pts: out, compacta: true});
 }
 /* La visita exige GPS: con la ubicación bloqueada no se crea y se muestran los pasos para activarla. */
 async function iniciarVisita() {
@@ -347,15 +357,22 @@ async function pedirFinalizarVisita() {
 async function finalizarVisita() {
   if (!VISITA) return;
   VISITA.fin = new Date().toISOString(); VISITA.plan = LISTA.map(x => ({cod: x.cod, hecho: !!x.hecho})); VISITAS.push(VISITA);
-  await kvSet('visitas', VISITAS); await kvSet('visita_activa', null);
+  // Solo se da por finalizada si quedó guardada: si falla (memoria llena), la visita sigue abierta y nada se pierde.
+  if (!await kvSet('visitas', VISITAS)) {
+    VISITAS.pop(); VISITA.fin = null; delete VISITA.plan; kvSet('visita_activa', VISITA);
+    toast('No se pudo guardar la visita: la memoria del teléfono está llena. Sigue abierta; libere espacio (fotos o visitas viejas) y vuelva a finalizar.', {tipo: 'mal', accion: 'Reintentar', alAccion: finalizarVisita});
+    return;
+  }
+  await kvSet('visita_activa', null);
   const v = VISITA; VISITA = null; _visitaNueva = ''; pintarProgreso(); revisarGpsVisita(); soltarPantalla(); dibujarRuta(null); renderVisita(); if (selCod) renderCard();
   cierreVisita(v);
   toast('Visita finalizada.', {tipo: 'bien', accion: 'Deshacer', ms: 8000, alAccion: () => reanudarVisita(v.id)});
 }
 async function reanudarVisita(id) {
   const v = VISITAS.find(x => x.id === id); if (VISITA || !v) return;
+  if (!await kvSet('visita_activa', Object.assign({}, v, {fin: null, plan: undefined}))) { toast('No se pudo reanudar la visita (memoria llena).', {tipo: 'mal'}); return; }
   VISITAS = VISITAS.filter(x => x !== v); v.fin = null; delete v.plan; VISITA = v; _salto = null; _guardadoT = Date.now();
-  await kvSet('visitas', VISITAS); await kvSet('visita_activa', VISITA);
+  await kvSet('visitas', VISITAS);
   if ($('hoja').classList.contains('abierta') && $('hojaTitulo').textContent === 'Visita finalizada') cerrarHoja();
   iniciarGps(); pedirPantalla(); dibujarRuta(VISITA); pintarProgreso(); revisarGpsVisita(); if (document.body.dataset.tab === 'visita') renderVisita(); if (selCod) renderCard();
   toast('Visita reanudada: se sigue grabando.', {tipo: 'bien'});
@@ -364,7 +381,8 @@ const lotesVisitados = v => Object.keys(v.lotes || {}).filter(c => v.lotes[c].vi
 /* Filtro de saltos: una lectura con precisión peor de 40 m, o que implique más de 120 km/h desde el último punto,
    no suma distancia, ni tiempo en lotes, ni entra en la ruta. Si 3 lecturas seguidas coinciden en la nueva posición
    (el punto malo era el anterior, o se recuperó la señal lejos), la ruta sigue desde ahí con un corte, sin sumar el tramo. */
-let _salto = null, _guardadoT = 0;
+let _salto = null, _guardadoT = 0, _avisoMemoria = false;
+const HUECO_S = 90, HUECO_M = 60; // más de 90 s sin lecturas y más de 60 m de distancia = hueco (no un rato quieto)
 const velEntre = (a, b) => haversineM(a.lng, a.lat, b.lng, b.lat) / Math.max((b.ms - a.ms) / 1000, 1);
 function visitaPunto(cands) {
   if (!VISITA) return;
@@ -373,7 +391,12 @@ function visitaPunto(cands) {
   if (f.acc > ACC_MAX) { VISITA.descartados = (VISITA.descartados || 0) + 1; return; }
   const aqui = {lat: f.lat, lng: f.lng, ms: f.t};
   let corte = false;
-  if (ult) {
+  const dHueco = ult ? haversineM(ult.lng, ult.lat, f.lng, f.lat) : 0;
+  if (ult && dt > HUECO_S && dHueco > HUECO_M) {
+    // Pantalla apagada o GPS pausado: no se sabe por dónde se fue. La ruta se corta y ese tramo no suma distancia.
+    const h = VISITA.huecos || (VISITA.huecos = {n: 0, ms: 0, m: 0}); h.n++; h.ms += dt * 1000; h.m += Math.round(dHueco);
+    corte = true; _salto = null;
+  } else if (ult) {
     if (velEntre(ult, aqui) > VEL_MAX) {
       _salto = _salto && velEntre(_salto, aqui) <= VEL_MAX ? Object.assign(aqui, {n: _salto.n + 1}) : Object.assign(aqui, {n: 1});
       VISITA.saltos = (VISITA.saltos || 0) + 1;
@@ -396,7 +419,7 @@ function visitaPunto(cands) {
   });
   if (rutaLinea) { const segs = rutaLinea.getLatLngs(); if (corte && segs[segs.length - 1].length) { segs.push([L.latLng(f.lat, f.lng)]); rutaLinea.setLatLngs(segs); } else rutaLinea.addLatLng([f.lat, f.lng], segs[segs.length - 1]); }
   // Se guarda al menos cada 10 s: una recarga o un cierre de la app pierde como mucho los últimos segundos.
-  if (Date.now() - _guardadoT >= 10000) { _guardadoT = Date.now(); kvSet('visita_activa', VISITA); }
+  if (Date.now() - _guardadoT >= 10000) { _guardadoT = Date.now(); const v = VISITA; kvSet('visita_activa', v).then(ok => { if (!ok && !_avisoMemoria) { _avisoMemoria = true; toast('No se pudo guardar la ruta: la memoria del teléfono está llena. Libere espacio para no perder la visita.', {tipo: 'mal'}); } else if (ok) _avisoMemoria = false; }); }
   pintarProgreso();
   if (document.body.dataset.tab === 'visita') renderVisita();
 }

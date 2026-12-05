@@ -1,5 +1,22 @@
 # Cambios
 
+## V041226H · 05-dic-2026 · Auditoría, paquete 2: protección de los datos de campo
+- Datos que solo viven en el teléfono:
+  - La app pide al navegador que no los borre aunque le falte espacio. «Estado de la app» muestra si quedó activado.
+  - Avisa en Bitácora y en Calidad cuando hay registros sin exportar desde hace 3 días o más (o 20 o más), con un botón para exportarlos en ese momento. El aviso se quita al exportar todo.
+- Calidad: botón nuevo «Excel y fotos (ZIP)». Las fotos de Calidad antes no tenían forma de salir del teléfono.
+- «Borrar toda la bitácora» ya no borra las fotos de Calidad.
+- «Buscar actualización»:
+  - Ya no borra la copia sin internet antes de tener la nueva. La versión nueva se aplica solo si bajó completa; con mala señal sigue la anterior y se avisa.
+  - Si no hay versión nueva, lo dice.
+- Visitas:
+  - Solo se da por finalizada una visita que quedó guardada. Con la memoria llena sigue abierta y ofrece «Reintentar». Al borrar o reanudar una visita también se verifica el guardado, y si falla el guardado automático de la ruta se avisa.
+  - Si la pantalla se apaga o se pierde el GPS más de 90 s y la persona se movió más de 60 m, la ruta se corta en vez de unirse con una línea recta, y ese tramo no suma distancia. La visita en curso y el resumen dicen cuántos minutos faltaron.
+  - Las rutas de visitas de hace más de 60 días se guardan con un punto cada 10 m, para que el archivo no crezca sin fin. Distancia, lotes, tiempos y cumplimiento no cambian.
+- Bitácora: el hallazgo a medio escribir, con sus fotos, se guarda en el teléfono mientras se escribe, al tocar una foto (antes de abrir la cámara) y al salir de la app. Si Android cierra la app, al volver se ofrece «Retomar». Vence a los 7 días.
+- No requiere script nuevo de Supabase.
+- Pruebas nuevas de cada punto, más una prueba aparte de la actualización incompleta.
+
 ## V041226G · 05-dic-2026 · Auditoría, paquete 1: seguridad, importación, sincronización y orden de la cola
 - Seguridad:
   - Panel de Usuarios: los botones ya no arman código con el identificador del teléfono. Un identificador con comillas no puede ejecutar nada en el teléfono del administrador.

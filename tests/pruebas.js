@@ -358,6 +358,57 @@ async function suite(nav, disp, extra) {
   ok('Ajustes: un módulo abre solo lo suyo y Atrás vuelve al menú', aj.pref && aj.atras);
   ok('Visita dentro de Ajustes (Atrás vuelve a Ajustes)', aj.visita && aj.vuelve);
   ok('Ajustes sin desborde lateral', await desborde('#tabAjustes') <= 0);
+  // Paquete 2 de la auditoría: protección de los datos de campo
+  const dc = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms)), r = {}, obs0 = obsTodas(), cal0 = calTodas(), preg0 = window.preguntar;
+    // Borrar la bitácora no borra las fotos de Calidad
+    await fotoPut({id: 'fbit-prueba', codlote: '1301', data_url: 'data:image/jpeg;base64,AAAA'}); await fotoPut({id: 'fcal-prueba', codlote: '1301', data_url: 'data:image/jpeg;base64,AAAA'});
+    calGuardarTodas(cal0.concat([{id: 'cal-prueba', cod: '1301', labor: 'cosecha', sub: '', fecha: isoHoy(), fotos: ['fcal-prueba'], puntos: [], creado: Date.now(), guardado: Date.now()}]));
+    window.preguntar = async () => true; await vaciarBitacora(); window.preguntar = preg0;
+    r.fotos = !!(await fotoGet('fcal-prueba')) && !(await fotoGet('fbit-prueba')) && obsTodas().length === 0;
+    await fotoDel('fcal-prueba'); calGuardarTodas(cal0); obsGuardar(obs0);
+    // Registros sin exportar: aviso a los 3 días; desaparece al exportar
+    localStorage.removeItem('casur_exportado');
+    const viejas = [new Date(Date.now() - 5 * 864e5).toISOString(), new Date().toISOString()];
+    const se = sinExportar('bit', viejas); r.sinExp = se.n === 2 && se.dias === 5 && /2 registros sin exportar<\/b> \(el más viejo, de hace 5 días\)/.test(avisoExportarHtml(se, ['registro', 'registros'], '')) && !avisoExportarHtml(sinExportar('bit', [new Date().toISOString()]), ['registro', 'registros'], '');
+    marcarExportado('bit'); r.exportado = sinExportar('bit', viejas).n === 0 && typeof _persistente !== 'undefined';
+    localStorage.removeItem('casur_exportado');
+    // Visita: un hueco de GPS (pantalla apagada) corta la ruta y no suma distancia; las lecturas normales sí
+    const fix0 = GPS.fix, t0 = Date.now(), m2g = m => m / 111320;
+    VISITA = {id: 'VIS-prueba', inicio: new Date(t0).toISOString(), fin: null, pts: [], lotes: {}, dist: 0, tecnico: 'x'}; _visitaNueva = '';
+    const leer = (dt, dn) => { GPS.fix = {lat: 11.40 + m2g(dn), lng: -85.80, acc: 5, t: t0 + dt * 1000, reloj: Date.now(), v: null}; visitaPunto([]); };
+    leer(0, 0); leer(10, 50); leer(250, 800); leer(260, 850);
+    const V = VISITA; r.hueco = V.huecos && V.huecos.n === 1 && Math.abs(V.dist - 100) < 2 && V.pts.length === 4 && V.pts[2].corte === true && /se cortó una vez/.test(huecoTxt(V));
+    // Finalizar solo si se pudo guardar: con la memoria llena la visita sigue abierta
+    const kv0 = window.kvSet, n0 = VISITAS.length; window.kvSet = async () => false;
+    await finalizarVisita(); r.noFinaliza = VISITA === V && !V.fin && VISITAS.length === n0;
+    window.kvSet = kv0; VISITA = null; GPS.fix = fix0; await kvSet('visita_activa', null); pintarProgreso(); dibujarRuta(null);
+    document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
+    // Visitas de más de 60 días guardan la ruta con un punto cada 10 m
+    const pts = Array.from({length: 101}, (_, i) => ({lat: 11.4 + m2g(i), lng: -85.8, cod: '', t: '', ms: i}));
+    const vieja = compactarVisita({id: 'v1', fin: new Date(Date.now() - 90 * 864e5).toISOString(), pts, dist: 100}), nueva = compactarVisita({id: 'v2', fin: new Date().toISOString(), pts, dist: 100});
+    r.compacta = vieja.compacta && vieja.pts.length <= 12 && vieja.pts[vieja.pts.length - 1] === pts[100] && vieja.dist === 100 && nueva.pts.length === 101 && !nueva.compacta;
+    // Borrador del hallazgo: se guarda en el teléfono y se ofrece retomarlo al volver a abrir la app
+    const o = {id: 'OBS-prueba-bor', fecha_hora: new Date().toISOString(), codlote: '1301', hacienda_productor: (LOTES['1301'] || {}).hac || '', categoria: 'Plagas', severidad: 'Media', nota: 'original', usuario: 'Prueba'};
+    obsGuardar(obs0.concat([o]));
+    await abrirRegistro('1301', o.id); await esp(100);
+    $('regNota').value = 'nota a medio escribir'; $('regNota').dispatchEvent(new Event('input')); await esp(1000);
+    const g = await kvGet('registro_borrador', null); r.borGuarda = !!g && g.nota === 'nota a medio escribir' && g.id === o.id;
+    soltarRegistro(); cerrarHoja(); _borrador = null; _borGuardado = null; await esp(300); // como si Android hubiera cerrado la app
+    await recuperarBorrador(); await esp(50);
+    const t = [...document.querySelectorAll('#toasts .toast')].find(x => /sin guardar en el lote 1301/.test(x.textContent));
+    r.borAviso = !!t && !!t.querySelector('.t-acc');
+    t.querySelector('.t-acc').click(); await esp(200);
+    r.borRetoma = !!document.getElementById('regBorrador') && $('regNota').value === 'nota a medio escribir';
+    descartarBorrador(); await esp(200); r.borDescarta = (await kvGet('registro_borrador', null)) === null && $('regNota').value === 'original';
+    soltarRegistro(); cerrarHoja(); obsGuardar(obs0); _borrador = null;
+    return r; });
+  ok('Borrar la bitácora deja las fotos de Calidad', dc.fotos);
+  ok('Aviso de registros sin exportar (3 días) y se quita al exportar', dc.sinExp && dc.exportado);
+  ok('Visita: hueco de GPS corta la ruta sin sumar distancia y se avisa', dc.hueco);
+  ok('Visita: con la memoria llena no se da por finalizada', dc.noFinaliza);
+  ok('Visitas de más de 60 días se compactan sin cambiar distancia', dc.compacta);
+  ok('Borrador del hallazgo: se guarda, se ofrece retomar y se descarta', dc.borGuarda && dc.borAviso && dc.borRetoma && dc.borDescarta, JSON.stringify([dc.borGuarda, dc.borAviso, dc.borRetoma, dc.borDescarta]));
 
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
