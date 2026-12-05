@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226L';
+const APP_VERSION = 'V041226M';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -260,7 +260,7 @@ function haversineM(lon1, lat1, lon2, lat2) {
 /* ── Iconos de línea propios (mismo trazo en todos los teléfonos; reemplazan a los emojis) ── */
 const ICONOS = {
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  chevUp: '<path d="M6 15l6-6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', megafono: '<path d="M4 10v4h3l8 4V6l-8 4H4z"/><path d="M7 14l1 5h2.5"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 10h9a4 4 0 0 1 0 8H9a3 3 0 0 1-3-3v-5z"/><path d="M19 14h2M8 18v2M14 18v2M6 20h10"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
+  chevUp: '<path d="M6 15l6-6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', megafono: '<path d="M4 10v4h3l8 4V6l-8 4H4z"/><path d="M7 14l1 5h2.5"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M4 4h16M12 4v3.5"/><path d="M10 7.5h3.5A5.5 5.5 0 0 1 19 13v1a2 2 0 0 1-2 2h-5.5A3.5 3.5 0 0 1 8 12.5V9.5a2 2 0 0 1 2-2z"/><path d="M8 11 2.5 10M2.5 8v4"/><path d="M13.5 7.6v3.9H19"/><path d="M8 19.5h11M11 16v3.5M16 16v3.5"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
   nav: '<path d="M20.5 3.5 3.5 10.6l7 2.9 2.9 7z"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>', starFill: '<path fill="currentColor" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
@@ -279,6 +279,8 @@ const ICONOS = {
   droplet: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
   sparse: '<path d="M4 20V9M9 20v-5M20 20V7"/><path stroke-dasharray="1.5 3" d="M14.5 20v-9"/>', barrier: '<path d="M4 9h16v5H4zM7 14v6M17 14v6M8 9l-3 5M13 9l-3 5M18 9l-3 5"/>',
   calidad: '<path d="M9 3h6v3H9z"/><path d="M9 4.5H6V21h12V4.5h-3"/><path d="m9 13.5 2 2 4-4"/>',
+  car: '<path d="M2.5 16.5v-5h8l1.8-4h4.4l2 4h1.8a1 1 0 0 1 1 1v4h-2.2M6.8 16.5h8.4"/><path d="M10.5 11.5h8.2"/><circle cx="5" cy="17" r="1.9"/><circle cx="17.2" cy="17" r="1.9"/>',
+  walk: '<circle cx="13" cy="4.2" r="1.9"/><path d="M9.5 21l2-5.2-1.6-2.6 1.3-5 3.2 2.6 3 .9M11.2 8.2 8 9.8l-1 3.4M11.5 15.8l3.2 2 1 3.2"/>',
   truck: '<path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>', eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   sprout: '<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2.5-5 6-5 0 3-2.5 5-6 5z"/>', flask: '<path d="M10 3h4M10.5 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19L13.5 9V3M8 15h8"/>',
   dots: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'

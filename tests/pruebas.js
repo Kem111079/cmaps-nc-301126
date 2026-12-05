@@ -390,6 +390,14 @@ async function suite(nav, disp, extra) {
   // Mapa, capas y leyenda
   await p.evaluate(() => mostrarTab('mapa'));
   await p.tap('#btnCapas'); await espera(800);
+  const plg = await p.evaluate(() => ({grupos: document.querySelectorAll('#hojaBody .plg').length, visibles: [...document.querySelectorAll('#hojaBody .opcion')].filter(o => o.offsetParent).length,
+    activa: document.querySelector('#opColor .plg-cab b').textContent, esperada: TEMAS[S.colorear].t, iconos: [...document.querySelectorAll('#opModo .modo-ops button')].map(b => b.textContent.trim() + (b.querySelector('svg') ? '' : 'sin icono')).join('|'),
+    modo: document.querySelector('#opModo .modo-ops .act').dataset.modo, nombre: document.querySelector('#opModo p b').textContent}));
+  ok('capas: cada grupo muestra solo la opción activa', plg.grupos === 3 && plg.visibles === 0 && plg.activa === plg.esperada, `${plg.grupos} grupos · ${plg.visibles} opciones a la vista · «${plg.activa}»`);
+  ok('capas: selector de modo con tres iconos sin texto, vehículo por defecto', plg.iconos === '||' && plg.modo === 'vehiculo' && plg.nombre === 'Vehículo', plg.iconos + ' ' + plg.modo);
+  ok('capas: la hoja no se desborda', (await desborde('#hojaBody')) <= 1);
+  await p.tap('#opColor .plg-cab'); await espera(300);
+  ok('capas: al tocar el grupo se despliegan sus opciones', await p.evaluate(() => [...document.querySelectorAll('#opColor .opcion')].every(o => o.offsetParent) && !document.querySelector('#opBase .opcion').offsetParent && document.querySelector('#opColor .plg-cab').getAttribute('aria-expanded') === 'true'));
   await p.evaluate(() => document.querySelector('#opColor input[value=zona]').closest('label').scrollIntoView({block: 'center'})); await espera(300);
   await p.tap('#opColor input[value=zona]', {force: true}); await espera(900);
   ok('la hoja de capas se cierra al elegir', await p.evaluate(() => S.colorear === 'zona' && !$('hoja').classList.contains('abierta')));
@@ -433,6 +441,28 @@ async function suite(nav, disp, extra) {
   ok('vuelo: altura sobre el despegue', v.h > 200 && v.h < 260, Math.round(v.h) + ' m');
   ok('vuelo: graba recorrido y marca', v.pts > 10 && v.marcas === 1);
   ok('vuelo: resumen al aterrizar y guardado', v.cierre === 'Vuelo finalizado' && v.guardado);
+  // Selector de modo en el mapa: un botón que se abre en tres iconos (vuelo · vehículo · caminando)
+  await p.evaluate(() => { cerrarHoja(); mostrarTab('mapa'); S.gpsPerfil = 'vehiculo'; pintarModo(); }); await espera(900);
+  const m0 = await p.evaluate(() => ({n: document.querySelectorAll('#modoCaja .modo-b').length, modo: $('modoCaja').dataset.modo, txt: $('modoCaja').textContent.trim()}));
+  ok('modo: en el mapa solo se ve el modo activo', m0.n === 1 && m0.modo === 'vehiculo' && m0.txt === '', JSON.stringify(m0));
+  await p.tap('#modoCaja .modo-b'); await espera(300);
+  const m1 = await p.evaluate(() => { const c = $('modoCaja').getBoundingClientRect(), g = $('btnGps').getBoundingClientRect(); return {n: document.querySelectorAll('#modoCaja .modo-b').length, act: document.querySelector('#modoCaja .act').dataset.modo, libre: Math.round(g.left - c.right)}; });
+  ok('modo: al tocarlo se abren los tres iconos sin tapar el botón del GPS', m1.n === 3 && m1.act === 'vehiculo' && m1.libre >= 4, JSON.stringify(m1));
+  await p.tap('#modoCaja [data-modo=campo]'); await espera(300);
+  ok('modo: caminando queda guardado y el selector se cierra', await p.evaluate(() => S.gpsPerfil === 'campo' && leerLS('casur_maps_ajustes_v2', {}).gpsPerfil === 'campo' && document.querySelectorAll('#modoCaja .modo-b').length === 1 && $('modoCaja').dataset.modo === 'campo'));
+  await p.tap('#modoCaja .modo-b'); await espera(300); await p.tap('#modoCaja [data-modo=vuelo]'); await espera(400);
+  const m2 = await p.evaluate(async () => { const c0 = centroideLote(LOTES['104']); alPosicion({coords: {latitude: c0[0], longitude: c0[1], accuracy: 6, altitude: 300, altitudeAccuracy: 10, speed: 45, heading: 45}, timestamp: Date.now()}); await new Promise(r => setTimeout(r, 200));
+    const h = $('vueloHud'); return {on: VUELO.on, modo: $('modoCaja').dataset.modo, lote: VUELO.lote, kpi: [...h.querySelectorAll('.vh-kpi small')].map(x => x.textContent).join(','), des: h.scrollWidth - h.clientWidth, corta: [...h.querySelectorAll('.vh-kpi b')].some(b => b.scrollWidth > b.clientWidth + 1)}; });
+  ok('modo: el helicóptero activa el vuelo en dos toques', m2.on && m2.modo === 'vuelo', JSON.stringify(m2));
+  ok('vuelo: el lote sobrevolado muestra área y rendimiento sin desbordarse', m2.lote === '104' && /^ha/.test(m2.kpi) && m2.des <= 1 && !m2.corta, m2.kpi);
+  await p.tap('#vueloHud .vh-info'); await espera(500);
+  ok('vuelo: tocar el lote abre su ficha', await p.evaluate(() => selCod === '104' && !$('card').classList.contains('oculta')));
+  await p.evaluate(() => cerrarCard()); await espera(200);
+  await p.tap('#modoCaja .modo-b'); await espera(300); await p.tap('#modoCaja [data-modo=vehiculo]'); await espera(400);
+  ok('modo: salir del vuelo pide confirmación', await p.evaluate(() => VUELO.on && !!document.querySelector('.pregunta')));
+  await p.click('.pregunta [data-r="1"]'); await espera(600);
+  ok('modo: al confirmar aterriza y queda en vehículo', await p.evaluate(() => !VUELO.on && S.gpsPerfil === 'vehiculo' && $('modoCaja').dataset.modo === 'vehiculo' && !document.body.classList.contains('vuelo')));
+  await p.evaluate(() => { cerrarHoja(); detenerGps(); }); await espera(300);
 
   // Administración con PIN
   await p.evaluate(() => mostrarTab('ajustes')); await espera(400);

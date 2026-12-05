@@ -587,11 +587,60 @@ function vueloLectura(c, v) {
   if (alt !== null && !VUELO.on && (v === null || v < 3) && (c.accuracy || 99) <= 30) { VUELO.alts.push(alt); if (VUELO.alts.length > 15) VUELO.alts.shift(); VUELO.base = mediana(VUELO.alts); }
   if (VUELO.on || VUELO.sugerido) return;
   const sube = alt !== null && VUELO.base !== null && alt - VUELO.base > 60;
-  if (v !== null && v > 22 && (sube || v > 33)) { if (!VUELO.rapidoT) VUELO.rapidoT = Date.now(); else if (Date.now() - VUELO.rapidoT > 15000) { VUELO.sugerido = true; toast('Va a más de 80 km/h. ¿Está en vuelo?', {accion: 'Modo vuelo', ms: 12000, alAccion: () => activarVuelo(true)}); } }
+  if (v !== null && v > 22 && (sube || v > 33)) { if (!VUELO.rapidoT) VUELO.rapidoT = Date.now(); else if (Date.now() - VUELO.rapidoT > 15000) { VUELO.sugerido = true; toast('Va a más de 80 km/h. ¿Está en vuelo?', {accion: 'Activar', ms: 12000, alAccion: () => activarVuelo(true)}); } }
   else VUELO.rapidoT = 0;
 }
 const mediana = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 function alturaVuelo() { return VUELO.alt === null ? null : VUELO.base !== null ? VUELO.alt - VUELO.base : null; }
+/* ── Modo de recorrido: vuelo, vehículo (por defecto) o caminando ──
+   Un solo selector de iconos, en el mapa (junto al botón de capas) y arriba de la hoja de capas.
+   Vehículo y caminando son los perfiles del GPS (Ajustes > Ubicación); «Punto fijo» solo se elige en Ajustes. */
+const MODOS = {
+  vuelo: {ico: 'heli', t: 'Vuelo', d: 'altura, velocidad, rumbo y el lote que sobrevuela'},
+  vehiculo: {ico: 'car', t: 'Vehículo', d: 'detecta el lote desde el camino'},
+  campo: {ico: 'walk', t: 'Caminando', d: 'detecta el lote al entrar a pie'}
+};
+let modoAbierto = false, modoT = 0;
+function modoActual() { return VUELO.on ? 'vuelo' : PERFILES[S.gpsPerfil] ? S.gpsPerfil : 'vehiculo'; }
+function modoInfo(m) { return MODOS[m] || {ico: 'pin', t: 'Punto fijo', d: 'para marcar sin moverse (se eligió en Ajustes)'}; }
+async function ponerModo(m) {
+  if (!MODOS[m]) return;
+  if (m === modoActual()) { pintarModo(); return; }
+  if (m === 'vuelo') { activarVuelo(true); return; }
+  if (VUELO.on) {
+    if (!await preguntar('¿Terminar el vuelo?', `Se guarda el recorrido y la app pasa a modo ${MODOS[m].t.toLowerCase()}.`, 'Terminar', 'Seguir volando')) { pintarModo(); return; }
+    S.gpsPerfil = m; guardarAjustes(); activarVuelo(false); return;
+  }
+  S.gpsPerfil = m; guardarAjustes(); pintarModo();
+  toast(`Modo ${MODOS[m].t.toLowerCase()}: ${MODOS[m].d}.`, {ms: 3000, clave: 'modo'});
+}
+/* Selector de la hoja de capas: tres iconos; solo el activo lleva su nombre, debajo. */
+function modoSelHtml() {
+  const m = modoActual(), i = modoInfo(m);
+  return `<div id="opModo" class="modo-sel"><div class="modo-ops" role="group" aria-label="Cómo recorre el campo">${Object.entries(MODOS).map(([k, x]) =>
+    `<button type="button" class="${k === m ? 'act' : ''}" data-modo="${k}" aria-pressed="${k === m}" aria-label="Modo ${x.t.toLowerCase()}" title="${x.t}" onclick="ponerModo('${k}')">${ico(x.ico)}</button>`).join('')}</div>
+    <p><span><b>${i.t}</b> · ${i.d}</span>${VUELO.on ? `<button type="button" class="modo-prep" onclick="pedirSalirVuelo()">Aterrizar</button>` : `<button type="button" class="modo-prep" onclick="prepararVuelo()">${ico('download')} Preparar vuelo</button>`}</p></div>`;
+}
+/* Botón del mapa: muestra el modo actual; al tocarlo se abren los tres iconos y se cierra solo al elegir o a los 8 s. */
+function pintarModo() {
+  const caja = $('modoCaja'), m = modoActual();
+  const b = (k, ab) => { const i = modoInfo(k); return `<button type="button" class="modo-b${k === m ? ' act' : ''}" data-modo="${k}" title="${i.t}" ${ab ? `aria-pressed="${k === m}" aria-label="Modo ${i.t.toLowerCase()}"` : `aria-expanded="false" aria-label="Modo de recorrido: ${i.t}. Tocar para cambiar"`}>${ico(i.ico)}</button>`; };
+  if (caja) {
+    const foco = caja.contains(document.activeElement);
+    caja.classList.toggle('abierta', modoAbierto); caja.dataset.modo = m;
+    caja.innerHTML = modoAbierto ? Object.keys(MODOS).map(k => b(k, true)).join('') : b(m, false);
+    if (foco) { const f = caja.querySelector('.act') || caja.querySelector('.modo-b'); if (f) f.focus({preventScroll: true}); }
+  }
+  const sel = $('opModo'); if (sel) sel.outerHTML = modoSelHtml();
+}
+function abrirModos(on) { modoAbierto = !!on; clearTimeout(modoT); if (on) modoT = setTimeout(() => abrirModos(false), 8000); pintarModo(); }
+function iniciarModo() {
+  const caja = $('modoCaja'); if (!caja) return;
+  caja.addEventListener('click', e => { const b = e.target.closest('.modo-b'); if (!b) return; if (!modoAbierto) { abrirModos(true); return; } const m = b.dataset.modo; abrirModos(false); ponerModo(m); });
+  caja.addEventListener('keydown', e => { if (e.key === 'Escape' && modoAbierto) { e.stopPropagation(); abrirModos(false); } });
+  document.addEventListener('pointerdown', e => { if (modoAbierto && !e.target.closest('#modoCaja')) abrirModos(false); }, true);
+  pintarModo();
+}
 function activarVuelo(on, retomar = false) {
   if (on === VUELO.on && !retomar) return;
   VUELO.on = on; document.body.classList.toggle('vuelo', on); cerrarHoja();
@@ -606,7 +655,7 @@ function activarVuelo(on, retomar = false) {
     GPS.ancla = null; VUELO.zoomT = 0; VUELO.lote = ''; aplicarGiroCss(); pedirPantalla(); leyPlegar(true);
     toast(retomar ? 'Se retomó el vuelo en curso.' : 'Modo vuelo activo: se graba el recorrido. Altura aproximada (GPS), sobre el punto de despegue.', {tipo: 'bien', ms: 5000});
   } else { soltarPantalla(); pedirPantalla(); aplicarGiroCss(); GPS.ancla = null; }
-  pintarVueloHud(); etiquetasDebounce();
+  pintarVueloHud(); pintarModo(); etiquetasDebounce();
 }
 /* Zoom según la velocidad y la altura; el punto propio queda en el tercio inferior para ver lo que viene adelante. */
 function zoomVuelo(v) {
@@ -632,19 +681,42 @@ function vueloLote(lng, lat) {
   VUELO.lote = dentro ? dentro.cod : ''; VUELO.cerca = !dentro && c.length ? c.sort((a, b) => a.d - b.d)[0] : null;
 }
 const CARDINAL = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+/* Datos ejecutivos del lote sobrevolado: área, rendimiento, toneladas, corte y fecha programada. */
+function vueloLoteHtml(l, sem, f) {
+  const marcar = `<button type="button" class="vh-marcar" data-acc="marcar" aria-label="Marcar el lote de abajo">${ico('pin')} Marcar</button>`;
+  if (!l) return `<div class="vh-lote est-neutro"><span class="vh-fuera">${VUELO.cerca ? `Fuera de lotes · ${esc(VUELO.cerca.cod)} a ${nf0.format(VUELO.cerca.d)} m` : f ? 'Fuera de lotes' : 'Buscando señal GPS…'}</span>${marcar}</div>`;
+  const est = esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, area = l.conAforo && l.areaAforo ? l.areaAforo : l.areaShape, ton = est !== null ? (l.tonEst || est * (l.areaAforo || 0)) : null, ed = edadMeses(l);
+  const k = (b, s) => `<span><b>${b}</b><small>${s}</small></span>`, ks = [];
+  if (area > 0) ks.push(k(nfHaLote.format(area), 'ha'));
+  if (est !== null) { ks.push(k(nfTch.format(est), 't/ha')); if (ton > 0) ks.push(k(nf0.format(ton), 't')); }
+  if (l.nc || ed !== null) ks.push(k(ncCorto(l) || nf0.format(ed) + ' m', l.nc && ed !== null ? nf0.format(ed) + ' meses' : l.nc ? 'corte' : 'edad'));
+  if (l.cosechado) ks.push(k(ico('check'), 'cortado')); else if (l.fProg) ks.push(k(fechaCortaDM(l.fProg), 'se corta'));
+  const det = [l.hac, est === null && l.clas ? rotulo(l.clas) : '', l.variedad].filter(Boolean).map(esc).join(' · ');
+  return `<div class="vh-lote est-${sem ? sem.cls : 'neutro'}"><button type="button" class="vh-info" data-acc="ver" aria-label="Ver la ficha del lote ${esc(l.cod)}"><i></i><b class="vh-cod">${esc(l.cod)}</b><span class="vh-nom">${det}</span>${sem && sem.cls !== 'neutro' && sem.txt ? `<em>${esc(sem.txt)}</em>` : ''}</button>${marcar}
+    ${ks.length ? `<div class="vh-kpi" data-acc="ver">${ks.join('')}</div>` : ''}</div>`;
+}
+/* El panel se redibuja con cada lectura del GPS: la acción se toma al apoyar el dedo para que un toque no se pierda en medio. */
+const VUELO_ACC = {salir: () => pedirSalirVuelo(), marcar: () => marcarDesdeAire(), ver: () => { if (VUELO.lote) seleccionarLote(VUELO.lote); }};
 function pintarVueloHud() {
   let el = $('vueloHud');
   if (!VUELO.on) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement('div'); el.id = 'vueloHud'; el.className = 'vuelo-hud'; el.setAttribute('role', 'status'); $('vistaMapa').appendChild(el); }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'vueloHud'; el.className = 'vuelo-hud'; el.setAttribute('role', 'status'); $('vistaMapa').appendChild(el);
+    let acc = '', accT = 0, ax = 0, ay = 0;
+    el.addEventListener('pointerdown', e => { const b = e.target.closest('[data-acc]'); acc = b ? b.dataset.acc : ''; accT = Date.now(); ax = e.clientX; ay = e.clientY; });
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-acc]'), mismo = Date.now() - accT < 1500 && Math.hypot(e.clientX - ax, e.clientY - ay) < 24;
+      const a = b ? b.dataset.acc : mismo ? acc : ''; acc = ''; if (VUELO_ACC[a]) VUELO_ACC[a]();
+    });
+  }
   el.hidden = false;
   const f = GPS.fix, v = f && f.v !== null ? f.v * 3.6 : null, h = alturaVuelo(), rumbo = Number.isFinite(GPS.rumbo) ? GPS.rumbo : Number.isFinite(GPS.curso) ? GPS.curso : null;
   const l = VUELO.lote ? LOTES[VUELO.lote] : null, sem = l ? semaforoLote(l) : null;
   const dato = (b, s) => `<div><b>${b}</b><small>${s}</small></div>`;
   const R = VUELO_REG, grab = R ? `<em class="vh-rec"><span class="rec"></span>${fmtDur(Date.now() - new Date(R.inicio))} · ${fmtDist(R.dist)} · ${Object.keys(R.lotes).length} lotes</em>` : '';
-  el.innerHTML = `<div class="vh-cab"><span>${ico('heli')} Modo vuelo</span>${grab}<button type="button" onclick="pedirSalirVuelo()">Aterrizar</button></div>
+  el.innerHTML = `<div class="vh-cab"><span>${ico('heli')} Modo vuelo</span>${grab}<button type="button" data-acc="salir">Aterrizar</button></div>
     <div class="vh-datos">${dato(h !== null ? nf0.format(h) + ' m' : VUELO.alt !== null ? nf0.format(VUELO.alt) + ' m' : '—', h !== null ? 'altura aprox.' : VUELO.alt !== null ? 'sobre el mar' : 'altura sin dato')}${dato(v !== null ? nf0.format(v) : '—', 'km/h')}${dato(rumbo !== null ? nf0.format(rumbo) + '° ' + CARDINAL[Math.round(rumbo / 45) % 8] : '—', 'rumbo')}</div>
-    <div class="vh-lote est-${sem ? sem.cls : 'neutro'}">${l ? `<i></i><b>${esc(l.cod)}</b><span>${esc(l.hac)}${l.tchEst > 0 && esMolienda(l) ? ` · ${nfTch.format(l.tchEst)} t/ha` : l.clas ? ' · ' + esc(rotulo(l.clas)) : ''}${l.nc ? ' · ' + esc(ncCorto(l)) : ''}</span>`
-      : VUELO.cerca ? `<span>Fuera de lotes · ${esc(VUELO.cerca.cod)} a ${nf0.format(VUELO.cerca.d)} m</span>` : `<span>${f ? 'Fuera de lotes' : 'Buscando señal GPS…'}</span>`}<button type="button" class="vh-marcar" onclick="marcarDesdeAire()" aria-label="Marcar el lote de abajo">${ico('pin')} Marcar</button></div>`;
+    ${vueloLoteHtml(l, sem, f)}`;
 }
 /* Antes de despegar: guarda el mapa base de toda la zona de lotes (vista general hasta acercamiento medio) para tenerlo sin señal. */
 async function prepararVuelo() {
