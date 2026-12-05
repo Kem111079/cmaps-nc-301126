@@ -138,8 +138,8 @@ async function suite(nav, disp, extra) {
     document.getElementById('imOk').click(); await new Promise(r => setTimeout(r, 200)); const E = progEstado(); r.b1 = E.bas['2026-12-01|1932']; r.b2 = E.bas['2026-12-01|3105']; r.n = Object.keys(E.bas).length; return r; });
   ok('Importar báscula de Excel: suma boletas por lote y día, kg a t y cuenta viajes', im1.fila && im1.kg && im1.sinLote && im1.b1 && im1.b1.t === 90.8 && im1.b1.v === 3 && im1.b1.f === 'F3' && im1.b2 && im1.b2.t === 58.35 && im1.b2.v === 2 && im1.n === 4, JSON.stringify(im1.b1));
   await p.evaluate(() => progImportar()); await espera(250);
-  await p.setInputFiles('#imArch', {name: 'bascula.csv', mimeType: 'text/csv', buffer: Buffer.from('Fecha;Lote;Toneladas;Viajes\n02/12/2026;1908;"1.045,5";35\n02/12/2026;1908;10;1\n')}); await espera(500);
-  const im2 = await p.evaluate(async () => { document.getElementById('imOk').click(); await new Promise(r => setTimeout(r, 200)); return progEstado().bas['2026-12-02|1908']; });
+  await p.setInputFiles('#imArch', {name: 'bascula.csv', mimeType: 'text/csv', buffer: Buffer.from('Fecha;Lote;Toneladas;Viajes\n02/12/2026;1917;"1.045,5";35\n02/12/2026;1917;10;1\n')}); await espera(500);
+  const im2 = await p.evaluate(async () => { document.getElementById('imOk').click(); await new Promise(r => setTimeout(r, 200)); return progEstado().bas['2026-12-02|1917']; });
   ok('Importar báscula de CSV (punto y coma, coma decimal, viajes)', im2 && im2.t === 1055.5 && im2.v === 36 && im2.f === 'F3', JSON.stringify(im2));
   const av = await p.evaluate(async () => {
     const esp = ms => new Promise(r => setTimeout(r, ms));
@@ -157,6 +157,93 @@ async function suite(nav, disp, extra) {
   const tr = await p.evaluate(async () => { verCosechaVista('programa'); progFecha = progCalcular().desde; renderCosecha(); await new Promise(r => setTimeout(r, 100)); const r = !!document.querySelector('#tabCosecha .prog-trans');
     localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_coord'); avModo = 'semana'; avSem = ''; _progVer++; ajustarNav(); renderCosecha(); return r; });
   ok('Programa: transporte necesario del día', tr);
+  // Paquete 1 de la auditoría: seguridad, lectura de la importación, sincronización y orden de la cola
+  const seg = await p.evaluate(async () => {
+    const esp = ms => new Promise(r => setTimeout(r, ms)), r = {};
+    // Panel de Usuarios: un id con comillas no puede ejecutar código; los botones llaman con el id exacto
+    const malo = "x1234567890');window.__xss=1;//", llam = [];
+    const orig = window.borrarTelefono; window.borrarTelefono = id => llam.push(id);
+    abrirHoja('Usuarios de la app', '');
+    pintarPanelUsuarios([{id: malo, tecnico: 'Pirata <b>', cargo: '', plataforma: 'Android', instalada: true, version: 'V1', escenario: 'opt', aperturas: 1, primera: new Date().toISOString(), ultima: new Date().toISOString(), bloqueado: false, alcance: null}], []);
+    r.sinOnclick = !document.querySelector('#hojaBody .us-acc [onclick]') && !!document.querySelector('#hojaBody .us-acc[data-id]');
+    document.querySelector('#hojaBody [data-acc=borrar]').click(); await esp(50);
+    r.xss = !window.__xss && llam[0] === malo; window.borrarTelefono = orig; cerrarHoja();
+    // Importación: separador decimal y formato de fecha por columna
+    r.num = numCelda('28.540', '.') === 28.54 && numCelda('28.540', ',') === 28540 && numCelda('1.045,5', ',') === 1045.5 && numCelda('1,045.5', '.') === 1045.5 && isNaN(numCelda('1.2.3', '.'));
+    r.sep = sepDecimal(['1.045,5', '10']).dec === ',' && sepDecimal(['28.54', '3.1']).dec === '.' && sepDecimal(['28.540', '30.125']).dec === null && sepDecimal(['1.234.567']).dec === ',';
+    r.fecha = fechaCelda('11/30/2026', 'mdy') === '2026-11-30' && fechaCelda('30/11/2026') === '2026-11-30' && fechaCelda('31/02/2026') === '' && fechaCelda('2026-13-01') === '' && fechaCelda('05/12/3026') === '';
+    r.orden = ordenFechas(['11/30/2026', '12/01/2026']).orden === 'mdy' && ordenFechas(['30/11/2026']).orden === 'dmy' && ordenFechas(['01/12/2026']).orden === null && ordenFechas(['30/11/2026', '11/30/2026']).orden === 'mezcla';
+    const R = progCalcular();
+    r.celdas = frenteCelda('7,1') === 'F7.1' && frenteCelda('Frente 3') === 'F3' && loteCelda('lote 603a', R) === '603A' && loteCelda('__proto__', R) === '' && colLetra(0) === 'A' && colLetra(25) === 'Z' && colLetra(26) === 'AA' && colLetra(27) === 'AB' && colLetra(52) === 'BA';
+    // Archivo con mes/día, punto decimal, una fila de antes de la zafra y un día imposible para el lote
+    localStorage.setItem('casur_coord', '1'); ajustarNav(); _progVer++;
+    progImportar(); await esp(100);
+    importarPreparar([['Fecha de quema', 'Fecha', 'Lote', 'Toneladas'], ['', '11/30/2026', '1917', '28.54'], ['', '12/01/2026', '1917', '30.10'], ['', '10/01/2026', '1917', '5'], ['', '12/01/2026', '1301', '9999']]);
+    await esp(50); const X = importarCalcular();
+    r.imp = _avImp.map.fecha === 1 && X.orden === 'mdy' && X.dec === '.' && X.xs.length === 2 && X.xs[0].fecha === '2026-11-30' && X.xs[0].t === 28.54 && X.viejas === 1 && X.excesivas.length === 1 && !!document.getElementById('imFmt') && !!document.getElementById('imDec');
+    r.impDet = JSON.stringify({f: _avImp.map.fecha, o: X.orden, d: X.dec, n: X.xs.length, v: X.viejas, e: X.excesivas.length});
+    soltarHojaProg(); cerrarHoja(); _avImp = null;
+    // Cambios con datos raros se ignoran al armar el programa (y no ensucian los objetos)
+    const cola0 = progCola(), ts = new Date().toISOString();
+    localStorage.setItem('casur_prog_cola', JSON.stringify(cola0.concat([
+      {u: 'malo-1', t: 'bascula', d: {fecha: '2026-02-31', cod: '1301', t: 50}, ts}, {u: 'malo-2', t: 'lote', d: {cod: '__proto__', ord: 1, polucion: 1}, ts},
+      {u: 'malo-3', t: 'bascula', d: {fecha: '2026-12-01', cod: 'NO-EXISTE', t: 50}, ts}, {u: 'malo-4', t: 'cap', d: {f: 'F99', t: 10}, ts}, {u: 'malo-5', t: 'parada', d: {id: 'p1', fecha: '2026-12-01', f: 'F3', causa: 'x', horas: 2, ini: '25:00'}, ts}])));
+    _progVer++; const E = progEstado();
+    r.replay = E.malos === 5 && !E.bas['2026-02-31|1301'] && !E.cap.F99 && !E.par.p1 && ({}).ord === undefined && Object.getPrototypeOf(E.lote) === null;
+    localStorage.setItem('casur_prog_cola', JSON.stringify(cola0));
+    // Gana el cambio más reciente por hora, aunque llegue después a la nube
+    const s0 = progServ(), copia = JSON.parse(JSON.stringify(s0));
+    s0.ev.push({u: 'tarde-1', t: 'cap', d: {f: 'F5', t: 900}, ts: '2026-12-02T15:00:00.000Z', n: s0.n + 1}, {u: 'antes-1', t: 'cap', d: {f: 'F5', t: 700}, ts: '2026-12-02T08:00:00.000Z', n: s0.n + 2});
+    _progVer++; r.ts = progEstado().cap.F5 === 900;
+    _progServ = copia; _progVer++;
+    // Orden de la cola: con un lote en corte de número alto, «Subir uno» sube una posición y «Cortar a continuación» lo pone tras lo de hoy
+    const R1 = progCalcular(), c1 = R1.colas.F4.filter(x => !x.fuera && x.pend > 0), alto = c1[c1.length - 1];
+    progCambio('bascula', {fecha: isoHoy(), cod: alto.cod, t: 20, f: 'F4'});
+    const nc = () => progCalcular().colas.F4.filter(x => !x.fuera && x.pend > 0 && !x.enCorte).map(x => x.cod);
+    const a0 = nc(), L = a0[4], n0 = progCola().length;
+    progHojaLote(L); await esp(80); document.querySelector('#hojaBody [data-pl=subir]').click(); await esp(80);
+    const a1 = nc(); r.subir = a1.indexOf(L) === 3 && a1[4] === a0[3] && progCola().length === n0 + 1;
+    progHojaLote(L); await esp(80); document.querySelector('#hojaBody [data-pl=bajar]').click(); await esp(80);
+    r.bajar = nc().indexOf(L) === 4;
+    const R2 = progCalcular(), Lz = a0[a0.length - 1], ncL = R2.colas.F4.filter(x => !x.fuera && x.pend > 0 && !x.enCorte), esperado = posTrasHoy(R2, 'F4', ncL, R2.lotes[Lz]);
+    progHojaLote(Lz); await esp(80); document.querySelector('#hojaBody [data-pl=primero]').click(); await esp(80);
+    r.primero = nc().indexOf(Lz) === esperado && esperado < a0.length - 1;
+    progHojaLote(alto.cod); await esp(80); r.enCorte = document.querySelector('#hojaBody [data-pl=subir]').disabled && document.querySelector('#hojaBody [data-pl=primero]').disabled; cerrarHoja();
+    const tc = {cod: 'c', ord: 1}; r.renum = JSON.stringify(ordEn([{cod: 'a', ord: 1}, {cod: 'b', ord: 1}, tc], tc, 1)) === JSON.stringify([['lote', {cod: 'c', ord: 2}], ['lote', {cod: 'b', ord: 3}]]);
+    localStorage.removeItem('casur_prog_cola'); _progVer++;
+    // Sincronización: el envío y la lectura van por separado; lo que la nube rechaza sale de la cola
+    const origRpc = window.nubeRpc, nube = {ev: [], enviarFalla: null};
+    window.nubeRpc = async (fn, a) => {
+      if (fn === 'cos_enviar') { if (nube.enviarFalla) throw new Error(nube.enviarFalla); a.p_eventos.forEach(e => { if (e.tipo === 'bascula' && !isoOk(e.datos.fecha)) return; if (!nube.ev.some(x => x.uid === e.uid)) nube.ev.push({n: nube.ev.length + 1, uid: e.uid, tipo: e.tipo, datos: e.datos, creado: new Date().toISOString()}); }); return nube.ev.length; }
+      if (fn === 'cos_leer') return nube.ev.filter(x => x.n > (a.p_desde || 0));
+      throw new Error('no');
+    };
+    _progServ = {n: 0, ev: []}; nube.ev.push({n: 1, uid: 'otro-1', tipo: 'cap', datos: {f: 'F5', t: 800, ts: '2026-12-01T10:00:00.000Z', por: 'Otro'}, creado: '2026-12-01T10:00:05.000Z'});
+    localStorage.setItem('casur_prog_cola', JSON.stringify([{u: 'mio-1', t: 'cap', d: {f: 'F3', t: 1300}, ts: new Date().toISOString(), por: 'Yo'}, {u: 'mio-2', t: 'bascula', d: {fecha: '2026-12-40', cod: '1301', t: 5}, ts: new Date().toISOString(), por: 'Yo'}]));
+    nube.enviarFalla = 'sin permiso de coordinador'; _progSync.en = false;
+    await progSincronizar(true);
+    r.leeAunqueFalle = progServ().ev.some(e => e.u === 'otro-1') && progCola().length === 2 && /Coordinador/.test(_progSync.err);
+    nube.enviarFalla = null; await progSincronizar(true);
+    r.rechazo = progCola().length === 0 && progRech().some(e => e.u === 'mio-2') && progServ().ev.some(e => e.u === 'mio-1') && !_progSync.err && /rechazado/.test(progEstadoNube());
+    r.idb = (await kvGet('casur_prog_ev', null) || {}).n === 2 && localStorage.getItem('casur_prog_ev') === null;
+    // Migración: un registro viejo en localStorage pasa a IndexedDB
+    const viejo = {n: 7, ev: [{u: 'viejo-1', t: 'cap', d: {f: 'F1', t: 300}, ts: '2026-11-20T10:00:00.000Z', n: 7}]};
+    localStorage.setItem('casur_prog_ev', JSON.stringify(viejo)); _progServ = leerJSON('casur_prog_ev', null); await progCargar();
+    r.migra = localStorage.getItem('casur_prog_ev') === null && (await kvGet('casur_prog_ev', null) || {}).n === 7 && progServ().ev[0].u === 'viejo-1';
+    window.nubeRpc = origRpc; _progServ = {n: 0, ev: []}; await kvSet('casur_prog_ev', _progServ);
+    localStorage.removeItem('casur_prog_cola'); localStorage.removeItem('casur_prog_rech'); localStorage.removeItem('casur_coord'); _progSync.err = ''; _progVer++; ajustarNav(); renderCosecha();
+    return r; });
+  ok('Usuarios: un id raro no ejecuta código y los botones usan el id exacto', seg.sinOnclick && seg.xss);
+  ok('Importar: números con punto o coma según la columna', seg.num && seg.sep);
+  ok('Importar: fechas día/mes o mes/día por columna y fechas imposibles fuera', seg.fecha && seg.orden);
+  ok('Importar: frente «7,1», lote con prefijo y letras de columna después de la Z', seg.celdas);
+  ok('Importar: archivo mes/día, fecha de quema ignorada, fechas viejas y días imposibles fuera', seg.imp, seg.impDet);
+  ok('Programa: cambios con datos raros se ignoran sin dañar el estado', seg.replay);
+  ok('Programa: gana el cambio más reciente por hora', seg.ts);
+  ok('Orden de cola: subir y bajar uno con un lote en corte delante', seg.subir && seg.bajar);
+  ok('Orden de cola: «Cortar a continuación» queda tras lo de hoy; el lote en corte no se reordena', seg.primero && seg.enCorte && seg.renum);
+  ok('Nube: lee aunque el envío falle; lo rechazado sale de la cola y se avisa', seg.leeAunqueFalle && seg.rechazo);
+  ok('Nube: registro en IndexedDB y paso desde localStorage', seg.idb && seg.migra);
   const pm = await p.evaluate(async () => { mostrarTab('mapa'); setColorear('programa'); await new Promise(r => setTimeout(r, 200)); const ley = temaLeyenda.map(x => x.txt).join('|'); seleccionarLote('1301', {zoom: false}); cardFull = true; renderCard(); await new Promise(r => setTimeout(r, 200));
     const r = {ley, card: /Programa ajustado/.test(document.getElementById('card').textContent)}; cardFull = false; cerrarCard(); setColorear('ninguno'); mostrarTab('cosecha'); return r; });
   ok('Programa: capa del mapa y dato en la tarjeta', /Más adelante/.test(pm.ley) && pm.card, pm.ley);

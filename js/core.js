@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226F';
+const APP_VERSION = 'V041226G';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -351,17 +351,19 @@ function kvDb() {
   _kvDb = new Promise((res, rej) => {
     const r = indexedDB.open('casur_maps_v2', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const db = r.result; db.onclose = () => { _kvDb = null; }; db.onversionchange = () => { db.close(); _kvDb = null; }; res(db); };
+    r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('base bloqueada'));
   });
+  _kvDb.catch(() => { _kvDb = null; }); // si falla, el próximo intento vuelve a abrir la base
   return _kvDb;
 }
 async function kvGet(k, def = null) {
-  try { const db = await kvDb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result ?? def); q.onerror = () => rej(q.error); }); }
-  catch (_) { return def; }
+  try { const db = await kvDb(); return await new Promise((res, rej) => { const tx = db.transaction('kv'), q = tx.objectStore('kv').get(k); q.onsuccess = () => res(q.result ?? def); q.onerror = () => rej(q.error); tx.onabort = () => rej(tx.error || new Error('abortada')); }); }
+  catch (e) { _kvDb = null; console.warn('[CASUR] kvGet', e); return def; }
 }
 async function kvSet(k, v) {
-  try { const db = await kvDb(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; }
-  catch (e) { console.warn('[CASUR] kvSet', e); return false; }
+  try { const db = await kvDb(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('abortada')); }); return true; }
+  catch (e) { _kvDb = null; console.warn('[CASUR] kvSet', e); return false; }
 }
 
 /* ── Fotos: misma base que versiones anteriores para conservar lo ya guardado en los teléfonos ── */

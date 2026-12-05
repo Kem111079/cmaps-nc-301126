@@ -38,7 +38,7 @@ function semanaActual(W) {
 const colorFrente = f => { const i = frentesPlan().indexOf(f); return i < 0 ? COLOR_OTRAS : FRENTE_COL[i % FRENTE_COL.length]; };
 const nOk = n => n === 1 ? '1 lote' : nf0.format(n) + ' lotes';
 function filaCos(x, conFecha = false) {
-  const p = x.p, det = [nbsp(nfHa.format(p.area || 0) + ' ha'), p.ton ? nbsp(nfT.format(p.ton) + ' t') : '', conFecha && p.fecha ? nbsp(fechaCortaDM(p.fecha)) : '', [p.tipo, p.cond].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+  const p = x.p, det = [nbsp(nfHa.format(p.area || 0) + ' ha'), p.ton ? nbsp(nfT.format(p.ton) + ' t') : '', conFecha && p.fecha ? nbsp(fechaCortaDM(p.fecha)) : '', esc([p.tipo, p.cond].filter(Boolean).join(' · '))].filter(Boolean).join(' · ');
   return `<button type="button" class="cos-fila${x.cos ? ' hecho' : ''}" data-cod="${esc(x.cod)}"${x.l && x.l.nPoly ? '' : ' data-sinmapa="1"'}>
     <span class="cos-sec">${esc(String(p.sec || '').replace(/^F[\d.]*?\.(?=\d+$)/, '') || '—')}</span>
     <span class="cos-nom"><b>${esc(x.cod)}</b> ${esc(p.hac || (x.l && x.l.hac) || '')}${x.inter ? ' <em class="chip inter">Intercambio</em>' : ''}<small>${det}</small></span>
