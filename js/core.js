@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226I';
+const APP_VERSION = 'V041226J';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -469,19 +469,28 @@ function fechaDos(f) {
   const d = f instanceof Date && !isNaN(f) ? f : new Date(), y = Math.min(Math.max(d.getFullYear(), 1980), 2107);
   return {hora: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dia: ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()};
 }
-function crearZip(archivos) { // [{nombre, datos: Uint8Array, fecha?: Date}]
+function crearZip(archivos) { // [{nombre, datos: Uint8Array, fecha?: Date, comp?: Uint8Array (datos ya comprimidos con deflate)}]
   const enc = new TextEncoder(), partes = [], central = []; let off = 0;
   const u16 = v => new Uint8Array([v & 255, v >>> 8 & 255]), u32 = v => new Uint8Array([v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24 & 255]);
   const cat = arr => { const t = new Uint8Array(arr.reduce((s, a) => s + a.length, 0)); let o = 0; arr.forEach(a => { t.set(a, o); o += a.length; }); return t; };
   archivos.forEach(f => {
-    const nom = enc.encode(f.nombre), crc = crc32(f.datos), n = f.datos.length, fd = fechaDos(f.fecha);
-    const comun = [u16(20), u16(0x0800), u16(0), u16(fd.hora), u16(fd.dia), u32(crc), u32(n), u32(n), u16(nom.length), u16(0)];
-    const local = cat([u32(0x04034b50), ...comun, nom, f.datos]);
+    const nom = enc.encode(f.nombre), crc = crc32(f.datos), n = f.datos.length, fd = fechaDos(f.fecha), dat = f.comp || f.datos;
+    const comun = [u16(20), u16(0x0800), u16(f.comp ? 8 : 0), u16(fd.hora), u16(fd.dia), u32(crc), u32(dat.length), u32(n), u16(nom.length), u16(0)];
+    const local = cat([u32(0x04034b50), ...comun, nom, dat]);
     central.push(cat([u32(0x02014b50), u16(20), ...comun, u16(0), u16(0), u16(0), u32(0), u32(off), nom]));
     partes.push(local); off += local.length;
   });
   const cd = cat(central);
   return new Blob([...partes, cd, cat([u32(0x06054b50), u16(0), u16(0), u16(archivos.length), u16(archivos.length), u32(cd.length), u32(off), u16(0)])], {type: 'application/zip'});
+}
+/* El mismo ZIP, comprimido cuando el navegador sabe hacerlo (un Excel con muchas filas baja a menos de la décima parte).
+   Las fotos ya vienen comprimidas y se guardan tal cual. Sin CompressionStream queda como crearZip. */
+async function comprimirBytes(u8) {
+  if (typeof CompressionStream !== 'function' || u8.length < 200) return null;
+  try { const c = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return c.length < u8.length ? c : null; } catch (_) { return null; }
+}
+async function crearZipComp(archivos) {
+  return crearZip(await Promise.all(archivos.map(async f => /\.(png|jpe?g|xlsx|zip)$/i.test(f.nombre) ? f : Object.assign({}, f, {comp: await comprimirBytes(f.datos)}))));
 }
 /* ── Excel (.xlsx) sin librerías: hojas con título, encabezado de color, filas alternas, filtros, panel fijo,
    anchos de columna, números con formato y fila de totales. hojas = [{nombre, titulo, sub, cols: [{t, w, f}], filas, total}]
