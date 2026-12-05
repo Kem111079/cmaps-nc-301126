@@ -430,7 +430,7 @@ function puntoPantalla() {
 /* Parte visible del mapa en pantalla (con un margen) y elementos de la interfaz que tapan etiquetas. */
 function visibleEtq() { const r = $('vistaMapa').getBoundingClientRect(); return [r.left + 4, r.top + 4, r.right - 4, r.bottom - 4]; }
 function obstaculosEtq() {
-  const sel = ['#arriba', '#vueloHud:not([hidden])', '#chips>*:not([hidden])', '#leyenda:not(.oculta)', '#card:not(.oculta)', '.fab', '#medirBar:not([hidden])', '#atrib'];
+  const sel = ['#arriba', '#vueloHud:not([hidden])', '#chips>*:not([hidden])', '#leyenda:not(.oculta)', '#card:not(.oculta)', '.fab', '#modoCaja', '#medirBar:not([hidden])', '#atrib'];
   const out = [];
   sel.forEach(q => document.querySelectorAll(q).forEach(el => { if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return; const r = el.getBoundingClientRect(); if (r.width && r.height) out.push([r.left - 3, r.top - 3, r.right + 3, r.bottom + 3]); }));
   return out;
@@ -612,16 +612,16 @@ function ajustarCard() {
   if (vis && !cardFull) document.body.style.setProperty('--card-h', Math.round(el.getBoundingClientRect().height) + 'px');
   fabsConSitio(vis && !cardFull); ubicarAvisos(); histPedir(); etiquetasDebounce();
 }
-/* Con la tarjeta compacta en una pantalla baja, «Ver alrededores» y la brújula subirían hasta el buscador:
+/* Con la tarjeta compacta en una pantalla baja, «Ver alrededores», la brújula y el selector de modo subirían hasta el buscador:
    se ocultan mientras la tarjeta esté abierta (se calcula con su posición final, no durante la transición). */
 function fabsConSitio(conCard) {
-  const ids = ['btnPanorama', 'btnBrujula'], cont = $('vistaMapa'), arr = $('arriba');
+  const ids = ['btnPanorama', 'btnBrujula', 'modoCaja'], cont = $('vistaMapa'), arr = $('arriba');
   ids.forEach(id => { const b = $(id); if (b) b.classList.remove('sin-sitio'); });
   if (!conCard || window.innerWidth >= 900 || !cont || !arr) return;
-  const r = cont.getBoundingClientRect(), tope = Math.max(arr.getBoundingClientRect().bottom, ($('chips') && [...$('chips').children].some(c => !c.hidden) ? $('chips').getBoundingClientRect().bottom : 0)) + 6;
+  const r = cont.getBoundingClientRect(), tope = Math.max(arr.getBoundingClientRect().bottom, ($('chips') && [...$('chips').children].some(c => !c.hidden) ? $('chips').getBoundingClientRect().bottom : 0), ($('vueloHud') && !$('vueloHud').hidden ? $('vueloHud').getBoundingClientRect().bottom : 0)) + 6;
   const cardH = parseFloat(getComputedStyle(document.body).getPropertyValue('--card-h')) || 230;
   ids.forEach(id => { const b = $(id); if (!b) return; const cs = getComputedStyle(b);
-    const base = id === 'btnPanorama' ? 144 : 84, top = r.bottom - (cardH + base) - b.offsetHeight;
+    const base = id === 'btnPanorama' ? 144 : id === 'modoCaja' ? 76 : 84, top = r.bottom - (cardH + base) - b.offsetHeight;
     if (cs.display !== 'none' && top < tope) b.classList.add('sin-sitio'); });
 }
 /* Relleno inferior para encuadrar un lote sobre la tarjeta compacta: su alto medido + 16 px, sin dejar
@@ -862,24 +862,41 @@ function cerrarCapasPronto() { setTimeout(() => { if ($('opColor') && $('hoja').
 let _capaToque = false;
 function capaPorToque(id) { const el = $(id); el.addEventListener('pointerup', () => { _capaToque = true; }); el.addEventListener('keydown', () => { _capaToque = false; }); }
 function cerrarSiToque() { const t = _capaToque; _capaToque = false; if (t) cerrarCapasPronto(); }
-function marcarOpcion(grupo, val) { const r = document.querySelector(`#hoja.abierta input[name="${grupo}"][value="${val}"]`); if (r) r.checked = true; } // Deshacer con la hoja aún abierta
+function marcarOpcion(grupo, val) { // Deshacer con la hoja aún abierta
+  const r = document.querySelector(`#hoja.abierta input[name="${grupo}"][value="${val}"]`); if (!r) return;
+  r.checked = true; const t = r.closest('.plg'); if (t) t.querySelector('.plg-cab b').textContent = r.nextElementSibling.textContent;
+}
 function avisoCambio(txt, deshacer) { toast(txt, {accion: 'Deshacer', ms: 4000, alAccion: deshacer}); }
+/* Cada grupo de opciones muestra solo la activa; al tocarla se despliegan las demás (una lista abierta a la vez). */
+function plegarGrupos(menos) { document.querySelectorAll('#hojaBody .plg').forEach(g => { if (g === menos) return; g.querySelector('.opciones').hidden = true; g.querySelector('.plg-cab').setAttribute('aria-expanded', 'false'); }); }
 function abrirCapas() {
   const op = (grupo, val, txt, act) => `<label class="opcion"><input type="radio" name="${grupo}" value="${val}" ${act ? 'checked' : ''}><span>${txt}</span></label>`;
+  const plg = (id, grupo, tit, ops, cls = '') => `<div class="plg" id="${id}"><button type="button" class="plg-cab" aria-expanded="false" aria-controls="${id}Ops"><small>${tit}</small><b>${(ops.find(o => o[2]) || ops[0])[1]}</b>${ico('chevDown')}</button><div class="opciones ${cls}" id="${id}Ops" hidden>${ops.map(o => op(grupo, o[0], o[1], o[2])).join('')}</div></div>`;
   abrirHoja('Capas y herramientas', `
-    <h4>Mapa base</h4><div class="opciones" id="opBase">${op('base', 'claro', 'Calles', S.base === 'claro')}${op('base', 'satelite', 'Satélite', S.base === 'satelite')}${op('base', 'ninguno', 'Sin mapa', S.base === 'ninguno')}</div>
-    <h4>Al tocar el mapa, seleccionar</h4><div class="opciones col" id="opSel">${op('sel', 'lote', 'Lote completo', S.selModo !== 'tablon')}${op('sel', 'tablon', 'Tablón', S.selModo === 'tablon')}</div>
-    <h4>Colorear lotes por</h4><div class="opciones col" id="opColor">${Object.entries(TEMAS).filter(([k]) => temaVisible(k)).map(([k, t]) => op('color', k, t.t, S.colorear === k)).join('')}</div>
+    ${modoSelHtml()}
+    <div class="plgs">
+      ${plg('opBase', 'base', 'Mapa base', [['claro', 'Calles', S.base === 'claro'], ['satelite', 'Satélite', S.base === 'satelite'], ['ninguno', 'Sin mapa', S.base === 'ninguno']])}
+      ${plg('opSel', 'sel', 'Al tocar el mapa', [['lote', 'Lote completo', S.selModo !== 'tablon'], ['tablon', 'Tablón', S.selModo === 'tablon']], 'col')}
+      ${plg('opColor', 'color', 'Colorear lotes por', Object.entries(TEMAS).filter(([k]) => temaVisible(k)).map(([k, t]) => [k, t.t, S.colorear === k]), 'col')}
+    </div>
     <label class="interruptor"><input type="checkbox" id="opEtq" ${S.etiquetas ? 'checked' : ''}><span>Mostrar etiquetas (finca · lote · tablón según acercamiento)</span></label>
     <label class="interruptor"><input type="checkbox" id="opNc" ${S.etqNc ? 'checked' : ''}><span>Número de corte en las etiquetas (C6 = corte 6 · PL = plantilla)</span></label>
     <label class="interruptor"><input type="checkbox" id="opReg" ${S.verRegistros ? 'checked' : ''}><span>Mostrar en el mapa los hallazgos pendientes</span></label>
     <h4>Herramientas</h4>
     <div class="acciones"><button type="button" class="btn sec" onclick="cerrarHoja();medirIniciar('dist')">${ico('ruler')} Medir distancia</button><button type="button" class="btn sec" onclick="cerrarHoja();medirIniciar('area')">${ico('hexagon')} Medir área</button></div>
-    <div class="acciones"><button type="button" class="btn sec" onclick="VUELO.on ? pedirSalirVuelo() : activarVuelo(true)">${ico('heli')} ${VUELO.on ? 'Salir del modo vuelo' : 'Modo vuelo'}</button><button type="button" class="btn ter" onclick="prepararVuelo()">${ico('download')} Preparar vuelo (mapa sin señal)</button></div>
-    <div class="acciones"><button type="button" class="btn ter" onclick="cerrarHoja();soltarSeguimiento();map.fitBounds(capaLotes.getBounds(),margenes(20,20,10))">${ico('map')} Ver todos los lotes</button><button type="button" class="btn ter" onclick="guardarZonaOffline()">${ico('download')} Guardar esta zona sin señal</button></div>`);
+    <div class="acciones"><button type="button" class="btn ter" onclick="cerrarHoja();soltarSeguimiento();map.fitBounds(capaLotes.getBounds(),margenes(20,20,10))">${ico('map')} Ver todos los lotes</button><button type="button" class="btn ter" onclick="guardarZonaOffline()">${ico('download')} Guardar esta zona sin señal</button></div>`, 'hoja-capas');
+  document.querySelectorAll('#hojaBody .plg').forEach(g => {
+    const cab = g.querySelector('.plg-cab'), ops = g.querySelector('.opciones');
+    cab.addEventListener('click', () => {
+      const abrir = ops.hidden; plegarGrupos(abrir ? g : null); ops.hidden = !abrir; cab.setAttribute('aria-expanded', String(abrir));
+      if (abrir) { const r = ops.querySelector('input:checked'); if (r) r.focus({preventScroll: true}); ops.scrollIntoView({block: 'nearest'}); }
+    });
+    ops.addEventListener('change', e => { cab.querySelector('b').textContent = e.target.nextElementSibling.textContent; });
+  });
+  capaPorToque('opSel');
   capaPorToque('opBase'); capaPorToque('opColor');
   $('opBase').addEventListener('change', e => { const prev = S.base, val = e.target.value; setBase(val); cerrarSiToque(); avisoCambio('Mapa base: ' + BASES_TXT[val], () => { setBase(prev); marcarOpcion('base', prev); }); });
-  $('opSel').addEventListener('change', e => setSelModo(e.target.value));
+  $('opSel').addEventListener('change', e => { setSelModo(e.target.value); const t = _capaToque; _capaToque = false; if (t) plegarGrupos(); });
   $('opReg').addEventListener('change', e => { S.verRegistros = e.target.checked; guardarAjustes(); pintarRegistros(); });
   $('opColor').addEventListener('change', e => {
     const prev = S.colorear, prevF = temaFiltro, val = e.target.value; setColorear(val); cerrarSiToque();

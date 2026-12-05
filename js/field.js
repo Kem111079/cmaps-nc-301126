@@ -1388,7 +1388,7 @@ function renderAjustes() {
   const on = (id, fn) => { const e = $(id); if (e) e.addEventListener('change', fn); };
   on('ajTec', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
   on('ajEsc', e => cambiarEscenario(e.target.value));
-  on('ajGps', e => { S.gpsPerfil = e.target.value; guardarAjustes(); });
+  on('ajGps', e => { S.gpsPerfil = e.target.value; guardarAjustes(); pintarModo(); });
   on('ajTema', e => { S.tema = e.target.value; guardarAjustes(); aplicarTema(); capaLotes.setStyle(estiloFeat); pintarSeleccion(); });
   on('ajLetra', e => { S.letra = e.target.value; guardarAjustes(); aplicarTema(); if (selCod) renderCard(); pintarLeyenda(); }); // la tarjeta vuelve a medir su alto
   Object.keys(AYUDAS).forEach(id => on(id, e => { $(id + 'Ayuda').textContent = ayuda(id, e.target.value); }));
@@ -1529,7 +1529,7 @@ async function iniciar() {
     construirLotes(d.geo, d.metricas, d.cortes, d.renov, d.cosecha, d.inter); RESUMEN = recortarResumen(RESUMEN); construirIndice(); ajustarNav();
     try { if (localStorage.getItem('casur_alcance_aviso')) { localStorage.removeItem('casur_alcance_aviso'); const a = alcanceActivo(); setTimeout(() => toast(a ? `El administrador ajustó lo que puede ver: ${textoAlcance(a)}.` : 'El administrador le habilitó todas las zonas y fincas.', {fijo: true}), 1500); } } catch (_) {}
     initMap(); bindBusqueda();
-    $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); arrancarBrujula(); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); $('chipGps').addEventListener('click', abrirGps);
+    $('btnGps').addEventListener('click', gpsBoton); $('btnBrujula').addEventListener('click', alternarOrientacion); arrancarBrujula(); aplicarGiroCss(); pintarBrujula(); $('btnCapas').addEventListener('click', abrirCapas); iniciarModo(); $('chipGps').addEventListener('click', abrirGps);
     $('hojaX').addEventListener('click', () => pedirCerrarHoja()); $('hojaFondo').addEventListener('click', e => { if (!hojaRecien(e)) pedirCerrarHoja(); });
     $('hojaBody').addEventListener('click', e => { if (hojaRecien(e)) { e.stopPropagation(); e.preventDefault(); } }, true); // segundo toque de un doble toque
     $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'navAdmin') { abrirPanelUsuarios(); return; } mostrarTab(b.dataset.tab); });
@@ -1635,6 +1635,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Modo vuelo a dos toques', 'En el mapa, junto al botón de capas, hay un botón con el modo en que recorre el campo. Tóquelo y elija el helicóptero (vuelo), la camioneta (vehículo) o la persona (caminando). En vuelo, el panel muestra del lote que sobrevuela el área, las t/ha, las toneladas, el corte y cuándo se corta; al tocarlo se abre su ficha. La hoja de capas ahora muestra solo la opción activa de cada grupo.'],
   ['Calidad se evalúa desde el lote', 'Para evaluar, vaya al lote, tóquelo en el mapa y elija «Calidad» en su tarjeta. La evaluación solo se puede empezar con el teléfono dentro del lote, y cada estación queda con su ubicación. El formulario ahora va por pasos (Datos, Estaciones, Cierre), con un solo botón abajo que lleva a lo que sigue. La pestaña Calidad queda en tres vistas: Pendientes, Historial y Resumen.'],
   ['Avisos del administrador', 'El administrador puede enviar un aviso a un teléfono, a los que están en línea o a todos. Aparece arriba de la pantalla, con la app abierta, y queda ahí hasta tocar «Leído». Los avisos leídos se pueden volver a ver en Ajustes → Estado de la app → Avisos recibidos.'],
   ['Control de calidad con las fichas de CASUR', 'Calidad ahora trae las seis fichas de campo para digitar en el teléfono: siembra, resiembra, riego por gravedad, herbicida, fertilización mecanizada y despoblación. Se llena estación por estación, con GPS, y la app hace los cálculos (yemas por metro, lámina, aforo del vertedero, dosis, despoblación). Avisa cuando toca volver al lote por germinación, efectividad o calicatas. El Excel sale con un reporte ejecutivo y una hoja de datos base.'],

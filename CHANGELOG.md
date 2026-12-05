@@ -1,5 +1,17 @@
 # Cambios
 
+## V041226M · 05-dic-2026 · Modo vuelo a dos toques y hoja de capas más corta
+- Selector de modo en el mapa: junto al botón de capas hay un botón con el icono del modo actual. Al tocarlo se abre en tres iconos, sin texto: helicóptero (vuelo), camioneta (vehículo, el modo por defecto) y persona (caminando). Se elige uno y se vuelve a cerrar. El modo vuelo queda a dos toques, sin abrir ninguna hoja.
+  - Vehículo y caminando son los mismos perfiles de «Cómo recorre el campo» de Ajustes, y los dos sitios quedan sincronizados. «Punto fijo» sigue eligiéndose solo en Ajustes.
+  - Para pasar de vuelo a vehículo o caminando la app pide confirmar que termina el vuelo, y guarda el recorrido como antes.
+- Hoja «Capas y herramientas»:
+  - Arriba va el mismo selector de tres iconos, más grande. Solo el modo activo lleva su nombre, en una línea debajo. A su lado quedó «Preparar vuelo» (o «Aterrizar» si está en vuelo). Se quitaron los botones «Modo vuelo» y «Preparar vuelo» que estaban al final de la hoja.
+  - «Mapa base», «Al tocar el mapa» y «Colorear lotes por» muestran solo la opción activa. Al tocar el grupo se despliegan las demás; al elegir, se pliega. En un teléfono normal la hoja completa cabe sin desplazarse.
+- Modo vuelo, lote sobrevolado: además del código y la finca, muestra la variedad, el estado (Bien, Atención o Crítico) y una fila con el área, las t/ha estimadas, las toneladas, el número de corte con la edad y la fecha en que se corta. Al tocar el lote se abre su ficha.
+  - Los botones del panel de vuelo («Marcar», «Aterrizar» y el lote) ya no pierden el toque cuando el panel se redibuja con una lectura del GPS en ese instante.
+  - El aviso «Va a más de 80 km/h. ¿Está en vuelo?» ahora trae el botón «Activar».
+- Iconos nuevos: helicóptero más reconocible, camioneta y persona caminando.
+
 ## V041226L · 05-dic-2026 · Calidad: se evalúa dentro del lote, formulario por pasos
 - La evaluación se empieza desde el lote: se toca el lote en el mapa y su tarjeta trae la tira «Calidad», que abre la hoja de Calidad del lote (labor a evaluar, seguimientos que tocan y evaluaciones anteriores de ese lote). Ya no hay un campo libre para escribir el código del lote.
 - Cerca del lote (GPS): solo se puede empezar una evaluación, una estación, un punto o una muestra con el teléfono dentro del polígono del lote. Así cada estación queda con sus coordenadas, tomadas dentro del lote.
