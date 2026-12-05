@@ -1,5 +1,28 @@
 # Cambios
 
+## V041226J · 05-dic-2026 · Control de calidad con las fichas de campo de CASUR
+- Calidad trae las seis fichas de los formatos CS-CLA para digitar directo en el teléfono. Conservan la lógica del formato de papel, con un diseño pensado para el campo:
+  - Siembra (for-004) y Resiembra: yemas, esquejes, yemas dañadas por causa y tapado a 0, 5 y 10 m, estación por estación. La app calcula yemas viables por metro, % de daño y cumplimiento del tapado.
+  - Riego por gravedad (for-005): aforos de despacho y recepción, horas, área y regadores por muestra. Calcula la lámina aplicada, el agua que llega al lote y el área por regador.
+  - Herbicida manual (for-006): malezas por m² (gramínea, hoja ancha, ciperácea), orden de la mezcla, equipo de protección y dosis.
+  - Fertilización mecanizada (for-008): calibración en estático, evaluación dinámica con el área del GPS, eficiencia de cada salida, y profundidad y distancia del cincel.
+  - Despoblación (for-003): metros sin caña por muestra y % de despoblación.
+- Se llena una estación a la vez, con botones grandes para avanzar. Cada estación guarda su punto GPS. El resultado se va calculando mientras se digita y la casilla se pinta en verde o rojo según el parámetro.
+- Calculadoras dentro de la ficha:
+  - Aforo con vertedero: se digita el ancho y la carga y da los litros por segundo (la tabla del instructivo de riego).
+  - Área regada: largo × surcos × distancia entre surcos.
+  - Factor de fertilización: sale solo con la distancia entre surcos y el encallado (la tabla del instructivo), en kg o en lb.
+- Seguimientos: la misma evaluación recibe después la germinación a 30 y a 45–60 días, la efectividad del herbicida a 10 y 30 días y las calicatas del riego. La lista de Calidad avisa cuándo toca cada uno y cuáles están atrasados.
+- Parámetros: botón nuevo «Parámetros de calidad» con las metas de cada ficha. Los instructivos remiten a «los parámetros indicados por la gerencia agrícola», así que la app trae valores de partida para revisar. Cada evaluación guarda los parámetros con que se calificó; al cambiarlos se puede recalificar lo guardado o dejarlo igual.
+- La calificación no cambia: % de mediciones dentro del parámetro. Bueno desde 90 %, Regular de 75 a 89 %, Malo por debajo de 75 %.
+- Excel nuevo, en dos hojas:
+  - «Reporte»: informe ejecutivo con el logo, cifras del período, resumen por labor y por responsable, indicadores clave, lotes que requieren atención, seguimientos por hacer, las evaluaciones y los parámetros. Listo para imprimir, con encabezado repetido y número de página.
+  - «Datos base»: una fila por dato (fecha, lote, labor, responsable, etapa, sección, muestra, variable, valor, parámetro, cumple, latitud y longitud), con filtro, para tablas dinámicas.
+  - Cada evaluación tiene además su propio Excel (botón «Excel» al abrirla), con resultados, tablas por estación y líneas de firma.
+- Cosecha (corte manual y mecánico), madurante, preparación de suelo y control de malezas siguen con la lista de puntos de muestreo. Las evaluaciones guardadas con la versión anterior se siguen viendo y exportando.
+- La lámina de riego se calcula con 3,600 segundos por hora (1 L/m² = 1 mm). El formato de papel dice 36,000, que da diez veces más.
+- Pruebas nuevas: digitación de una ficha, cálculos contra los instructivos, seguimiento, parámetros y los dos Excel.
+
 ## V041226I · 05-dic-2026 · Auditoría, paquete 3: exactitud de los reportes y optimización
 - Meta y capacidad con fecha de vigencia:
   - Cada cambio de meta o de capacidad de un frente rige desde una fecha: la que elija el coordinador o el día en que lo hizo. Lo programado y la meta de los días anteriores ya no cambian.
