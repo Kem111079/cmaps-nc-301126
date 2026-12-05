@@ -551,6 +551,51 @@ async function suite(nav, disp, extra) {
   ok('Datos: solo se baja el archivo que cambió', p3.incremental, p3.incDet);
   ok('Polígonos simplificados: los 8,341 cargan con su recuadro', p3.poligonos, p3.polDet);
 
+  // Avisos del administrador: se envían desde el panel, llegan al teléfono, se marcan leídos y se pueden quitar (nube simulada)
+  await p.evaluate(() => {
+    const yo = idDispositivo(), t = ms => new Date(Date.now() - ms).toISOString(), base = {instalada: true, version: APP_VERSION, plataforma: 'Android', aperturas: 3, escenario: 'opt', alcance: null, cargo: ''};
+    const tels = [{id: yo, tecnico: 'Administrador', ultima: t(0), primera: t(9e8)}, {id: 'tel-ana-000000001', tecnico: 'Ana Téllez', ultima: t(6e4), primera: t(9e8)}, {id: 'tel-beto-00000001', tecnico: 'Beto Ruiz', ultima: t(3 * 864e5), primera: t(9e8)}, {id: 'tel-carla-0000001', tecnico: 'Carla Mena', ultima: t(0), primera: t(9e8), bloqueado: true}].map(x => Object.assign({}, base, x));
+    const N = window.__nube = {avisos: [], dest: [], n: 0, falla: false, sinV10: false, orig: window.nubeRpc, llam: []};
+    window.nubeRpc = async (fn, a) => {
+      N.llam.push(fn); if (N.falla) throw new Error('Failed to fetch');
+      if (/aviso/.test(fn) && N.sinV10) throw new Error('Could not find the function public.' + fn);
+      if (fn === 'panel_dispositivos') return tels; if (fn === 'panel_aperturas' || fn === 'panel_errores') return [];
+      if (fn === 'panel_avisos') return N.avisos.map(v => { const d = N.dest.filter(x => x.aviso === v.id); return Object.assign({}, v, {destinatarios: d.length, entregados: d.filter(x => x.ent).length, leidos: d.filter(x => x.leido).length, faltan: d.filter(x => !x.leido).map(x => tels.find(y => y.id === x.disp).tecnico).join(', ') || null}); }).reverse();
+      if (fn === 'admin_aviso_enviar') { const ids = a.p_ids.filter(i => tels.some(y => y.id === i && !y.bloqueado)); if (!a.p_texto.trim() || !ids.length) throw new Error('sin destinatarios'); const id = ++N.n; N.avisos.push({id, texto: a.p_texto.trim(), creado: new Date().toISOString()}); ids.forEach(i => N.dest.push({aviso: id, disp: i})); return ids.length; }
+      if (fn === 'admin_aviso_borrar') { N.avisos = N.avisos.filter(v => v.id !== a.p_aviso); N.dest = N.dest.filter(x => x.aviso !== a.p_aviso); return null; }
+      if (fn === 'avisos_leer') return N.dest.filter(x => x.disp === a.p_id && !x.leido).map(x => { x.ent = true; const v = N.avisos.find(y => y.id === x.aviso); return {id: v.id, texto: v.texto, creado: v.creado}; });
+      if (fn === 'avisos_leido') { let n = 0; N.dest.forEach(x => { if (x.disp === a.p_id && a.p_avisos.includes(x.aviso) && !x.leido) { x.leido = true; n++; } }); return n; }
+      return null;
+    };
+    localStorage.removeItem('casur_avisos'); _avSinV10 = false; localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); localStorage.setItem('casur_panel_clave', 'x'); abrirPanelUsuarios();
+  }); await espera(900);
+  ok('Avisos: el panel de Usuarios tiene «Enviar aviso», sin desborde', await p.evaluate(() => !!$('panAviso') && !!document.querySelector('#hojaBody .us-acc [data-acc=aviso]')) && await desborde('#hojaBody') <= 0);
+  await p.click('#panAviso'); await espera(900);
+  const av1 = await p.evaluate(() => ({chips: [...document.querySelectorAll('#avPara button')].map(b => b.textContent.trim() + (b.classList.contains('activo') ? '*' : '')).join('|'), max: $('avTexto').maxLength}));
+  ok('Avisos: se elige a quién va (en línea, todos o un teléfono); los suspendidos no entran', av1.chips === 'En línea ahora (1)*|Todos (2)|Solo este teléfono (prueba)' && av1.max === 300 && await desborde('#hojaBody') <= 0, av1.chips);
+  await p.click('#avPara button[data-p=yo]'); await p.fill('#avTexto', 'Reunión hoy a las 2 p. m. en el ingenio.\nTraer el informe de siembra.'); await p.click('#avEnviar'); await espera(900);
+  const av2 = await p.evaluate(async () => { const N = window.__nube, r = {dest: N.dest.map(x => x.disp === idDispositivo()).join(), panel: (document.querySelector('#hojaBody .panel-av') || {}).textContent || ''};
+    await avisosRevisar(); const el = $('avisoAdm'); r.tarjeta = el ? el.textContent : ''; r.ancho = el ? el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().top >= 0 : false; r.z = el ? Number(getComputedStyle(el).zIndex) > Number(getComputedStyle($('hoja')).zIndex) : false; return r; });
+  ok('Avisos: el enviado aparece en el panel con «leído por 0 de 1»', av2.dest === 'true' && /Reunión hoy/.test(av2.panel) && /leído por 0 de 1/.test(av2.panel) && /falta: Administrador/.test(av2.panel), av2.panel.replace(/\s+/g, ' ').slice(0, 120));
+  ok('Avisos: el teléfono lo muestra en una tarjeta por encima de todo, sin desborde', /Aviso del administrador/.test(av2.tarjeta) && /Traer el informe de siembra/.test(av2.tarjeta) && /Leído/.test(av2.tarjeta) && av2.ancho && av2.z, av2.tarjeta.replace(/\s+/g, ' ').slice(0, 80));
+  // Segundo aviso; el primero se marca leído sin conexión y se avisa a la nube después; el segundo lo quita el administrador
+  const av3 = await p.evaluate(async () => { const N = window.__nube, yo = idDispositivo(), r = {};
+    await nubeRpc('admin_aviso_enviar', {p_clave: 'x', p_ids: [yo, 'tel-ana-000000001', 'tel-carla-0000001'], p_texto: 'Segundo aviso'}); await avisosRevisar(); r.dos = /1 de 2/.test($('avisoAdm').textContent) && /Reunión hoy/.test($('avisoAdm').textContent);
+    N.falla = true; $('avisoLeido').click(); await new Promise(x => setTimeout(x, 150));
+    r.pasa = /Segundo aviso/.test($('avisoAdm').textContent) && !/de 2/.test($('avisoAdm').textContent); r.pend = avisosGuardados().filter(a => a.l && !a.e).length === 1 && !N.dest.find(x => x.aviso === 1).leido;
+    N.falla = false; await nubeRpc('admin_aviso_borrar', {p_clave: 'x', p_aviso: 2}); await avisosRevisar();
+    r.sube = N.dest.find(x => x.aviso === 1).leido === true && avisosGuardados().length === 1 && avisosGuardados()[0].e === 1; r.quita = !$('avisoAdm');
+    abrirAvisosRecibidos(); r.recibidos = document.querySelectorAll('#hojaBody .fila-us').length === 1 && /Reunión hoy/.test($('hojaBody').textContent);
+    cerrarHoja(); mostrarTab('ajustes'); ajSec = 'estado'; renderAjustes(); r.ajustes = /Avisos recibidos \(1\)/.test($('tabAjustes').textContent); ajSec = ''; renderAjustes();
+    return r; });
+  ok('Avisos: «Leído» pasa al siguiente y, sin conexión, se avisa a la nube después', av3.dos && av3.pasa && av3.pend && av3.sube, JSON.stringify(av3));
+  ok('Avisos: uno que el administrador quita deja de verse; los leídos quedan en Ajustes', av3.quita && av3.recibidos && av3.ajustes, JSON.stringify(av3));
+  const av4 = await p.evaluate(async () => { const N = window.__nube, r = {}; N.sinV10 = true; N.llam = [];
+    await avisosRevisar(); r.sin = _avSinV10 === true; await avisosRevisar(); r.noInsiste = N.llam.filter(f => f === 'avisos_leer').length === 1;
+    await abrirPanelUsuarios(); r.panel = !$('panAviso') && !document.querySelector('#hojaBody [data-acc=aviso]') && /supabase_v10_avisos\.sql/.test($('hojaBody').textContent);
+    window.nubeRpc = N.orig; delete window.__nube; _avSinV10 = false; localStorage.removeItem('casur_avisos'); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem('casur_panel_clave'); pintarAviso(); cerrarHoja(); ajustarNav(); mostrarTab('mapa'); return r; });
+  ok('Avisos: sin el script v10 la app no insiste y el panel dice qué falta', av4.sin && av4.noInsiste && av4.panel, JSON.stringify(av4));
+
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
