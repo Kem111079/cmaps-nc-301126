@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226M';
+const APP_VERSION = 'V041226N';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -379,8 +379,9 @@ function vibrar(ms = 60) { if (S.vibrar && navigator.vibrate && !(typeof VUELO !
 const AJUSTES_KEY = 'casur_maps_ajustes_v2';
 const S = Object.assign({
   tecnico: '', cargo: '', gpsPerfil: 'vehiculo', tema: 'campo', pantalla: true, vibrar: true,
-  colorear: 'ninguno', etiquetas: true, base: 'claro', selModo: 'lote', orientacion: 'rumbo', gpsAuto: true, verRegistros: true, letra: 'normal', tableroAbrir: false, giro: 'suave', etqNc: true, escenario: 'opt'
+  colorear: 'zona', etiquetas: true, base: 'claro', selModo: 'lote', orientacion: 'rumbo', gpsAuto: true, verRegistros: true, letra: 'normal', tableroAbrir: false, giro: 'suave', etqNc: true, escenario: 'opt'
 }, leerLS(AJUSTES_KEY, {}));
+if (!S.capaDef) { if (S.colorear === 'ninguno') S.colorear = 'zona'; S.capaDef = 1; } // V041226N: el mapa abre coloreado por zona; quien después elija «Sin color» lo conserva
 if (!('giro' in leerLS(AJUSTES_KEY, {})) && S.orientacion === 'norte') S.giro = 'sin'; // quien ya usaba norte arriba lo conserva
 S.orientacion = S.giro === 'sin' ? 'norte' : 'rumbo';
 function guardarAjustes() { escribirLS(AJUSTES_KEY, S); }

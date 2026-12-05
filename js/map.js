@@ -342,10 +342,11 @@ const pctTxt = p => p > 0 && p < 1 ? '< 1 %' : nf0.format(p) + ' %';
 const lotesTxt = n => n === 1 ? '1 lote' : nf0.format(n) + ' lotes';
 /* Detalle de una fila: número y unidad nunca se separan («132 lotes · 1,119 ha»); si no cabe, baja de línea en el « · ». */
 const leyDetalle = x => (x.n ? nbsp(lotesTxt(x.n)) + ' · ' : '') + nbsp(nf0.format(x.ha) + ' ha');
+/* En la leyenda solo se ofrecen las tres capas de uso diario (la activa queda resaltada); las demás se eligen en la hoja de capas. */
+const CAPAS_RAPIDAS = {zona: 'Zona', tchEst: 'TCH', renovacion: 'Renovación'};
 function capasRapidas() {
-  const orden = Object.keys(CAPA_CORTA).filter(k => TEMAS[k] && temaVisible(k) && k !== S.colorear && k !== capaAnterior);
-  const ant = capaAnterior && capaAnterior !== S.colorear && TEMAS[capaAnterior] ? [capaAnterior] : [];
-  return [...ant, ...orden].map(k => `<button type="button" data-capa="${k}" class="${k === capaAnterior ? 'ant' : ''}">${k === capaAnterior ? ico('swap') : ''}${esc(CAPA_CORTA[k])}</button>`).join('');
+  return Object.keys(CAPAS_RAPIDAS).filter(k => TEMAS[k]).map(k => `<button type="button" data-capa="${k}" class="${k === S.colorear ? 'ant' : ''}" aria-pressed="${k === S.colorear}">${CAPAS_RAPIDAS[k]}</button>`).join('') +
+    `<button type="button" class="mas" data-mas="1" aria-label="Más capas" title="Más capas">${ico('layers')}</button>`;
 }
 function pintarLeyenda() {
   const el = $('leyenda'); if (!el) return;
@@ -371,7 +372,7 @@ function pintarLeyenda() {
   el.querySelector('.ley-cab').onclick = leyAlternar;
   const q = el.querySelector('.ley-quitar'); if (q) q.onclick = () => filtrarClase(null);
   const ab = el.querySelector('.ley-ab'); if (ab) ab.onclick = () => cambiarCapaRapida(ab.dataset.capa);
-  el.querySelector('.ley-cuerpo').onclick = e => { const k = e.target.closest('button[data-capa]'); if (k) { cambiarCapaRapida(k.dataset.capa); return; } const a = e.target.closest('button[data-acc]'); if (a) { if (a.dataset.acc === 'enc') encuadrarFiltro(); else verListaFiltro(); return; } const b = e.target.closest('button[data-clase]'); if (!b) return; filtrarClase(temaFiltro === b.dataset.clase ? null : b.dataset.clase); };
+  el.querySelector('.ley-cuerpo').onclick = e => { if (e.target.closest('button[data-mas]')) { abrirCapas('opColor'); return; } const k = e.target.closest('button[data-capa]'); if (k) { cambiarCapaRapida(k.dataset.capa); return; } const a = e.target.closest('button[data-acc]'); if (a) { if (a.dataset.acc === 'enc') encuadrarFiltro(); else verListaFiltro(); return; } const b = e.target.closest('button[data-clase]'); if (!b) return; filtrarClase(temaFiltro === b.dataset.clase ? null : b.dataset.clase); };
   leyAncho(); if (antes !== leyPlegada || estabaOculta) etiquetasDebounce();
   if (!estabaOculta && antes !== leyPlegada && el.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     el.animate([{opacity: .3, transform: 'scale(.96)'}, {opacity: 1, transform: 'none'}], {duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)'});
@@ -869,7 +870,7 @@ function marcarOpcion(grupo, val) { // Deshacer con la hoja aún abierta
 function avisoCambio(txt, deshacer) { toast(txt, {accion: 'Deshacer', ms: 4000, alAccion: deshacer}); }
 /* Cada grupo de opciones muestra solo la activa; al tocarla se despliegan las demás (una lista abierta a la vez). */
 function plegarGrupos(menos) { document.querySelectorAll('#hojaBody .plg').forEach(g => { if (g === menos) return; g.querySelector('.opciones').hidden = true; g.querySelector('.plg-cab').setAttribute('aria-expanded', 'false'); }); }
-function abrirCapas() {
+function abrirCapas(grupo) {
   const op = (grupo, val, txt, act) => `<label class="opcion"><input type="radio" name="${grupo}" value="${val}" ${act ? 'checked' : ''}><span>${txt}</span></label>`;
   const plg = (id, grupo, tit, ops, cls = '') => `<div class="plg" id="${id}"><button type="button" class="plg-cab" aria-expanded="false" aria-controls="${id}Ops"><small>${tit}</small><b>${(ops.find(o => o[2]) || ops[0])[1]}</b>${ico('chevDown')}</button><div class="opciones ${cls}" id="${id}Ops" hidden>${ops.map(o => op(grupo, o[0], o[1], o[2])).join('')}</div></div>`;
   abrirHoja('Capas y herramientas', `
@@ -894,6 +895,7 @@ function abrirCapas() {
     ops.addEventListener('change', e => { cab.querySelector('b').textContent = e.target.nextElementSibling.textContent; });
   });
   capaPorToque('opSel');
+  if (typeof grupo === 'string' && $(grupo)) { const g = $(grupo); g.querySelector('.opciones').hidden = false; g.querySelector('.plg-cab').setAttribute('aria-expanded', 'true'); } // desde «Más» de la leyenda: la lista de capas ya abierta
   capaPorToque('opBase'); capaPorToque('opColor');
   $('opBase').addEventListener('change', e => { const prev = S.base, val = e.target.value; setBase(val); cerrarSiToque(); avisoCambio('Mapa base: ' + BASES_TXT[val], () => { setBase(prev); marcarOpcion('base', prev); }); });
   $('opSel').addEventListener('change', e => { setSelModo(e.target.value); const t = _capaToque; _capaToque = false; if (t) plegarGrupos(); });
