@@ -1635,6 +1635,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['El mapa abre por zona', 'El mapa ahora abre coloreado por zona. En la leyenda quedan solo tres capas para cambiar rápido: Zona, TCH y Renovación. Las demás están en el botón de capas que va al final de esa fila, que abre la lista completa.'],
   ['Modo vuelo a dos toques', 'En el mapa, junto al botón de capas, hay un botón con el modo en que recorre el campo. Tóquelo y elija el helicóptero (vuelo), la camioneta (vehículo) o la persona (caminando). En vuelo, el panel muestra del lote que sobrevuela el área, las t/ha, las toneladas, el corte y cuándo se corta; al tocarlo se abre su ficha. La hoja de capas ahora muestra solo la opción activa de cada grupo.'],
   ['Calidad se evalúa desde el lote', 'Para evaluar, vaya al lote, tóquelo en el mapa y elija «Calidad» en su tarjeta. La evaluación solo se puede empezar con el teléfono dentro del lote, y cada estación queda con su ubicación. El formulario ahora va por pasos (Datos, Estaciones, Cierre), con un solo botón abajo que lleva a lo que sigue. La pestaña Calidad queda en tres vistas: Pendientes, Historial y Resumen.'],
   ['Avisos del administrador', 'El administrador puede enviar un aviso a un teléfono, a los que están en línea o a todos. Aparece arriba de la pantalla, con la app abierta, y queda ahí hasta tocar «Leído». Los avisos leídos se pueden volver a ver en Ajustes → Estado de la app → Avisos recibidos.'],

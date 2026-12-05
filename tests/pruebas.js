@@ -42,7 +42,7 @@ async function abrir(nav, disp, extra = {}) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
-  await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false, tecnico: 'Prueba Automática'}, extra.ajustes || {}));
+  await p.addInitScript(a => { try { if (!sessionStorage.__a) { sessionStorage.__a = 1; localStorage.setItem('casur_maps_ajustes_v2', JSON.stringify(a)); } } catch (_) {} }, Object.assign({tableroAbrir: false, tecnico: 'Prueba Automática', colorear: 'ninguno', capaDef: 1}, extra.ajustes || {}));
   if (extra.fuente) await p.addInitScript(f => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = `body{font-family:${f}!important}`; document.head.appendChild(st); }), extra.fuente);
   if (extra.alcance) await p.addInitScript(x => { try { localStorage.setItem('casur_alcance', x); } catch (_) {} }, JSON.stringify(extra.alcance));
   await p.route(/openstreetmap|arcgisonline|supabase\.co/, r => r.abort()); // nunca escribir en la base real
@@ -55,7 +55,7 @@ async function suite(nav, disp, extra) {
   console.log(`\n■ ${extra.nombre}`);
   const {p, ctx, errs} = await abrir(nav, disp, extra);
   { // Registro obligatorio en un teléfono nuevo
-    const n = await abrir(nav, disp, Object.assign({}, extra, {ajustes: Object.assign({}, extra.ajustes, {tecnico: ''}), sinEsperar: true}));
+    const n = await abrir(nav, disp, Object.assign({}, extra, {ajustes: Object.assign({}, extra.ajustes, {tecnico: '', colorear: undefined, capaDef: undefined}), sinEsperar: true}));
     await n.p.waitForSelector('#registro', {timeout: 30000});
     ok('teléfono nuevo: pide el nombre antes de mostrar la app', await n.p.evaluate(() => !!document.getElementById('registro') && typeof LOTES === 'object' && !Object.keys(LOTES).length));
     await n.p.fill('#regNombre', 'Juan'); await n.p.click('#regForm button[type=submit]');
@@ -63,6 +63,8 @@ async function suite(nav, disp, extra) {
     await n.p.fill('#regNombre', 'Juan Pérez'); await n.p.click('#regForm button[type=submit]');
     await n.p.waitForFunction(() => document.getElementById('loader').hidden && !document.getElementById('registro'), null, {timeout: 60000});
     ok('registro: con nombre y apellido entra a la app', await n.p.evaluate(() => S.tecnico === 'Juan Pérez' && Object.keys(LOTES).length > 100));
+    ok('teléfono nuevo: el mapa abre coloreado por zona, con su leyenda', await n.p.evaluate(() => S.colorear === 'zona' && !$('leyenda').classList.contains('oculta') && temaLeyenda.length > 1));
+    ok('quien solo tenía «Sin color» pasa a Zona una vez; si lo vuelve a elegir, se respeta', await n.p.evaluate(() => { const k = 'casur_maps_ajustes_v2', a = JSON.parse(localStorage.getItem(k) || '{}'); setColorear('ninguno'); const b = JSON.parse(localStorage.getItem(k)); setColorear('zona'); return b.colorear === 'ninguno' && b.capaDef === 1 && a.colorear !== 'ninguno'; }));
     await n.ctx.close();
   }
   { // Teléfono limitado por el administrador a una zona y una finca de otra zona
@@ -407,6 +409,14 @@ async function suite(nav, disp, extra) {
   await p.evaluate(() => leyPlegar(true)); await espera(300);
   const ab = await p.evaluate(() => { setColorear('zona'); setColorear('tchEst'); leyPlegar(true); return !!document.querySelector('#leyenda .ley-ab'); });
   ok('leyenda plegada ofrece el botón ⇄', ab);
+  const rap = await p.evaluate(async () => { setColorear('variedad'); const cap = () => [...document.querySelectorAll('#leyenda .ley-capas button')].map(b => b.textContent.trim() + (b.classList.contains('ant') ? '*' : '')).join('|'), r = {otra: cap()};
+    document.querySelector('#leyenda .ley-capas [data-capa=zona]').click(); await new Promise(x => setTimeout(x, 200)); r.zona = cap(); r.capa = S.colorear;
+    document.querySelector('#leyenda .ley-capas [data-mas]').click(); await new Promise(x => setTimeout(x, 300));
+    r.hoja = $('hoja').classList.contains('abierta') && !document.querySelector('#opColor .opciones').hidden && [...document.querySelectorAll('#opColor .opcion')].length > 8; cerrarHoja(); return r; });
+  ok('leyenda: solo ofrece Zona, TCH y Renovación, más el acceso a las demás', rap.otra === 'Zona|TCH|Renovación|' && rap.zona === 'Zona*|TCH|Renovación|' && rap.capa === 'zona', rap.otra + ' → ' + rap.zona);
+  ok('leyenda: el botón de más capas abre la hoja con la lista desplegada', rap.hoja);
+  ok('leyenda: las capas rápidas se ven completas, sin desplazar', await p.evaluate(() => { setColorear('tchEst'); const c = document.querySelector('#leyenda .ley-capas'), r = c.getBoundingClientRect(); return c.scrollWidth - c.clientWidth <= 1 && [...c.children].every(b => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= r.right + 1 && b.scrollWidth <= b.clientWidth + 1; }); }));
+  await p.evaluate(() => leyPlegar(true)); await espera(200);
 
   // Tarjeta del lote
   await p.evaluate(() => seleccionarLote('104', {zoom: true, full: false})); await espera(900);

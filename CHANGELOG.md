@@ -1,5 +1,11 @@
 # Cambios
 
+## V041226N · 05-dic-2026 · El mapa abre por zona y la leyenda ofrece tres capas
+- El mapa abre coloreado por **Zona**. Aplica a los teléfonos nuevos y, una sola vez, a los que estaban en «Sin color». Quien después elija «Sin color» u otra capa la conserva.
+- La leyenda (el cuadro de la capa, que luego se pliega) ofrece arriba solo tres capas: Zona, TCH 26/27 y Renovación. La activa queda resaltada.
+  - El botón con el icono de capas, al final de esa fila, abre la hoja de capas con la lista «Colorear lotes por» ya desplegada, donde están las demás (plantillas y socas, semana de corte, riego, variedad, edad, destino y las de Cosecha y Calidad).
+  - Con la leyenda plegada sigue el botón ⇄ para volver a la capa anterior.
+
 ## V041226M · 05-dic-2026 · Modo vuelo a dos toques y hoja de capas más corta
 - Selector de modo en el mapa: junto al botón de capas hay un botón con el icono del modo actual. Al tocarlo se abre en tres iconos, sin texto: helicóptero (vuelo), camioneta (vehículo, el modo por defecto) y persona (caminando). Se elige uno y se vuelve a cerrar. El modo vuelo queda a dos toques, sin abrir ninguna hoja.
   - Vehículo y caminando son los mismos perfiles de «Cómo recorre el campo» de Ajustes, y los dos sitios quedan sincronizados. «Punto fijo» sigue eligiéndose solo en Ajustes.

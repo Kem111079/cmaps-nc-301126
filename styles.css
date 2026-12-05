@@ -579,7 +579,7 @@ body[data-tab=mapa] .toast{max-width:none}
 .fr-dato b.sube{color:var(--bien)}.fr-dato b.baja{color:var(--mal)}.fr-dato b.pronto{color:var(--acento)}
 .fr-dato small{font-size:calc(12px * var(--esc));color:var(--texto2);line-height:1.2}
 /* Cambio rápido de capa dentro de la leyenda */
-.ley-capas{display:flex;gap:6px;overflow-x:auto;padding:2px 8px 8px;margin:0 -2px 4px;border-bottom:1px solid var(--linea);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ley-capas{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px;margin:0 -2px 4px;border-bottom:1px solid var(--linea);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ley-capas::-webkit-scrollbar{display:none}
 .ley-capas button{flex:none;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto);font-weight:700;font-size:calc(13px * var(--esc));white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .ley-capas button.ant{background:var(--pri);color:var(--pri-t);border-color:var(--pri)}
@@ -588,6 +588,9 @@ body[data-tab=mapa] .toast{max-width:none}
 .ley-ab .ico{width:22px;height:22px}
 .ley-cuerpo .ley-capas button{width:auto;margin:0;background-image:none;background-color:var(--fondo);border:1px solid var(--linea);border-radius:999px;padding:0 12px;min-height:40px;gap:5px}
 .ley-cuerpo .ley-capas button.ant{background-color:var(--pri);color:var(--pri-t);border-color:var(--pri)}
+.ley-cuerpo .ley-capas button{padding:0 11px}
+.ley-cuerpo .ley-capas button.mas{width:40px;padding:0;justify-content:center;background-color:transparent;color:var(--azul)}
+.ley-cuerpo .ley-capas button.mas .ico{width:20px;height:20px}
 .ley-cuerpo .ley-acc button{width:auto;margin:0;background-image:none;border-radius:10px}
 .ley-cuerpo .ley-acc button+button{background-color:var(--fondo)}
 
