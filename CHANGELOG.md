@@ -19,6 +19,7 @@
   - «Reporte»: informe ejecutivo con el logo, cifras del período, resumen por labor y por responsable, indicadores clave, lotes que requieren atención, seguimientos por hacer, las evaluaciones y los parámetros. Listo para imprimir, con encabezado repetido y número de página.
   - «Datos base»: una fila por dato (fecha, lote, labor, responsable, etapa, sección, muestra, variable, valor, parámetro, cumple, latitud y longitud), con filtro, para tablas dinámicas.
   - Cada evaluación tiene además su propio Excel (botón «Excel» al abrirla), con resultados, tablas por estación y líneas de firma.
+  - El archivo va comprimido: un informe con 8 evaluaciones y 639 datos pesa 123 KB (sin comprimir pesaba 970 KB).
 - Cosecha (corte manual y mecánico), madurante, preparación de suelo y control de malezas siguen con la lista de puntos de muestreo. Las evaluaciones guardadas con la versión anterior se siguen viendo y exportando.
 - La lámina de riego se calcula con 3,600 segundos por hora (1 L/m² = 1 mm). El formato de papel dice 36,000, que da diez veces más.
 - Pruebas nuevas: digitación de una ficha, cálculos contra los instructivos, seguimiento, parámetros y los dos Excel.

@@ -6,7 +6,7 @@ const XF_PROPIOS = {'0': 1, '0.00': 2, '#,##0': 3, '#,##0.00': 4};
 /* Libro con formato libre. hoja: {nombre, cols: [anchos], filas: [{h: alto, c: [celda]}], congelar: n.º de filas fijas, filtro: [fila, col final, última fila],
    vertical, repetir: n.º de filas que se repiten al imprimir, logo: {w, h} en píxeles (va en A1)}.
    celda: null (columna vacía) o {v, s: estilo, span: columnas que une}. estilo: {b, i, sz, col, bg, fn, bd: lados «lrtb» (mayúscula = grueso), bdc, h, v, wrap, fmt, ind}. */
-function xlsxPro(hojas, logo) {
+async function xlsxPro(hojas, logo) {
   const enc = new TextEncoder(), ahora = new Date();
   const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
   const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], fmts = [], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], memo = new Map();
@@ -63,7 +63,7 @@ function xlsxPro(hojas, logo) {
     txt.push([`xl/drawings/drawing${k + 1}.xml`, `${cab}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>47625</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="CASUR"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${REL}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]); });
   const archivos = txt.map(([nombre, t]) => ({nombre, datos: enc.encode(t), fecha: ahora}));
   if (dib.length) archivos.push({nombre: 'xl/media/image1.png', datos: logo, fecha: ahora});
-  return new Blob([crearZip(archivos)], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  return new Blob([await crearZipComp(archivos)], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
 /* ── Piezas del reporte: una cuadrícula de 11 columnas (una ancha y diez angostas) ── */
@@ -243,7 +243,7 @@ async function calLogo() {
 /* Informe del período filtrado. soloLibro: devuelve el libro sin descargarlo (para el ZIP con fotos). */
 async function excelCalidad(soloLibro = false) {
   const es = calFiltradas(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
-  const libro = xlsxPro([calInformeGeneral(es), calHojaBase(es)], await calLogo());
+  const libro = await xlsxPro([calInformeGeneral(es), calHojaBase(es)], await calLogo());
   if (soloLibro) return {libro, es};
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.xlsx`, libro);
   if (es.length === calTodas().length) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); }
@@ -253,7 +253,7 @@ async function excelCalidad(soloLibro = false) {
 /* Una sola evaluación: su ficha lista para imprimir y firmar, y sus datos base. */
 async function excelEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e) return null;
-  const libro = xlsxPro([calInformeEval(e), calHojaBase([e])], await calLogo());
+  const libro = await xlsxPro([calInformeEval(e), calHojaBase([e])], await calLogo());
   descargarBlob(`calidad_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.cod).replace(/[^\w-]/g, '')}_${e.fecha}.xlsx`, libro);
   toast('Excel de la evaluación generado.', {tipo: 'bien'});
   return libro;

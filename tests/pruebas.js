@@ -4,7 +4,19 @@
    Sirve la app desde la carpeta del proyecto, bloquea los mapas de fondo y simula el GPS dentro de un lote.
    Sale con código 1 si alguna comprobación falla (para usarlo antes de publicar o en GitHub Actions). */
 const {chromium, devices} = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+/* Lee un ZIP (guardado o comprimido) y devuelve {nombre: Buffer}; revisa el CRC de cada archivo. */
+function leerZip(b) {
+  const out = {}; let i = b.length - 22; while (i >= 0 && b.readUInt32LE(i) !== 0x06054b50) i--; if (i < 0) return out;
+  let p = b.readUInt32LE(i + 16); const n = b.readUInt16LE(i + 10);
+  for (let k = 0; k < n && b.readUInt32LE(p) === 0x02014b50; k++) {
+    const met = b.readUInt16LE(p + 10), crc = b.readUInt32LE(p + 16), tc = b.readUInt32LE(p + 20), ln = b.readUInt16LE(p + 28), le = b.readUInt16LE(p + 30), lc = b.readUInt16LE(p + 32), off = b.readUInt32LE(p + 42), nom = b.toString('utf8', p + 46, p + 46 + ln);
+    const ini = off + 30 + b.readUInt16LE(off + 26) + b.readUInt16LE(off + 28), cru = b.subarray(ini, ini + tc), dat = met === 8 ? zlib.inflateRawSync(cru) : Buffer.from(cru);
+    if ((zlib.crc32 ? zlib.crc32(dat) : crc) === crc) out[nom] = dat;
+    p += 46 + ln + le + lc;
+  }
+  return out;
+}
 
 const RAIZ = path.resolve(__dirname, '..'), PUERTO = Number(process.env.PUERTO || 8899);
 const GPS = {latitude: 11.479563, longitude: -85.841067, accuracy: 6};
@@ -320,8 +332,10 @@ async function suite(nav, disp, extra) {
     return {hojas: [g.nombre, u.nombre, b.nombre].join('|'), general: /Resumen por labor/.test(txt(g)) && /Evaluaciones del período/.test(txt(g)), una: /Estaciones/.test(txt(u)) && /Germinación a 30/.test(txt(u)), base: b.filas.length, cols: b.cols.length, filtro: !!b.filtro}; }, fs1.id);
   ok('Excel de calidad: hoja de reporte y hoja de datos base', xl.hojas === 'Reporte|Reporte|Datos base' && xl.general && xl.una && xl.base > 40 && xl.cols === 21 && xl.filtro, JSON.stringify(xl));
   { const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}).catch(() => null), p.evaluate(id => excelEvalCal(id).then(() => 1), fs1.id)]);
-    let okx = false; if (dl) { const b = fs.readFileSync(await dl.path()); okx = b[0] === 0x50 && b[1] === 0x4b && /^calidad_siembra_1301_.*\.xlsx$/.test(dl.suggestedFilename()); }
-    ok('Excel de una evaluación', okx, dl ? dl.suggestedFilename() : 'sin descarga'); }
+    let okx = false, det = dl ? dl.suggestedFilename() : 'sin descarga';
+    if (dl) { const b = fs.readFileSync(await dl.path()), z = leerZip(b), wb = String(z['xl/workbook.xml'] || ''), h2 = String(z['xl/worksheets/sheet2.xml'] || ''), sinComp = Object.values(z).reduce((t, x) => t + x.length, 0);
+      okx = /^calidad_siembra_1301_.*\.xlsx$/.test(dl.suggestedFilename()) && /name="Reporte"/.test(wb) && /name="Datos base"/.test(wb) && /<autoFilter /.test(h2) && !!z['xl/media/image1.png'] && b.length < sinComp * .7; det += ` · ${b.length} bytes de ${sinComp} sin comprimir`; }
+    ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
   await p.evaluate(() => { cerrarHoja(); mostrarTab('mapa'); }); await espera(200);
