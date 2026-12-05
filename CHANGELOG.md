@@ -1,5 +1,20 @@
 # Cambios
 
+## V041226L · 05-dic-2026 · Calidad: se evalúa dentro del lote, formulario por pasos
+- La evaluación se empieza desde el lote: se toca el lote en el mapa y su tarjeta trae la tira «Calidad», que abre la hoja de Calidad del lote (labor a evaluar, seguimientos que tocan y evaluaciones anteriores de ese lote). Ya no hay un campo libre para escribir el código del lote.
+- Cerca del lote (GPS): solo se puede empezar una evaluación, una estación, un punto o una muestra con el teléfono dentro del polígono del lote. Así cada estación queda con sus coordenadas, tomadas dentro del lote.
+  - Se acepta el borde del lote con un margen igual a la precisión del GPS (entre 10 y 30 m). Con una precisión peor que ±50 m, o con una lectura de más de 30 segundos, no se puede anotar.
+  - La tarjeta, la hoja y el formulario dicen siempre dónde está: «En el lote», «En el borde», «A 240 m», «GPS ±80 m», «Sin señal GPS» o «GPS apagado» (con botón para activarlo).
+  - Con el teléfono quieto en una estación el GPS puede dejar de dar lecturas: con el formulario abierto, la app le pide una nueva cada pocos segundos para que la cerca no se cierre sola.
+  - Lo que ya se anotó se puede corregir en cualquier lugar (un número mal escrito, las observaciones, a quién se informó). Terminar y guardar también.
+  - Los seguimientos (germinación, efectividad, calicatas) también se anotan dentro del lote.
+  - El administrador puede probar el formulario desde fuera del lote: la app pide confirmarlo y la evaluación queda marcada «fuera del lote» en la lista, en el detalle y en el Excel.
+- Formulario por pasos: «Datos» → una pantalla por sección de la ficha (Estaciones, Mezcla, Protección, Dosis, Calibración…) → «Cierre». Arriba quedan fijos la labor, el lote y el estado del GPS; abajo, el resultado en vivo y un solo botón que dice a dónde lleva («Estación 4», «Cierre»).
+- Textos que se salían: los botones de opción («Liviano / Franco / Pesado», «Retoño / Pre-corte», «Bueno / Malo») ahora miden lo que mide su texto y bajan de fila si no caben. Los campos van de dos en dos (tres los cortos) con las casillas alineadas; el que lleva ayuda ocupa la fila completa. Las listas de comprobación (mezcla, equipo de protección) son filas con el nombre a la izquierda y la respuesta a la derecha. Los parámetros, una fila por meta.
+- Pestaña Calidad en tres vistas: «Pendientes» (evaluación en curso, seguimientos que tocan y aviso de datos sin exportar), «Historial» (evaluaciones, con filtro de labor y período) y «Resumen» (cifras, por labor, por responsable, Excel y parámetros). Si está dentro de un lote, la pestaña ofrece «Evaluar aquí».
+- En la tarjeta compacta, con Calidad activado, la tira de Calidad ocupa el lugar de la tira del histórico de TCH (que sigue en la tarjeta completa).
+- Corregido: la pregunta al guardar decía «estacións» en vez de «estaciones».
+
 ## V041226K · 05-dic-2026 · Avisos del administrador a los teléfonos
 - Panel de Usuarios: botón nuevo «Enviar aviso a los teléfonos». El aviso es de texto (hasta 300 letras) y va a quien se elija:
   - «En línea ahora»: los teléfonos con la app abierta en los últimos 5 minutos.

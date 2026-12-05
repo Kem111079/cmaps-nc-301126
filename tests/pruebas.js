@@ -275,31 +275,64 @@ async function suite(nav, disp, extra) {
     localStorage.removeItem('casur_admin_hasta'); ajustarNav(); return r; });
   ok('administrador: 7 botones con Usuarios, sin texto cortado', n7.n === '7' && n7.usu && !n7.corte.length, n7.corte.join(','));
   ok('barra de 6 botones sin texto cortado', await p.evaluate(() => [...document.querySelectorAll('#nav button:not([hidden]) span')].every(s => s.scrollWidth <= s.parentElement.clientWidth + 1)));
-  await p.evaluate(() => nuevaEvalCal('1301')); await espera(400);
-  await p.click('#calLabor button[data-v=cosecha]'); await espera(300);
+  // Calidad se evalúa desde el lote y con el teléfono dentro de él (cerca GPS). GPS simulado: en el centro del lote 1301 o a unos 110 km, fuera de todos los lotes.
+  const gpsCal = dentro => p.evaluate(d => { const c = centroideLote(LOTES['1301']), f = () => alPosicion({coords: {latitude: c[0] + (d ? 0 : 1), longitude: c[1], accuracy: 6, speed: 0, heading: null}, timestamp: Date.now()});
+    clearInterval(window.__gt); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); f(); window.__gt = setInterval(f, 2000); return calGeo('1301').est; }, dentro);
+  const sigPaso = async () => { await p.click('#tabCalidad .q-pie [data-nav="1"]'); await espera(200); };
+  const fuera0 = await gpsCal(false);
+  await p.evaluate(() => { mostrarTab('mapa'); seleccionarLote('1301'); }); await espera(500);
+  const tira = await p.evaluate(() => { const t = $('calTira'); return t ? t.querySelector('.q-gps').textContent : ''; });
+  await p.click('#calTira'); await espera(900);
+  const hojaF = await p.evaluate(() => ({tipos: document.querySelectorAll('#clCaja [data-tipo]').length, off: document.querySelectorAll('#clCaja [data-tipo].off').length, aviso: /dentro del lote/.test($('clCaja').textContent)}));
+  await p.click('#clCaja [data-tipo=siembra]'); await espera(400);
+  ok('Cerca del lote: fuera no se puede empezar una evaluación', fuera0 === 'fuera' && /^A \d/.test(tira) && hojaF.tipos === 8 && hojaF.off === 8 && hojaF.aviso && await p.evaluate(() => !calB && document.body.dataset.tab === 'mapa'), JSON.stringify({fuera0, tira, hojaF}));
+  await p.evaluate(() => { localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4)); pintarCalLote(); }); await p.click('#clCaja [data-tipo=siembra]'); await espera(400);
+  { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(400); } }
+  ok('Cerca del lote: el administrador puede probar desde fuera y queda marcado', await p.evaluate(() => { const r = !!calB && calB.libre === true && document.body.dataset.tab === 'calidad' && !document.querySelector('#tabCalidad .q-bloq') && /Prueba/.test(document.querySelector('#tabCalidad .q-gps').textContent);
+    calB = null; calGuardarBor(); calVista = 'lista'; localStorage.removeItem('casur_admin_hasta'); renderCalidad(); return r; }));
+  ok('Calidad: sin evaluaciones explica cómo se evalúa y no ofrece un lote libre', await p.evaluate(() => !!document.querySelector('#tabCalidad .q-guia') && !$('calLote') && !$('calNueva') && !!$('calMapa')));
+  const dentro0 = await gpsCal(true); await espera(200);
+  ok('Calidad: dentro del lote la pestaña ofrece evaluar ahí', dentro0 === 'dentro' && await p.evaluate(() => { const b = $('calAqui'); return !!b && b.dataset.cod === '1301'; }), dentro0);
+  await p.click('#calAqui'); await espera(900);
+  ok('Fichas: se eligen las seis fichas, cosecha y otras labores', await p.evaluate(() => ['siembra', 'resiembra', 'riego', 'herbicida', 'fert', 'despob', 'cosecha', 'otras'].every(k => document.querySelector(`#clCaja [data-tipo=${k}]:not(.off)`))));
+  ok('Hoja de Calidad del lote sin desborde lateral', await desborde('#hojaBody') <= 0);
+  await p.click('#clCaja [data-tipo=cosecha]'); await espera(300); await p.click('#clCaja [data-sub="cosecha|manual"]'); await espera(400);
+  await p.fill('#calContr', 'Frente prueba'); await p.fill('input[data-k=materia][data-s=u]', '2'); await p.click('.cal-op[data-k=quema] button[data-v=Buena]');
+  ok('Calidad: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  await sigPaso();
   const llenar = async vals => { for (const [k, v] of Object.entries(vals)) await p.fill(`.cal-act input[data-k=${k}]`, String(v)); };
   await llenar({perdidas: 1.2, tocon: 2, despunte: 8}); await p.click('#calPtGuardar'); await espera(300);
   await llenar({perdidas: 3, tocon: 2, despunte: 4}); await p.click('#calPtGuardar'); await espera(300);
-  await p.fill('input[data-k=materia][data-s=u]', '2'); await p.click('.cal-op[data-k=quema] button[data-v=Buena]');
   ok('Calidad: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
-  await p.fill('#calContr', 'Frente prueba'); await p.click('#calFin'); await espera(400);
+  await sigPaso(); await p.click('#calFin'); await espera(400);
   const conf = await p.$('.pregunta [data-r="1"]'); if (conf) { await conf.click(); await espera(400); }
-  const ev = await p.evaluate(() => { const a = calTodas(); return a.length === 1 ? {pct: a[0].pct, res: a[0].res, sub: a[0].sub, n: a[0].puntos.length, tot: a[0].tot} : null; });
-  ok('Calidad: evaluación guardada y calificada', ev && ev.sub === 'manual' && ev.n === 2 && ev.tot === 8 && ev.pct === 75 && ev.res === 'Regular', JSON.stringify(ev));
-  ok('Calidad: lista con resumen por labor', await p.evaluate(() => document.querySelectorAll('#tabCalidad .cal-fila').length === 1 && document.querySelectorAll('#tabCalidad .cal-g').length >= 2));
+  const ev = await p.evaluate(() => { const a = calTodas(); return a.length === 1 ? {pct: a[0].pct, res: a[0].res, sub: a[0].sub, n: a[0].puntos.length, tot: a[0].tot, gps: a[0].puntos.every(x => x.lat), fuera: !!a[0].fuera} : null; });
+  ok('Calidad: evaluación guardada y calificada, con cada punto ubicado', ev && ev.sub === 'manual' && ev.n === 2 && ev.tot === 8 && ev.pct === 75 && ev.res === 'Regular' && ev.gps && !ev.fuera, JSON.stringify(ev));
+  ok('Calidad: historial y resumen por labor', await p.evaluate(() => { const f = document.querySelectorAll('#tabCalidad .cal-fila').length; document.querySelector('#tabCalidad [data-vista=res]').click(); return f === 1 && document.querySelectorAll('#tabCalidad .cal-g').length >= 2; }));
   ok('Calidad: lista sin desborde lateral', await desborde('#tabCalidad') <= 0);
-  ok('Calidad: capa del mapa y tarjeta del lote', await p.evaluate(() => { mostrarTab('mapa'); setColorear('calidad'); const ley = temaLeyenda.some(x => x.txt === 'Calidad regular'); setColorear('ninguno'); seleccionarLote('1301'); cardFull = true; renderCard(); const t = /Control de calidad/.test(document.getElementById('card').textContent); cerrarCard(true); return ley && t; }));
-  // Fichas de calidad (formatos CASUR): digitar por estaciones, cálculos, seguimiento, parámetros y Excel
-  await p.evaluate(() => { mostrarTab('calidad'); nuevaEvalCal('1301'); }); await espera(400);
-  ok('Fichas: se eligen las seis fichas, cosecha y otras labores', await p.evaluate(() => ['siembra', 'resiembra', 'riego', 'herbicida', 'fert', 'despob', 'cosecha', 'otras'].every(k => document.querySelector(`#calLabor button[data-v=${k}]`))));
-  await p.click('#calLabor button[data-v=siembra]'); await espera(300);
+  ok('Calidad: capa del mapa y tira en la tarjeta del lote', await p.evaluate(() => { mostrarTab('mapa'); setColorear('calidad'); const ley = temaLeyenda.some(x => x.txt === 'Calidad regular'); setColorear('ninguno'); seleccionarLote('1301'); renderCard(); const t = $('calTira'), r = !!t && /Última: Cosecha/.test(t.textContent) && /En el lote/.test(t.textContent); cerrarCard(true); return ley && r; }));
+  // Fichas de calidad (formatos CASUR): digitar por pasos y estaciones, cálculos, seguimiento, parámetros y Excel
+  await p.evaluate(() => { mostrarTab('calidad'); abrirCalLote('1301'); }); await espera(900);
+  await p.click('#clCaja [data-tipo=siembra]'); await espera(400);
+  ok('Ficha de siembra: pasos Datos, Estaciones y Cierre', await p.evaluate(() => [...document.querySelectorAll('#tabCalidad .q-pasos button span')].map(x => x.textContent).join('|') === 'Datos|Estaciones|Cierre'));
+  ok('Ficha de siembra: ningún botón de opción corta su texto', await p.evaluate(() => { const bs = [...document.querySelectorAll('#tabCalidad .q-op button')]; return bs.length >= 5 && bs.every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth); }));
   await p.fill('#calContr', 'Supervisor prueba'); await p.click('.f-op[data-f=colocada] button[data-v="Sí"]');
+  ok('Ficha de siembra: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  await sigPaso();
   const estS = [[152, 60, 4, 2, 1, 0, 0, 5, 6, 7], [138, 55, 6, 1, 0, 2, 0, 6, 9, 5], [160, 62, 2, 0, 0, 0, 1, 5, 5, 6]], ksS = ['yemas', 'esq', 'dM', 'dE', 'dD', 'dL', 'dS', 't0', 't5', 't10'];
   for (let i = 0; i < estS.length; i++) {
     for (let k = 0; k < ksS.length; k++) await p.fill(`.f-card[data-sec=est] input[data-f=${ksS[k]}]`, String(estS[i][k]));
-    if (i < estS.length - 1) { await p.click('.f-card[data-sec=est] .f-nav .btn.sec'); await espera(150); }
+    if (i < estS.length - 1) await sigPaso();
   }
   ok('Ficha de siembra: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  // Fuera del lote no se empieza otra estación; las que ya tienen datos se pueden corregir
+  await gpsCal(false); await sigPaso();
+  const blq = await p.evaluate(() => { const c = document.querySelector('.f-card[data-sec=est]'), r = {n: c.querySelector('.f-card-t b').textContent, bloq: c.classList.contains('bloq'), aviso: !!c.querySelector('.q-bloq'), campos: [...c.querySelectorAll('input')].every(i => i.disabled), pil: document.querySelector('#tabCalidad .q-top .q-gps').textContent};
+    calIrEst('est', 0); r.vieja = [...document.querySelectorAll('.f-card[data-sec=est] input')].every(i => !i.disabled) && !document.querySelector('.f-card.bloq'); return r; });
+  ok('Cerca del lote: fuera no se empieza una estación, pero lo anotado se corrige', blq.n === 'Estación 4' && blq.bloq && blq.aviso && blq.campos && /^A \d/.test(blq.pil) && blq.vieja, JSON.stringify(blq));
+  await gpsCal(true); await espera(200);
+  ok('Cerca del lote: al volver al lote se puede seguir', await p.evaluate(() => { calIrEst('est', 3); const c = document.querySelector('.f-card[data-sec=est]'); return !c.classList.contains('bloq') && [...c.querySelectorAll('input')].every(i => !i.disabled) && document.querySelector('#tabCalidad .q-form').dataset.bloq === '0'; }));
+  await p.click('#tabCalidad .q-pasos button[data-paso="2"]'); await espera(250);
   ok('Ficha de siembra: el resultado se calcula mientras se digita', await p.evaluate(() => /94 %|93[.,]\d+ %/.test($('calRes').textContent)), await p.evaluate(() => $('calRes').textContent.slice(0, 80)));
   await p.click('#calFin'); await espera(400);
   { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(400); } }
@@ -310,13 +343,15 @@ async function suite(nav, disp, extra) {
   const cerca = (a, b, t = .006) => typeof a === 'number' && Math.abs(a - b) <= t;
   ok('Fichas: vertedero, factor de fertilización y lámina como en los instructivos', cerca(calc.v1, 3.10) && cerca(calc.v2, 46.71) && cerca(calc.f2, .4454, .0001) && cerca(calc.fp, .7873, .0001) && cerca(calc.f4, .5039, .0001) && cerca(calc.lam, 80.43, .01) && calc.noche === 6.5 && cerca(calc.ef, 80.58, .01), JSON.stringify(calc));
   // Seguimiento: la germinación a 30 días toca cuando la siembra cumple los días
-  const sg0 = await p.evaluate(id => { const a = calTodas(), e = a.find(x => x.id === id), antes = fichaSegs(e).map(x => x.estado).join(','); const d = new Date(); d.setDate(d.getDate() - 30); e.fecha = fechaLocalTxt(d); calGuardarTodas(a); renderCalidad();
+  const sg0 = await p.evaluate(id => { const a = calTodas(), e = a.find(x => x.id === id), antes = fichaSegs(e).map(x => x.estado).join(','); const d = new Date(); d.setDate(d.getDate() - 30); e.fecha = fechaLocalTxt(d); calGuardarTodas(a); calTabV = 'pend'; renderCalidad();
     return {antes, toca: fichaSegs(e).map(x => x.estado).join(','), fila: !!document.querySelector(`#tabCalidad [data-seg="${id}|g30"]`)}; }, fs1.id); await espera(300);
   ok('Seguimiento: aparece en la lista cuando toca', sg0.antes === 'espera,espera' && /^toca,espera$/.test(sg0.toca) && sg0.fila, JSON.stringify(sg0));
-  await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400);
-  for (const [i, g] of [110, 95, 120].entries()) { await p.fill('.f-card[data-sec=est] input[data-f=germ]', String(g)); await p.fill('.f-card[data-sec=est] input[data-f=hijos]', '4'); if (i < 2) { await p.click('.f-card[data-sec=est] .f-nav .btn.sec'); await espera(150); } }
+  await gpsCal(false); await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400);
+  ok('Seguimiento: fuera del lote no se anota', await p.evaluate(() => !calB && !document.querySelector('#tabCalidad .q-form')));
+  await gpsCal(true); await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400); await sigPaso();
+  for (const [i, g] of [110, 95, 120].entries()) { await p.fill('.f-card[data-sec=est] input[data-f=germ]', String(g)); await p.fill('.f-card[data-sec=est] input[data-f=hijos]', '4'); if (i < 2) await sigPaso(); }
   ok('Seguimiento: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
-  await p.click('#calFin'); await espera(400);
+  await sigPaso(); await p.click('#calFin'); await espera(400);
   { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(400); } }
   const sg1 = await p.evaluate(id => { const e = calTodas().find(x => x.id === id), g = fichaRes(e).ind.find(x => /Germinación a 30/.test(x.t)); return {seg: !!(e.seg && e.seg.g30), est: fichaSegs(e)[0].estado, val: g ? g.val : null, n: g ? g.n : 0, ok: g ? g.ok : 0, tot: e.tot, fila: !!document.querySelector(`#tabCalidad [data-seg="${id}|g30"]`)}; }, fs1.id);
   ok('Seguimiento: guardado en la misma evaluación y calificado', sg1.seg && sg1.est === 'hecho' && sg1.n === 3 && sg1.ok === 3 && cerca(sg1.val, 72.22, .01) && sg1.tot === 19 && !sg1.fila, JSON.stringify(sg1));
@@ -338,7 +373,7 @@ async function suite(nav, disp, extra) {
     ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
-  await p.evaluate(() => { cerrarHoja(); mostrarTab('mapa'); }); await espera(200);
+  await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
   await p.evaluate(() => { mostrarTab('mas'); verMas('panorama'); }); await espera(400);

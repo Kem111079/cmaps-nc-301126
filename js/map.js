@@ -706,6 +706,7 @@ function renderCard() {
       ${cifrasLote(l, edad)}
     </div>
     ${histTira(l.cod)}
+    ${typeof calidadLoteHtml === 'function' && !(typeof VUELO !== 'undefined' && VUELO.on) ? calidadLoteHtml(l) : ''}
     <div class="acciones">
       ${typeof VUELO !== 'undefined' && VUELO.on ? `<button type="button" class="btn pri" onclick="marcarDesdeAire(selCod)">${ico('heli')} Marcar desde el aire</button>` : `<button type="button" class="btn pri" onclick="abrirRegistro(selCod)">${ico('plus')} Registrar hallazgo</button>`}
       <button type="button" class="btn ter" onclick="cardAlternar()">${cardFull ? 'Menos ' + ico('chevDown') : 'Más ' + ico('chevUp')}</button>
@@ -713,7 +714,7 @@ function renderCard() {
     <div class="solo-full">
       <div class="nota est-${sem.cls === 'bien' ? 'bien' : sem.cls}"><b>${esc(sem.txt)}:</b> ${sem.motivos.map(esc).join(' · ')}${st.det && st.cls !== 'bien' ? `<br><small>Zafra anterior: ${esc(st.det)}</small>` : ''}</div>
       ${validar ? `<div class="nota est-medio">${ico('alert')} Dato a validar: el ${tchTit()} es ${nfTch.format(l.tchEst)} t/ha y su ${l.histProm !== null ? 'promedio histórico' : 'TCH de la zafra anterior'} es ${nfTch.format(refHistorica(l))} t/ha. Parece un valor provisional: confírmelo con el aforo antes de usarlo. Se mantiene en todos los totales.</div>` : ''}
-      ${cosechaLoteHtml(l)}${typeof calidadLoteHtml === 'function' ? calidadLoteHtml(l) : ''}${interLoteHtml(l)}
+      ${cosechaLoteHtml(l)}${interLoteHtml(l)}
       <div class="kvs">
         ${tab ? kv('Tablón', pt.Tablon) + kv('Área del tablón', `${nfHaTab.format(aT)} ha · ${nfHaTab.format(aT / 0.704225)} mz`) + kv('Parte del lote', l.areaShape ? nf0.format(aT / l.areaShape * 100) + ' % de ' + nfHaLote.format(l.areaShape) + ' ha' : '') + kv('Centro del tablón', c ? `${c[0].toFixed(5)}, ${c[1].toFixed(5)}` : '') : selToque ? kv('Tablón tocado', pt.Tablon) : ''}
         ${kv('Área del lote', l.areaAforo > 0 ? `${fmtHaLote(l.areaAforo)} · ${l.conAforo ? 'aforo 26/27' : 'área registrada (sin aforo 26/27)'}` : l.areaShape > 0 ? `${fmtHaLote(l.areaShape)} · medida en el mapa (sin área de aforo)` : '')}

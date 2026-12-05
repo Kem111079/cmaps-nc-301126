@@ -226,6 +226,7 @@ function alPosicion(pos) {
   visitaPunto(cands);
   if (typeof revisarDestino === 'function') revisarDestino(); // el lote elegido a mano en la Bitácora caduca al entrar a otro lote
   pintarGpsChip(); pintarGpsBtn(); revisarGpsVisita();
+  if (typeof calGeoTick === 'function') calGeoTick(); // Calidad: dentro o fuera del lote
 }
 
 /* Devuelve los lotes cercanos (uno por código). Confirma el lote solo con precisión suficiente y lecturas estables. */

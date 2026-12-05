@@ -3,6 +3,7 @@
    Fertilización mecanizada (008) y Despoblación (014). Cada ficha conserva la lógica del formato de papel
    (estaciones o muestras, fórmulas y evaluaciones de seguimiento), pero el evaluador solo digita lo que mide:
    los totales, promedios y porcentajes se calculan solos y se comparan con los parámetros de la gerencia agrícola.
+   En el formulario cada sección es un paso («c» es su nombre corto); las de datos generales («cab» o «junto») van en el primero.
    Datos de una ficha: cab {campo: valor} · est {sección: [{v: {campo: valor}, lat, lng, acc}]} · seg {seguimiento: {fecha, cab, est}}. */
 const CAL_PAR_KEY = 'casur_calidad_param';
 const calNum = x => { if (x === '' || x === null || x === undefined) return null; const n = Number(String(x).replace(',', '.')); return isFinite(n) ? n : null; };
@@ -196,7 +197,7 @@ const fichaSiembra = re => ({
     {k: 'cab', tipo: 'campos', t: re ? 'Datos de la resiembra' : 'Datos de la siembra', campos: [
       {k: 'origen', t: 'Lote de origen de la semilla', tipo: 'lote', ayuda: 'Hacienda y suerte donde se cortó la semilla.'}, cNum('diasCorte', re ? 'Días entre corte de semilla y resiembra' : 'Días entre corte de semilla y siembra', 'días'), cSuelo,
       {k: 'colocada', t: 'Semilla bien colocada en el surco', tipo: 'opc', ops: ['Sí', 'No'], meta: 'Sí'}].concat(re ? [] : [cNum('largo', 'Largo de cada estación', 'm', {def: 10})])},
-    {k: 'est', tipo: 'est', t: 'Estaciones de muestreo', uno: 'Estación', n: 10, grupos: gSiembra(re),
+    {k: 'est', tipo: 'est', t: 'Estaciones de muestreo', c: 'Estaciones', uno: 'Estación', n: 10, grupos: gSiembra(re),
       deriv: (r, e, i, P) => { const y = fV(r, 'yemas'), m = re ? fV(r, 'dist') : calNum((e.cab || {}).largo) || 10, d = y !== null ? Math.min(sDan(r), y) : 0, ts = ['t0', 't5', 't10'].map(k => fV(r, k)).filter(x => x !== null);
         return [y !== null && m > 0 ? `${nf.format(calRed((y - d) / m))} yemas viables/m` : '', y > 0 ? `${nf0.format(d / y * 100)} % dañadas` : '', ts.length ? `tapado: ${ts.filter(x => fEn(x, P.tapMin, P.tapMax) !== false).length} de ${ts.length} en rango` : ''].filter(Boolean).join(' · '); }}],
   segs: [segGerm('g30', 'Germinación a 30 días', 30), segGerm('g60', 'Germinación a 45–60 días', 45, 60)],
@@ -219,13 +220,13 @@ const FICHAS = {
     metodo: '6 estaciones al azar de 1 m². En cada una: malezas por tipo y caña en 1 m lineal. La efectividad se evalúa en las mismas estaciones a los 10 y 30 días.',
     secs: [
       {k: 'cab', tipo: 'campos', t: 'Datos de la aplicación', campos: [{k: 'tipoH', t: 'Tipo de herbicida', tipo: 'txt', ops: ['Preemergente', 'Postemergente']}, cSuelo]},
-      {k: 'alt', tipo: 'campos', t: 'Altura de la maleza', cls: 'c3', campos: [cNum('altG', 'Gramínea', 'cm'), cNum('altH', 'Hoja ancha', 'cm'), cNum('altC', 'Cyperácea', 'cm')]},
-      {k: 'est', tipo: 'est', t: 'Estaciones de 1 m²', uno: 'Estación', n: 6, grupos: [
+      {k: 'alt', tipo: 'campos', t: 'Altura de la maleza', junto: true, cls: 'c3', campos: [cNum('altG', 'Gramínea', 'cm'), cNum('altH', 'Hoja ancha', 'cm'), cNum('altC', 'Cyperácea', 'cm')]},
+      {k: 'est', tipo: 'est', t: 'Estaciones de 1 m²', c: 'Estaciones', uno: 'Estación', n: 6, grupos: [
         {t: 'Malezas en 1 m² (cantidad y si está florecida)', cls: 'par', campos: MALEZAS.flatMap(([k, t]) => [cNum(k, t), {k: k + 'F', t: 'Florecida', tipo: 'opc', ops: ['Sí', 'No'], mini: true}])},
         {t: 'Caña', campos: [cNum('cana', 'Tallos de caña en 1 m lineal')]}]},
-      {k: 'mez', tipo: 'campos', t: 'Orden de preparación de la mezcla', todo: 'Bueno', campos: H_MEZCLA.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Bueno', 'Malo'], meta: 'Bueno'}))},
-      {k: 'epp', tipo: 'campos', t: 'Equipo de protección personal', todo: 'Sí', nota: 'Si falta algún equipo, tome una foto como evidencia.', campos: H_EPP.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Sí', 'No'], meta: 'Sí'}))},
-      {k: 'dos', tipo: 'campos', t: 'Dosis por hectárea', cls: 'c2', campos: H_DOSIS.map(([k, t]) => cNum(k, t, '/ha')).concat([{k: 'dOtros', t: 'Otros productos y su dosis', tipo: 'txt', ancho: true}])}],
+      {k: 'mez', tipo: 'campos', t: 'Orden de preparación de la mezcla', c: 'Mezcla', todo: 'Bueno', campos: H_MEZCLA.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Bueno', 'Malo'], meta: 'Bueno'}))},
+      {k: 'epp', tipo: 'campos', t: 'Equipo de protección personal', c: 'Protección', todo: 'Sí', nota: 'Si falta algún equipo, tome una foto como evidencia.', campos: H_EPP.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Sí', 'No'], meta: 'Sí'}))},
+      {k: 'dos', tipo: 'campos', t: 'Dosis por hectárea', c: 'Dosis', cls: 'c2', campos: H_DOSIS.map(([k, t]) => cNum(k, t, '/ha')).concat([{k: 'dOtros', t: 'Otros productos y su dosis', tipo: 'txt', ancho: true}])}],
     segs: ['s10', 's30'].map((k, i) => ({k, t: `Efectividad a ${i ? 30 : 10} días`, dias: i ? 30 : 10, tol: 3, secs: [
       {k: 'est', tipo: 'est', t: 'Estaciones', uno: 'Estación', base: 'est', ref: r => 'al aplicar: ' + MALEZAS.map(([q, t]) => `${t} ${fV(r, q) === null ? '—' : nf0.format(fV(r, q))}`).join(' · ') + (fV(r, 'cana') !== null ? ` · caña ${nf0.format(fV(r, 'cana'))}` : ''),
         grupos: [{t: 'Malezas que quedaron vivas', pre: 'Vivas', campos: MALEZAS.map(([q, t]) => cNum(q, t))}, {t: 'Daño al cultivo', campos: [cNum('canaD', 'Tallos de caña dañados')]}]}]})),
@@ -234,14 +235,14 @@ const FICHAS = {
     metodo: '3 puntos de 100 m (a 20 m de la cabecera): se mide el tiempo, se descarga en estático ese mismo tiempo y se pesa cada salida. 10 muestras de profundidad por cincel.',
     secs: [
       {k: 'cab', tipo: 'campos', t: 'Datos de la aplicación', cls: 'c2', campos: [{k: 'tractor', t: 'Código del tractor', tipo: 'txt'}, {k: 'fert', t: 'Fertilizante aplicado', tipo: 'txt'}, cNum('plan', 'Plan', 'qq/ha'), cNum('vel', 'Velocidad', 'km/h'), cNum('rpm', 'RPM'), Object.assign({}, cSuelo, {ancho: true})]},
-      {k: 'cal', tipo: 'campos', t: 'Calibración en estático', cls: 'c2', campos: [
+      {k: 'cal', tipo: 'campos', t: 'Calibración en estático', c: 'Calibración', cls: 'c2', campos: [
         {k: 'unidad', t: 'La balanza pesa en', tipo: 'opc', ops: ['kg', 'lb'], def: 'kg', ancho: true}, cNum('distEval', 'Distancia evaluada', 'm', {def: 100}), cNum('tiempo', 'Tiempo en recorrerla', 's'),
         cNum('sacos', 'Peso de los 4 sacos vacíos', ''), cNum('surco', 'Distancia entre surcos', 'm', {ops: ['1.40', '1.65', '1.75']}),
         {k: 'encalle', t: 'Encallado', tipo: 'opc', ops: Object.keys(FERT_ENC), ancho: true, ayuda: 'Caña planta = sin residuos.'}, cNum('factor', 'Factor a utilizar', '', {ancho: true, auto: c => fertFactorAuto(c), ayuda: 'Se calcula con la distancia entre surcos y el encallado. Escríbalo solo si usa otro.'})]},
-      {k: 'estat', tipo: 'est', t: 'Descarga en estático', uno: 'Muestra', n: 3, grupos: [{t: 'Peso de cada salida, de izquierda a derecha', cls: 'c2', campos: [cNum('s1', 'Tolva 1 · salida 1'), cNum('s2', 'Tolva 1 · salida 2'), cNum('s3', 'Tolva 2 · salida 1'), cNum('s4', 'Tolva 2 · salida 2')]}],
+      {k: 'estat', tipo: 'est', t: 'Descarga en estático', c: 'Estático', uno: 'Muestra', n: 3, grupos: [{t: 'Peso de cada salida, de izquierda a derecha', cls: 'c2', campos: [cNum('s1', 'Tolva 1 · salida 1'), cNum('s2', 'Tolva 1 · salida 2'), cNum('s3', 'Tolva 2 · salida 1'), cNum('s4', 'Tolva 2 · salida 2')]}],
         deriv: (r, e) => { const m = fertMuestra(r, e.cab || {}), u = (e.cab || {}).unidad || 'kg'; return m ? `Total ${nf.format(calRed(m.total))} ${u}` + (m.qq !== null ? ` · ${nf.format(calRed(m.qq))} qq/ha` : fertFactor(e.cab || {}) ? '' : ' · falta el factor') : ''; }},
-      {k: 'din', tipo: 'campos', t: 'Evaluación dinámica', cls: 'c2', campos: [cNum('haApl', 'Área aplicada (con GPS)', 'ha'), cNum('qqApl', 'Fertilizante aplicado', 'qq')]},
-      {k: 'prof', tipo: 'est', t: 'Profundidad de trabajo', uno: 'Muestra', n: 10, grupos: [1, 2].map(t => ({t: `Tolva ${t}`, pre: `Tolva ${t}`, cls: 'c2', campos: ['a', 'b'].flatMap(x => [cNum(`t${t}${x}`, `Cincel ${x.toUpperCase()} · profundidad`, 'cm', {par: ['profMin', 'profMax']}), cNum(`t${t}${x}d`, `Cincel ${x.toUpperCase()} · distancia al surco`, 'cm', {par: ['distMin', 'distMax']})])}))}],
+      {k: 'din', tipo: 'campos', t: 'Evaluación dinámica', c: 'Dinámica', cls: 'c2', campos: [cNum('haApl', 'Área aplicada (con GPS)', 'ha'), cNum('qqApl', 'Fertilizante aplicado', 'qq')]},
+      {k: 'prof', tipo: 'est', t: 'Profundidad de trabajo', c: 'Profundidad', uno: 'Muestra', n: 10, grupos: [1, 2].map(t => ({t: `Tolva ${t}`, pre: `Tolva ${t}`, cls: 'c2', campos: ['a', 'b'].flatMap(x => [cNum(`t${t}${x}`, `Cincel ${x.toUpperCase()} · profundidad`, 'cm', {par: ['profMin', 'profMax']}), cNum(`t${t}${x}d`, `Cincel ${x.toUpperCase()} · distancia al surco`, 'cm', {par: ['distMin', 'distMax']})])}))}],
     segs: [], calc: calcFert},
   despob: {cod: 'CS-CLA-for-014', t: 'Despoblación', ico: 'sparse', resp: 'Responsable de la finca',
     metodo: '4 muestras al azar de 100 m de surco por hectárea, empezando en la cabecera. En cada una se suman los metros de los espacios vacíos de 1 m o más.',
@@ -249,7 +250,7 @@ const FICHAS = {
       {k: 'cab', tipo: 'campos', t: 'Datos de la evaluación', cls: 'c2', campos: [
         {k: 'nEval', t: 'Evaluación', tipo: 'opc', ops: ['1.ª · 20 días', '2.ª · 150–160 días'], ancho: true, ayuda: 'La primera, 20 días después del corte (± 3). La segunda, entre 150 y 160 días.'},
         {k: 'fCorte', t: 'Fecha del último corte', tipo: 'fecha', lote: l => l.fCorte}, cNum('area', 'Área', 'ha', {lote: l => l.areaAforo || l.areaShape}), Object.assign({}, cSuelo, {ancho: true})]},
-      {k: 'mue', tipo: 'est', modo: 'rapido', t: 'Muestras de 100 m', uno: 'Muestra', max: 100, n: e => { const a = calNum((e.cab || {}).area); return a > 0 ? Math.min(100, Math.ceil(a * 4)) : 4; },
+      {k: 'mue', tipo: 'est', modo: 'rapido', t: 'Muestras de 100 m', c: 'Muestras', uno: 'Muestra', max: 100, n: e => { const a = calNum((e.cab || {}).area); return a > 0 ? Math.min(100, Math.ceil(a * 4)) : 4; },
         grupos: [{campos: [cNum('v', 'Metros vacíos en la muestra', 'm')]}]}],
     segs: [], calc: calcDespob}
 };

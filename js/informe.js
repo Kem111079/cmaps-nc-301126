@@ -189,7 +189,8 @@ function calInformeEval(e) {
     rpTabla(filas, heads, calPorVariable(e).filter(x => x.n).map(x => { const est = x.ok === x.n ? 'Cumple' : x.ok / x.n >= .75 ? 'Parcial' : 'No cumple'; return [{v: x.v.t, s: {b: 1, sz: 9.5}}, {v: x.val, s: {b: 1, col: rpCol(est)[0]}}, {v: metaTxt(x.v), s: {sz: 9}}, {v: x.n}, {v: x.ok}, {v: est, s: rpChip(est)}]; }));
     if (porPunto.length && (e.puntos || []).length) rpEstaciones(filas, {t: 'Puntos de muestreo', uno: 'Punto', grupos: [{campos: porPunto.map(v => ({k: v.k, t: v.t, u: v.u, tipo: v.tipo === 'num' ? undefined : 'opc', v}))}]}, e.puntos, null);
   }
-  if (e.obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(e.obs.length / 105) * 14 + 6), c: [xc(e.obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
+  const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
+  if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
   filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.informado || e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
     {h: 14, c: [null, xc(F ? 'Fiscal de calidad' : 'Evaluador', {sz: 8.5, col: XC.gris, h: 'c'}, 4), null, xc(F ? F.resp : 'Responsable de la labor', {sz: 8.5, col: XC.gris, h: 'c'}, 4)]});
   rpPie(filas);
@@ -220,6 +221,7 @@ function calDatosBase(es) {
       (e.puntos || []).forEach((p, i) => s.vars.filter(v => !v.unaVez).forEach(v => med(i + 1, v, p.v[v.k], p)));
       s.vars.filter(v => v.unaVez).forEach(v => med('', v, (e.unaVez || {})[v.k], null));
     }
+    if (e.fuera) fila('Evaluación', 'Cierre', '', 'Ubicación', 'Hecha fuera del lote (prueba del administrador)');
     if (e.obs) fila('Evaluación', 'Cierre', '', 'Observaciones', e.obs);
     if (e.informado) fila('Evaluación', 'Cierre', '', 'Resultados informados a', e.informado);
   });
