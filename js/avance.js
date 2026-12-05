@@ -203,7 +203,7 @@ function enlazarAvance(el) {
   el.querySelectorAll('.cos-fila[data-cod]').forEach(b => b.addEventListener('click', () => progHojaLote(b.dataset.cod)));
   el.querySelectorAll('[data-pa]').forEach(b => b.addEventListener('click', async () => {
     const a = b.dataset.pa;
-    if (a === 'sync') progSincronizar(true).then(() => toast(_progSync.err ? 'No se pudo: ' + _progSync.err + '.' : 'Programa actualizado.', {tipo: _progSync.err ? 'mal' : 'bien'}));
+    if (a === 'sync' || a === 'descartar' || a === 'rech') progNubeAccion(a);
     else if (a === 'importar') progImportar();
     else if (a === 'excel') excelPrograma();
     else if (a === 'imgsem') { const W = datosSemana(progCalcular(), avSem), bl = await imagenSemana(W); if (bl) compartirImagen(bl, `resumen_cosecha_semana_${W.n || W.L0}.jpg`); }
@@ -308,33 +308,58 @@ async function leerTabla(file) {
   let txt = new TextDecoder('utf-8').decode(buf); if (txt.includes('�')) try { txt = new TextDecoder('windows-1252').decode(buf); } catch (_) {}
   return leerCSV(txt.replace(/^﻿/, ''));
 }
-/* Valores de celdas: fecha (número de serie de Excel o texto día/mes/año), número con comas y lote del plan. */
-function fechaCelda(v) {
-  if (v instanceof Date) return fechaLocalTxt(v);
-  if (typeof v === 'number') return v > 20000 && v < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5).toISOString().slice(0, 10) : '';
-  const s = String(v || '').trim(); let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s), y, mo, d;
+/* Valores de celdas: fecha (número de serie de Excel o texto), número y lote del plan.
+   El formato de fecha (día/mes o mes/día) y el separador decimal se deciden por columna, no celda por celda:
+   así «03/04/2027» no cambia de sentido entre filas y «28.540» no se lee 28 540 en una columna que usa punto decimal. */
+function fechaCelda(v, orden = 'dmy') {
+  if (v instanceof Date) return isNaN(v) ? '' : fechaLocalTxt(v);
+  if (typeof v === 'number') { if (!(v > 20000 && v < 80000)) return ''; const t = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5).toISOString().slice(0, 10); return isoOk(t) ? t : ''; }
+  const s = String(v ?? '').trim(); let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s), y, mo, d;
   if (m) [y, mo, d] = [m[1], m[2], m[3]].map(Number);
-  else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/.exec(s))) { [d, mo, y] = [m[1], m[2], m[3]].map(Number); if (y < 100) y += 2000; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; }
+  else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?!\d)/.exec(s))) { const [a, b] = [Number(m[1]), Number(m[2])]; y = Number(m[3]); if (y < 100) y += 2000; [d, mo] = orden === 'mdy' ? [b, a] : [a, b]; }
   else if (/^\d{5}(\.\d+)?$/.test(s)) return fechaCelda(Number(s));
   else return '';
-  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return '';
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const t = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return isoOk(t) ? t : ''; // 31/02 o el año 3027 no pasan
 }
-function numCelda(v) {
+/* Orden de las fechas escritas como texto en una columna: dmy, mdy, null si no se puede saber, 'mezcla' si hay de los dos. */
+function ordenFechas(vals) {
+  let dmy = 0, mdy = 0, txt = 0;
+  vals.forEach(v => { if (typeof v !== 'string') return; const m = /^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?!\d)/.exec(v); if (!m) return; txt++; const a = Number(m[1]), b = Number(m[2]); if (a > 12 && b <= 12) dmy++; else if (b > 12 && a <= 12) mdy++; });
+  return {txt, orden: dmy && mdy ? 'mezcla' : dmy ? 'dmy' : mdy ? 'mdy' : null};
+}
+function numCelda(v, dec = '.') {
   if (typeof v === 'number') return v;
-  let s = String(v || '').replace(/[\s ]/g, '').replace(/[^\d.,-]/g, ''); if (!s) return NaN;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || /^-?\d+,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
-  return Number(s);
+  let s = String(v ?? '').replace(/[\s\u00a0]/g, '').replace(/[^\d.,-]/g, ''); if (!s) return NaN;
+  s = s.split(dec === ',' ? '.' : ',').join(''); if (dec === ',') s = s.replace(',', '.');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+}
+/* Separador decimal de una columna de números escritos como texto: ',' o '.', null si todos son dudosos (como «28.540»). */
+function sepDecimal(vals) {
+  let punto = 0, coma = 0, dudosos = 0;
+  vals.forEach(v => {
+    if (typeof v !== 'string') return; const s = v.replace(/[^\d.,]/g, ''); if (!s) return;
+    const p = s.lastIndexOf('.'), c = s.lastIndexOf(',');
+    if (p >= 0 && c >= 0) { if (p > c) punto++; else coma++; return; }
+    const sep = p >= 0 ? '.' : c >= 0 ? ',' : ''; if (!sep) return;
+    const partes = s.split(sep);
+    if (partes.length > 2) { if (sep === '.') coma++; else punto++; } // 1.234.567 → el punto separa miles
+    else if (partes[1].length !== 3 || partes[0] === '' || partes[0] === '0') { if (sep === '.') punto++; else coma++; }
+    else dudosos++;
+  });
+  return {dec: coma > punto ? ',' : punto > coma ? '.' : null, dudosos};
 }
 function loteCelda(v, R) {
-  const s = typeof v === 'number' ? String(v) : String(v || '').trim(); if (!s) return '';
-  const pr = [s, s.toUpperCase(), s.replace(/^lote\s*/i, ''), s.replace(/\.0+$/, ''), s.replace(/^0+(?=\d)/, ''), s.replace(/[\s-]/g, '').toUpperCase()];
-  return pr.find(c => R.lotes[c]) || '';
+  const s = typeof v === 'number' ? String(v) : String(v ?? '').trim(); if (!s) return '';
+  const sinPre = s.replace(/^lote\s*/i, '');
+  const pr = [s, s.toUpperCase(), sinPre, sinPre.toUpperCase(), s.replace(/\.0+$/, ''), s.replace(/^0+(?=\d)/, ''), s.replace(/[\s-]/g, '').toUpperCase(), sinPre.replace(/[\s-]/g, '').toUpperCase()];
+  return pr.find(c => Object.prototype.hasOwnProperty.call(R.lotes, c)) || '';
 }
-function frenteCelda(v) { const m = /(\d+(?:\.\d+)?)/.exec(String(v || '')); if (!m) return ''; const f = 'F' + m[1]; return progFrentes().includes(f) ? f : ''; }
+function frenteCelda(v) { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if (!m) return ''; const f = 'F' + m[1].replace(',', '.'); return progFrentes().includes(f) ? f : ''; }
+const colLetra = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const IMP_CAMPOS = [
-  ['fecha', 'Fecha', h => /fecha|^dia$|date/.test(h) ? 2 : 0],
+  ['fecha', 'Fecha', h => /quema|siembra|nacim|ingreso|vence|impres/.test(h) ? 0 : /^(fecha|dia|date)$/.test(h) ? 3 : /fecha|^dia$|date/.test(h) ? 2 : 0],
   ['lote', 'Lote', h => /^lote|lote$|cod.*lote|^codigo$|^cod$|parcela|tablon|suerte/.test(h) ? (/^lote$/.test(h) ? 3 : 2) : 0],
   ['ton', 'Toneladas o peso', h => /bruto|tara/.test(h) ? 0 : /neto/.test(h) ? 4 : /tonelad|^t$|^ton|^tm$|peso|kg|libra|lbs?$|quintal/.test(h) ? 2 : 0],
   ['frente', 'Frente (opcional)', h => /frente/.test(h) ? 2 : 0],
@@ -361,21 +386,30 @@ function importarPreparar(filas) {
   const hs = filas[hi].map(normTxt), map = {};
   IMP_CAMPOS.forEach(([k, , fn]) => { let j = -1, m = 0; hs.forEach((h, i) => { const p = fn(h); if (p > m && !Object.values(map).includes(i)) { m = p; j = i; } }); map[k] = j; });
   const ht = map.ton >= 0 ? hs[map.ton] : '', unidad = /\bkg|kilo/.test(ht) ? 'kg' : /libra|\blbs?\b/.test(ht) ? 'lb' : /quintal|\bqq\b/.test(ht) ? 'qq' : 't';
-  _avImp = {filas, hi, map, unidad, cuenta: null};
+  _avImp = {filas, hi, map, unidad, cuenta: null, dec: null, orden: null};
   importarVista();
 }
 function importarCalcular() {
-  const R = progCalcular(), I = _avImp, hoy = isoHoy(), fac = (IMP_UNIDADES.find(u => u[0] === I.unidad) || IMP_UNIDADES[0])[2], m = I.map, ag = {}, sinLote = {}, res = {leidas: 0, sinDato: 0, futuras: 0};
+  const R = progCalcular(), I = _avImp, hoy = isoHoy(), fac = (IMP_UNIDADES.find(u => u[0] === I.unidad) || IMP_UNIDADES[0])[2], m = I.map, ag = Object.create(null), sinLote = Object.create(null);
+  const res = {leidas: 0, sinDato: 0, futuras: 0, viejas: 0, excesivas: []}, cuerpo = I.filas.slice(I.hi + 1), col = k => m[k] >= 0 ? cuerpo.map(r => r[m[k]]) : [];
+  const sd = sepDecimal(col('ton')), of = ordenFechas(col('fecha'));
+  // Sin pistas en la columna: en toneladas el punto es decimal; en kg o libras «28.540» casi siempre es 28 540.
+  const fMin = masDias(COSECHA.inicio || hoy, -30), enZafra = o => col('fecha').filter(v => { const f = fechaCelda(v, o); return f && f >= fMin && f <= hoy; }).length;
+  // Si ningún día pasa de 12, se elige el formato que deja más fechas dentro de la zafra (01/04 en enero es 4 de enero, no 1 de abril).
+  const dec = I.dec || sd.dec || (I.unidad === 'kg' || I.unidad === 'lb' ? ',' : '.'), orden = I.orden || (of.orden === 'mdy' ? 'mdy' : of.orden === null && of.txt && enZafra('mdy') > enZafra('dmy') ? 'mdy' : 'dmy');
+  Object.assign(res, {dec, decDudoso: !I.dec && !sd.dec && sd.dudosos > 0, orden, ordenTxt: of.txt > 0, ordenDudoso: !I.orden && of.txt > 0 && !of.orden, mezcla: of.orden === 'mezcla'});
   for (let i = I.hi + 1; i < I.filas.length; i++) {
     const r = I.filas[i]; if (!r.some(x => x !== '' && x != null)) continue; res.leidas++;
-    const fe = m.fecha >= 0 ? fechaCelda(r[m.fecha]) : '', t = m.ton >= 0 ? numCelda(r[m.ton]) * fac : NaN, raw = m.lote >= 0 ? r[m.lote] : '', cod = loteCelda(raw, R);
+    const fe = m.fecha >= 0 ? fechaCelda(r[m.fecha], orden) : '', t = m.ton >= 0 ? numCelda(r[m.ton], dec) * fac : NaN, raw = m.lote >= 0 ? r[m.lote] : '', cod = loteCelda(raw, R);
     if (!fe || !(t > 0) || raw === '' || raw == null) { res.sinDato++; continue; }
     if (fe > hoy) { res.futuras++; continue; }
+    if (fe < fMin) { res.viejas++; continue; }
     if (!cod) { const k = String(raw).trim(); sinLote[k] = (sinLote[k] || 0) + 1; continue; }
     const k = fe + '|' + cod, a = ag[k] || (ag[k] = {fecha: fe, cod, t: 0, filas: 0, v: 0, f: ''});
-    a.t += t; a.filas++; if (m.viajes >= 0) a.v += Math.max(0, Math.round(numCelda(r[m.viajes]) || 0));
+    a.t += t; a.filas++; if (m.viajes >= 0) a.v += Math.max(0, Math.round(numCelda(r[m.viajes], dec) || 0));
     if (m.frente >= 0 && !a.f) a.f = frenteCelda(r[m.frente]);
   }
+  Object.keys(ag).forEach(k => { const a = ag[k], L = R.lotes[a.cod]; if (L && L.ton > 0 && a.t > 2 * L.ton) { res.excesivas.push(a); delete ag[k]; } }); // un día con más del doble del lote: casi seguro unidad o separador equivocados
   const xs = Object.values(ag).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.cod.localeCompare(b.cod, 'es', {numeric: true}));
   if (I.cuenta === null) I.cuenta = m.viajes < 0 && xs.some(a => a.filas > 1);
   xs.forEach(a => { if (m.viajes < 0) a.v = I.cuenta ? a.filas : 0; if (!a.f) a.f = R.lotes[a.cod].f; a.t = Math.round(a.t * 100) / 100; a.antes = R.E.bas[a.fecha + '|' + a.cod]; });
@@ -383,24 +417,31 @@ function importarCalcular() {
 }
 function importarVista() {
   const I = _avImp, X = importarCalcular(), hs = I.filas[I.hi], xs = X.xs;
-  const opc = (k, opt) => `<select data-imc="${k}">${opt ? '<option value="-1">— No hay —</option>' : ''}${hs.map((h, i) => `<option value="${i}" ${I.map[k] === i ? 'selected' : ''}>${String.fromCharCode(65 + (i % 26))}${i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : ''} · ${esc(String(h || '(sin título)').slice(0, 30))}</option>`).join('')}</select>`;
+  const opc = (k, opt) => `<select data-imc="${k}">${opt ? '<option value="-1">— No hay —</option>' : ''}${hs.map((h, i) => `<option value="${i}" ${I.map[k] === i ? 'selected' : ''}>${colLetra(i)} · ${esc(String(h || '(sin título)').slice(0, 30))}</option>`).join('')}</select>`;
   const tot = xs.reduce((s, a) => s + a.t, 0), vi = xs.reduce((s, a) => s + a.v, 0), rep = xs.filter(a => a.antes && Math.abs(a.antes.t - a.t) > 0.01).length, igual = xs.filter(a => a.antes && Math.abs(a.antes.t - a.t) <= 0.01 && (a.antes.v || 0) === a.v).length;
   const sl = Object.entries(X.sinLote), med = xs.length ? xs.map(a => a.t / Math.max(1, a.filas)).sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0;
   $('imCuerpo').innerHTML = `
     <h4>Columnas (fila ${I.hi + 1} del archivo)</h4>
     <div class="im-cols">${IMP_CAMPOS.map(([k, t]) => `<label class="campo">${t}${opc(k, k === 'frente' || k === 'viajes')}</label>`).join('')}
-      <label class="campo">Unidad del peso<select id="imUni">${IMP_UNIDADES.map(([k, t]) => `<option value="${k}" ${I.unidad === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label class="campo">Unidad del peso<select id="imUni">${IMP_UNIDADES.map(([k, t]) => `<option value="${k}" ${I.unidad === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="campo">Separador decimal<select id="imDec"><option value="." ${X.dec === '.' ? 'selected' : ''}>Punto (28.54)</option><option value="," ${X.dec === ',' ? 'selected' : ''}>Coma (28,54)</option></select></label>
+      ${X.ordenTxt ? `<label class="campo">Formato de fecha<select id="imFmt"><option value="dmy" ${X.orden === 'dmy' ? 'selected' : ''}>Día/mes/año</option><option value="mdy" ${X.orden === 'mdy' ? 'selected' : ''}>Mes/día/año</option></select></label>` : ''}</div>
+    ${X.mezcla ? `<p class="prog-nube mal">${ico('alert')} La columna de fecha mezcla días/mes y mes/día: las fechas que no cuadran con el formato elegido quedan fuera. Revise el archivo.</p>` : X.ordenDudoso ? `<p class="prog-nube">${ico('alert')} Ningún día pasa de 12: se tomó «${X.orden === 'mdy' ? 'Mes/día/año' : 'Día/mes/año'}» porque así más fechas caen en la zafra. Revise «Formato de fecha» con la tabla de abajo.</p>` : ''}
+    ${X.decDudoso ? `<p class="prog-nube">${ico('alert')} Hay pesos como «28.540» que se pueden leer como 28,54 o como 28 540. Revise «Separador decimal» con la tabla de abajo.</p>` : ''}
     ${I.map.viajes < 0 ? `<label class="interruptor"><input type="checkbox" id="imCuenta" ${I.cuenta ? 'checked' : ''}><span>Cada fila es un viaje (contar los viajes)</span></label>` : ''}
     ${I.unidad === 't' && med > 2000 ? `<p class="prog-nube mal">${ico('alert')} Un promedio de ${nfT.format(med)} t por fila parece mucho: ¿el peso viene en kilogramos o libras?</p>` : ''}
     <h4>Resumen</h4>
     <div class="kvs">${kv('Filas leídas', nf0.format(X.leidas))}${kv('Entregas (lote y día)', nf0.format(xs.length) + (xs.length ? ` · del ${fechaCortaDM(xs[0].fecha)} al ${fechaCortaDM(xs.reduce((m, a) => a.fecha > m ? a.fecha : m, ''))}` : ''))}${kv('Toneladas', nfT.format(tot) + ' t' + (vi ? ` · ${nf0.format(vi)} viajes · ${nfTch.format(tot / vi)} t por viaje` : ''))}
       ${rep ? kv('Reemplaza', `${rep} registro${rep === 1 ? '' : 's'} con otras toneladas`) : ''}${igual ? kv('Ya estaban iguales', nf0.format(igual)) : ''}
-      ${X.sinDato ? kv('Filas sin fecha, lote o peso', nf0.format(X.sinDato)) : ''}${X.futuras ? kv('Filas con fecha futura (no se importan)', nf0.format(X.futuras)) : ''}</div>
+      ${X.sinDato ? kv('Filas sin fecha, lote o peso', nf0.format(X.sinDato)) : ''}${X.futuras ? kv('Filas con fecha futura (no se importan)', nf0.format(X.futuras)) : ''}${X.viejas ? kv('Filas de antes de la zafra (no se importan)', nf0.format(X.viejas)) : ''}</div>
+    ${X.excesivas.length ? `<p class="prog-nube mal">${ico('alert')} ${X.excesivas.length} entrega${X.excesivas.length === 1 ? '' : 's'} de un día pasa${X.excesivas.length === 1 ? '' : 'n'} del doble de lo estimado para todo el lote y no se importa${X.excesivas.length === 1 ? '' : 'n'} (¿unidad o separador equivocados?): ${X.excesivas.slice(0, 6).map(a => `${esc(a.cod)} ${esc(fechaCortaDM(a.fecha))} · ${nfT.format(a.t)} t`).join(', ')}${X.excesivas.length > 6 ? '…' : ''}</p>` : ''}
     ${sl.length ? `<p class="prog-nube mal">${ico('alert')} ${sl.length} lote${sl.length === 1 ? '' : 's'} no está${sl.length === 1 ? '' : 'n'} en el plan de cosecha y no se importa${sl.length === 1 ? '' : 'n'}: ${sl.slice(0, 12).map(([k, n]) => `${esc(k)} (${n})`).join(', ')}${sl.length > 12 ? '…' : ''}</p>` : ''}
     ${xs.length ? `<div class="tabla compacta"><table><thead><tr><th>Fecha</th><th>Lote</th><th>Frente</th><th>t</th><th>Viajes</th></tr></thead><tbody>${xs.slice(0, 8).map(a => `<tr><td>${esc(fechaCortaDM(a.fecha))}</td><td>${esc(a.cod)}</td><td>${esc(String(a.f).replace(/^F/, ''))}</td><td>${nfT.format(a.t)}</td><td>${a.v || ''}</td></tr>`).join('')}${xs.length > 8 ? `<tr><td colspan="5">… y ${xs.length - 8} más</td></tr>` : ''}</tbody></table></div>` : ''}
     <div class="acciones"><button type="button" class="btn pri" id="imOk" ${xs.length - igual > 0 ? '' : 'disabled'}>${ico('upload')} Importar ${nf0.format(xs.length - igual)} entrega${xs.length - igual === 1 ? '' : 's'}</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`;
   $('imCuerpo').querySelectorAll('[data-imc]').forEach(s => s.addEventListener('change', () => { const k = s.dataset.imc, v = Number(s.value); Object.keys(I.map).forEach(x => { if (x !== k && I.map[x] === v && v >= 0) I.map[x] = -1; }); I.map[k] = v; if (k === 'viajes') I.cuenta = null; importarVista(); }));
   $('imUni').addEventListener('change', e => { I.unidad = e.target.value; importarVista(); });
+  $('imDec').addEventListener('change', e => { I.dec = e.target.value; importarVista(); });
+  if ($('imFmt')) $('imFmt').addEventListener('change', e => { I.orden = e.target.value; importarVista(); });
   if ($('imCuenta')) $('imCuenta').addEventListener('change', e => { I.cuenta = e.target.checked; importarVista(); });
   $('imOk').addEventListener('click', () => {
     const lista = xs.filter(a => !(a.antes && Math.abs(a.antes.t - a.t) <= 0.01 && (a.antes.v || 0) === a.v)).map(a => ['bascula', Object.assign({fecha: a.fecha, cod: a.cod, t: a.t, f: a.f}, a.v ? {v: a.v} : {})]);

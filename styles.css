@@ -929,7 +929,8 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .prog-nube{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:7px 10px;border-radius:10px;background:var(--sup2);font-size:calc(13px * var(--esc));color:var(--texto2)}
 .prog-nube .ico{width:16px;height:16px;flex:none}.prog-nube b{color:var(--medio)}
 .prog-nube.mal{background:var(--mal-f);color:var(--mal)}
-.prog-nube .enlace{margin-left:auto;min-height:32px}
+.prog-nube .pn-txt{flex:1 1 180px;min-width:0}.prog-nube .pn-txt .ico{vertical-align:-3px;margin-right:2px}
+.prog-nube .pn-acc{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap}.prog-nube .enlace{min-height:32px}
 .prog-dia{display:flex;align-items:center;gap:6px}
 .prog-dia .btn{flex:none;min-width:44px;padding:8px}
 .prog-dia label{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:calc(12px * var(--esc));font-weight:700;color:var(--texto2);text-align:center}

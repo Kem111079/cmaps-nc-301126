@@ -1,5 +1,38 @@
 # Cambios
 
+## V041226G · 05-dic-2026 · Auditoría, paquete 1: seguridad, importación, sincronización y orden de la cola
+- Seguridad:
+  - Panel de Usuarios: los botones ya no arman código con el identificador del teléfono. Un identificador con comillas no puede ejecutar nada en el teléfono del administrador.
+  - El Excel de usuarios ya no trae el identificador de cada teléfono, que sirve de llave para el programa.
+  - Fechas, horas y textos del programa se escapan en todas las pantallas.
+  - Cada cambio del programa se revisa al aplicarlo: fechas reales, lotes y frentes del plan, horas HH:MM y números. Un cambio con datos raros se ignora en vez de romper el programa.
+- Script nuevo docs/supabase_v8_seguridad.sql:
+  - El aviso de cada teléfono solo acepta identificadores válidos, y se borran los registros con identificadores raros.
+  - La nube revisa campo por campo cada cambio del programa.
+  - Dos envíos al mismo tiempo se guardan en fila.
+  - Nadie puede leer las tablas ni probar la clave del panel directamente.
+  - Al final muestra si todavía existe la clave de ejemplo.
+- Importar báscula:
+  - El separador decimal se decide por columna, con un selector «Separador decimal». «28.540» ya no se lee como 28 540 en una columna con punto decimal.
+  - El formato de fecha (día/mes o mes/día) se decide por columna, con un selector y un aviso si no se puede saber o si el archivo mezcla los dos. Fechas imposibles (31/02, año 3026) no entran.
+  - No se importan las filas de antes de la zafra (más de 30 días antes del inicio), ni un lote y día con más del doble de lo estimado para todo el lote (casi siempre unidad o separador equivocados); la app avisa cuáles son.
+  - Se reconocen el frente «7,1», los lotes con prefijo en minúscula («lote 603a») y las columnas después de la Z.
+  - La columna «Fecha de quema» ya no se toma por la fecha de la entrega.
+- Sincronización del programa:
+  - El registro de la nube se guarda en IndexedDB en lugar de localStorage, que tiene un límite de unos 5 MB. Se pasa solo la primera vez, y si el teléfono se queda sin memoria, se avisa.
+  - El envío y la lectura van por separado: si el envío falla, el teléfono igual recibe los cambios de los demás.
+  - La lectura sigue hasta traer todo.
+  - Las tandas se achican si la señal es lenta.
+  - Un cambio que la nube rechaza sale de la cola y queda en «Rechazados» para revisarlo.
+  - Si el teléfono dejó de ser Coordinador, sus cambios sin enviar ya no se aplican y se pueden descartar.
+  - Los cambios se aplican por la hora en que se hicieron (gana el último). Un teléfono que estuvo sin señal ya no pisa lo que otro cambió después.
+  - «Actualizar» dice si no hay internet o si ya se estaba actualizando.
+- Orden de la cola:
+  - «Subir uno», «Bajar uno», «Cortar a continuación» y «Mover a otro frente» calculan el lugar solo entre los lotes sin báscula. Antes, un lote en corte delante podía mandarlo a un lugar equivocado.
+  - Los lotes en corte no se reordenan.
+- Requiere ejecutar docs/supabase_v8_seguridad.sql en Supabase. Sin ese script la app funciona igual, pero sin las revisiones de la nube.
+- Pruebas nuevas de cada arreglo.
+
 ## V041226F · 04-dic-2026 · Programa de cosecha (fase 3): avance, curva de zafra, transporte e importar báscula
 - Vista nueva «Avance» en Cosecha, con dos modos:
   - Semana (lunes a domingo, con flechas): báscula contra meta, programado y plan original; gráfica por día (báscula, programado y meta); tabla por frente con horas perdidas y lotes terminados; tiempos perdidos por causa; lotes terminados con TCH real; resumen para enviar como imagen por WhatsApp.

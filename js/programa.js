@@ -5,15 +5,31 @@
    Programa = cola de lotes de cada frente (orden de la secuencia del plan, o el que ponga el coordinador), cortada día a día
    con la capacidad del frente (t/día). Lo que cambia (lote terminado, movido, fuera de programa, capacidad, día sin corte)
    recorre las fechas de los lotes que siguen. La semana del plan original queda como base para medir atraso o adelanto. */
-const PROG_EV = 'casur_prog_ev', PROG_COLA = 'casur_prog_cola', META_PPTO = 4800;
+const PROG_EV = 'casur_prog_ev', PROG_COLA = 'casur_prog_cola', PROG_RECH = 'casur_prog_rech', META_PPTO = 4800;
 const MOTIVOS_FUERA = ['Lluvia', 'Acceso o camino', 'Madurez', 'Quema', 'Decisión del ingenio', 'Otro'];
 const MOTIVOS_SIN_CORTE = ['Lluvia', 'Ingenio parado', 'Domingo o feriado', 'Falta de transporte', 'Mantenimiento', 'Otro'];
 /* Causas de tiempo perdido: lista base; el coordinador agrega las de la lista oficial y quita las que no usen. */
 const CAUSAS_BASE = ['Lluvia', 'Cosechadora dañada', 'Falta de transporte (camiones o rastras)', 'Quema', 'Ingenio parado', 'Falta de personal', 'Camino o acceso', 'Otra'];
 const leerJSON = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? def : v; } catch (_) { return def; } };
 const grabarJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
-let _progVer = 1, _progMemo = null, _progSync = {en: false, at: 0, err: '', t: null};
-const progServ = () => leerJSON(PROG_EV, {n: 0, ev: []});
+let _progVer = 1, _progMemo = null, _progSync = {en: false, at: 0, intento: 0, err: '', t: null, tanda: 300};
+/* Registro de la nube: vive en memoria y se guarda en IndexedDB (sin el límite de ~5 MB de localStorage).
+   Las versiones anteriores lo guardaban en localStorage: se pasa solo la primera vez. */
+const servOk = x => x && typeof x === 'object' && Array.isArray(x.ev);
+let _progServ = (() => { const x = leerJSON(PROG_EV, null); return servOk(x) ? x : {n: 0, ev: []}; })(), _progListo = false, _progEnLS = false;
+const progServ = () => _progServ;
+async function progGuardarServ() {
+  if (await kvSet(PROG_EV, _progServ)) { if (_progEnLS) { try { localStorage.removeItem(PROG_EV); } catch (_) {} _progEnLS = false; } return true; }
+  if (grabarJSON(PROG_EV, _progServ)) { _progEnLS = true; return true; }
+  return false;
+}
+async function progCargar() {
+  const ls = _progServ, enLS = ls.ev.length > 0, idb = await kvGet(PROG_EV, null);
+  if (servOk(idb) && (idb.n || 0) >= (ls.n || 0)) { _progServ = idb; if (enLS) { try { localStorage.removeItem(PROG_EV); } catch (_) {} } }
+  else if (enLS) { _progEnLS = true; await progGuardarServ(); }
+  _progListo = true; _progVer++;
+  if (COSECHA) { progRefrescar(); progSincronizar(); }
+}
 const progCola = () => leerJSON(PROG_COLA, []);
 const progUid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 
@@ -27,23 +43,51 @@ const sumaT = xs => xs.reduce((s, x) => s + x.t, 0);
 const secNum = s => { const m = /\.(\d+)$/.exec(String(s || '')); return m ? Number(m[1]) : 9999; };
 
 /* ── Registro de cambios ── */
+/* Los cambios se aplican por la hora en que se hicieron (gana el último), no por el orden en que llegaron a la nube:
+   un teléfono que estuvo sin señal no pisa lo que otro cambió después. Con la misma hora, queda el orden de llegada. */
 function progEventos() {
   const s = progServ(), vistos = new Set(s.ev.map(e => e.u));
-  return s.ev.concat(progCola().filter(e => !vistos.has(e.u)));
+  const xs = coordOk() ? s.ev.concat(progCola().filter(e => !vistos.has(e.u))) : s.ev; // sin permiso, lo que quedó en cola no cuenta
+  return xs.map((e, i) => [typeof e.ts === 'string' ? e.ts : '', i, e]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]).map(x => x[2]);
 }
+/* Revisión de cada cambio antes de aplicarlo: fechas reales, lotes y frentes del plan, horas HH:MM y números.
+   Un cambio con datos raros (de una versión vieja o metido a mano en la nube) se ignora en vez de romper el programa. */
+const isoOk = s => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split('-').map(Number), x = new Date(Date.UTC(y, m - 1, d)); return y >= 2000 && y <= 2100 && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; };
+const horaOk = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const loteOk = c => typeof c === 'string' && !!COSECHA && Object.prototype.hasOwnProperty.call(COSECHA.lotes, c);
+const frenteOk = (f, todos) => typeof f === 'string' && ((todos && f === '*') || frentesPlan().includes(f));
+const numOk = v => v != null && v !== '' && Number.isFinite(Number(v));
+const txtOk = (v, n = 80) => typeof v === 'string' && v.length <= n;
+function progEvOk(e) {
+  const d = e && e.d; if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
+  switch (e.t) {
+    case 'meta': return ['t', 'horas', 'tv'].every(k => d[k] == null || numOk(d[k]));
+    case 'cap': return frenteOk(d.f) && (d.t == null || numOk(d.t));
+    case 'dia': return frenteOk(d.f, true) && isoOk(d.fecha) && (d.t == null || numOk(d.t)) && (d.motivo == null || txtOk(d.motivo));
+    case 'inicio': return frenteOk(d.f) && (d.fecha == null || d.fecha === '' || isoOk(d.fecha));
+    case 'bascula': return loteOk(d.cod) && isoOk(d.fecha) && (d.t == null || numOk(d.t)) && (d.v == null || numOk(d.v));
+    case 'parada': return txtOk(d.id, 64) && !!d.id && (d.borrar || (isoOk(d.fecha) && frenteOk(d.f, true) && txtOk(d.causa) && numOk(d.horas) && (d.ini == null || horaOk(d.ini)) && (d.fin == null || horaOk(d.fin)) && (d.nota == null || txtOk(d.nota, 300))));
+    case 'causa': return txtOk(d.nombre) && !!d.nombre.trim();
+    case 'lote': return loteOk(d.cod) && (d.ord == null || numOk(d.ord)) && (d.ton == null || numOk(d.ton)) && (d.fin == null || isoOk(d.fin)) && (d.frente == null || frenteOk(d.frente)) && (d.motivo == null || txtOk(d.motivo)) && (d.fuera == null || typeof d.fuera === 'boolean');
+    default: return false;
+  }
+}
+const CAMPOS_LOTE = ['ord', 'fin', 'frente', 'fuera', 'motivo', 'ton'];
 /* Estado del programa a partir de los registros, en orden. Un valor null borra el ajuste. */
 function progEstado() {
-  const E = {meta: META_PPTO, horas: 24, tv: 0, cap: {}, dia: {}, inicio: {}, lote: {}, bas: {}, par: {}, causas: {}};
+  const M = () => Object.create(null);
+  const E = {meta: META_PPTO, horas: 24, tv: 0, cap: M(), dia: M(), inicio: M(), lote: M(), bas: M(), par: M(), causas: M(), malos: 0};
   for (const e of progEventos()) {
-    const d = e.d || {};
-    if (e.t === 'meta') { if (d.t > 0) E.meta = Number(d.t); if (d.horas > 0) E.horas = Number(d.horas); if ('tv' in d) E.tv = Number(d.tv) > 0 ? Number(d.tv) : 0; }
-    else if (e.t === 'bascula' && d.cod && d.fecha) { const k = d.fecha + '|' + d.cod; if (Number(d.t) > 0) E.bas[k] = {fecha: d.fecha, cod: d.cod, t: Number(d.t), f: d.f || '', v: Number(d.v) > 0 ? Math.round(Number(d.v)) : 0}; else delete E.bas[k]; }
-    else if (e.t === 'parada' && d.id) { if (d.borrar) delete E.par[d.id]; else E.par[d.id] = Object.assign({}, E.par[d.id], d); }
-    else if (e.t === 'causa' && d.nombre) E.causas[d.nombre] = !d.quitar;
-    else if (e.t === 'cap' && d.f) { if (d.t > 0) E.cap[d.f] = Number(d.t); else delete E.cap[d.f]; }
-    else if (e.t === 'dia' && d.f && d.fecha) { const k = d.f + '|' + d.fecha; if (d.t == null) delete E.dia[k]; else E.dia[k] = {t: Math.max(0, Number(d.t) || 0), motivo: d.motivo || ''}; }
-    else if (e.t === 'inicio' && d.f) { if (d.fecha) E.inicio[d.f] = d.fecha; else delete E.inicio[d.f]; }
-    else if (e.t === 'lote' && d.cod) { const x = E.lote[d.cod] || (E.lote[d.cod] = {}); Object.entries(d).forEach(([k, v]) => { if (k === 'cod') return; if (v === null || v === '') delete x[k]; else x[k] = v; }); }
+    if (!progEvOk(e)) { E.malos++; continue; }
+    const d = e.d;
+    if (e.t === 'meta') { if (d.t > 0) E.meta = Number(d.t); if (d.horas > 0 && d.horas <= 24) E.horas = Number(d.horas); if ('tv' in d) E.tv = Number(d.tv) > 0 ? Number(d.tv) : 0; }
+    else if (e.t === 'bascula') { const k = d.fecha + '|' + d.cod; if (Number(d.t) > 0) E.bas[k] = {fecha: d.fecha, cod: d.cod, t: Number(d.t), f: frenteOk(d.f) ? d.f : '', v: Number(d.v) > 0 ? Math.round(Number(d.v)) : 0}; else delete E.bas[k]; }
+    else if (e.t === 'parada') { if (d.borrar) delete E.par[d.id]; else E.par[d.id] = {id: d.id, fecha: d.fecha, f: d.f, causa: d.causa, ini: d.ini || null, fin: d.fin || null, horas: Math.min(24, Math.max(0, Number(d.horas))), nota: d.nota || null}; }
+    else if (e.t === 'causa') E.causas[d.nombre] = !d.quitar;
+    else if (e.t === 'cap') { if (d.t > 0) E.cap[d.f] = Number(d.t); else delete E.cap[d.f]; }
+    else if (e.t === 'dia') { const k = d.f + '|' + d.fecha; if (d.t == null) delete E.dia[k]; else E.dia[k] = {t: Math.max(0, Number(d.t) || 0), motivo: d.motivo || ''}; }
+    else if (e.t === 'inicio') { if (d.fecha) E.inicio[d.f] = d.fecha; else delete E.inicio[d.f]; }
+    else if (e.t === 'lote') { const x = E.lote[d.cod] || (E.lote[d.cod] = {}); CAMPOS_LOTE.forEach(k => { if (!(k in d)) return; const v = d[k]; if (v === null || v === '') delete x[k]; else x[k] = v; }); }
   }
   return E;
 }
@@ -53,48 +97,107 @@ function progCambio(t, d) {
   if (!coordOk()) { toast('Solo el Coordinador de cosecha puede cambiar el programa.'); return false; }
   const c = progCola(); c.push({u: progUid(), t, d, ts: new Date().toISOString(), por: S.tecnico || ''});
   if (!grabarJSON(PROG_COLA, c)) { toast('No se pudo guardar el cambio en este teléfono.', {tipo: 'mal'}); return false; }
-  _progVer++; progRefrescar(); progSincronizar();
+  _progVer++; progRefrescar(); progSincronizar(true);
   return true;
 }
 function progCambios(lista) { // varios cambios juntos (por ejemplo, subir un lote = cambiar el orden de dos)
   if (!coordOk()) { toast('Solo el Coordinador de cosecha puede cambiar el programa.'); return false; }
   const c = progCola(), ts = new Date().toISOString(); lista.forEach(([t, d]) => c.push({u: progUid(), t, d, ts, por: S.tecnico || ''}));
   if (!grabarJSON(PROG_COLA, c)) { toast('No se pudo guardar el cambio en este teléfono.', {tipo: 'mal'}); return false; }
-  _progVer++; progRefrescar(); progSincronizar();
+  _progVer++; progRefrescar(); progSincronizar(true);
   return true;
 }
 
 /* ── Sincronización con Supabase ── */
 const clavePanelGuardada = () => { try { return localStorage.getItem('casur_panel_clave') || null; } catch (_) { return null; } };
+/* Envía la cola (en tandas; más chicas si la señal es lenta) y siempre lee lo nuevo de la nube, aunque el envío falle.
+   Un cambio enviado sin error que no aparece en la nube después de leerla completa fue rechazado por el servidor:
+   sale de la cola para no trabarla y queda en «Rechazados» para que el coordinador lo vea.
+   Devuelve false si no corrió (sin internet, sin nube o ya estaba corriendo). */
 async function progSincronizar(forzar = false) {
-  if (!nubeLista() || !navigator.onLine || _progSync.en || !COSECHA) return;
-  if (!forzar && !progCola().length && Date.now() - _progSync.at < 60000) return;
-  _progSync.en = true; let cambio = false;
+  if (!_progListo || !nubeLista() || !navigator.onLine || _progSync.en || !COSECHA) return false;
+  if (!forzar && (Date.now() - _progSync.intento < 15000 || (!progCola().length && Date.now() - _progSync.at < 60000))) return false;
+  _progSync.en = true; _progSync.intento = Date.now(); let cambio = false, errEnv = null, errLeer = null, errMem = false, completo = false, enviados = [];
+  const args = {p_id: idDispositivo(), p_clave: clavePanelGuardada()};
   try {
-    const cola = progCola(), args = {p_id: idDispositivo(), p_clave: clavePanelGuardada()};
-    if (cola.length && coordOk()) await nubeRpc('cos_enviar', Object.assign({p_eventos: cola.slice(0, 300).map(e => ({uid: e.u, tipo: e.t, datos: Object.assign({}, e.d, {ts: e.ts, por: e.por})}))}, args), 15000);
-    const s = progServ(), filas = await nubeRpc('cos_leer', Object.assign({p_desde: s.n || 0}, args), 15000) || [];
-    if (filas.length) {
-      const vistos = new Set(s.ev.map(e => e.u));
-      filas.forEach(f => { if (!vistos.has(f.uid)) { const d = Object.assign({}, f.datos); const ts = d.ts || f.creado, por = d.por || ''; delete d.ts; delete d.por; s.ev.push({u: f.uid, t: f.tipo, d, ts, por, n: f.n}); } s.n = Math.max(s.n || 0, Number(f.n) || 0); });
-      grabarJSON(PROG_EV, s); cambio = true;
+    const cola0 = progCola();
+    if (cola0.length && coordOk()) {
+      const lote = cola0.slice(0, _progSync.tanda);
+      try {
+        await nubeRpc('cos_enviar', Object.assign({p_eventos: lote.map(e => ({uid: e.u, tipo: e.t, datos: Object.assign({}, e.d, {ts: e.ts, por: e.por})}))}, args), 20000);
+        enviados = lote; _progSync.tanda = Math.min(300, _progSync.tanda * 2);
+      } catch (e) { errEnv = e; if (/tiempo|time|abort|network|fetch/i.test(e.message)) _progSync.tanda = Math.max(20, Math.floor(_progSync.tanda / 2)); }
     }
-    const enNube = new Set(progServ().ev.map(e => e.u)), resta = progCola().filter(e => !enNube.has(e.u));
-    if (resta.length !== progCola().length) { grabarJSON(PROG_COLA, resta); cambio = true; }
-    if (resta.length && cola.length > 300 && resta.length < cola.length) setTimeout(() => progSincronizar(true), 400); // importaciones grandes: sigue con la próxima tanda
-    _progSync.err = ''; _progSync.at = Date.now();
-    if (filas.length >= 5000) setTimeout(() => progSincronizar(true), 500);
-  } catch (e) {
-    _progSync.err = /cos_leer|cos_enviar|PGRST202|function|404/i.test(e.message) ? 'falta ejecutar el script v7 en Supabase'
+    try {
+      for (let pag = 0; pag < 40; pag++) {
+        const s = _progServ, filas = await nubeRpc('cos_leer', Object.assign({p_desde: s.n || 0}, args), 20000) || [];
+        if (filas.length) {
+          const vistos = new Set(s.ev.map(e => e.u));
+          filas.forEach(f => {
+            if (!vistos.has(f.uid)) {
+              const d = Object.assign({}, f.datos), cr = String(f.creado || ''), ts0 = typeof d.ts === 'string' ? d.ts : '';
+              const ts = ts0 && (!cr || new Date(ts0) <= new Date(cr)) ? ts0 : cr || ts0; // un reloj adelantado no gana: nunca después de llegar a la nube
+              const por = typeof d.por === 'string' ? d.por : ''; delete d.ts; delete d.por;
+              s.ev.push({u: f.uid, t: f.tipo, d, ts, por, n: f.n}); vistos.add(f.uid);
+            }
+            s.n = Math.max(s.n || 0, Number(f.n) || 0);
+          });
+          cambio = true;
+        }
+        if (filas.length < 5000) { completo = true; break; }
+      }
+    } catch (e) { errLeer = e; }
+    if (cambio && !await progGuardarServ()) errMem = true;
+    const enNube = new Set(_progServ.ev.map(e => e.u)), cola = progCola();
+    let resta = cola.filter(e => !enNube.has(e.u));
+    if (completo && enviados.length) {
+      const envU = new Set(enviados.map(e => e.u)), rech = resta.filter(e => envU.has(e.u));
+      if (rech.length) {
+        resta = resta.filter(e => !envU.has(e.u));
+        grabarJSON(PROG_RECH, progRech().concat(rech).slice(-500));
+        toast(`La nube rechazó ${rech.length} cambio${rech.length === 1 ? '' : 's'} con datos no válidos. Véalos en «Rechazados».`, {tipo: 'mal', ms: 8000});
+      }
+    }
+    if (resta.length !== cola.length) { grabarJSON(PROG_COLA, resta); cambio = true; }
+    if (!errEnv && !errLeer && resta.length && coordOk()) setTimeout(() => progSincronizar(true), 400); // quedan cambios (importación grande o hechos durante el envío): sigue
+    const e = errEnv || errLeer;
+    _progSync.err = errMem ? 'memoria del teléfono llena: libere espacio (fotos, visitas viejas)'
+      : !e ? '' : /cos_leer|cos_enviar|PGRST202|function|404/i.test(e.message) ? 'falta ejecutar el script v7 en Supabase'
       : /coordinador/i.test(e.message) ? 'este teléfono no tiene permiso de Coordinador en la nube'
       : /permiso de cosecha/i.test(e.message) ? 'este teléfono no tiene permiso de Cosecha en la nube' : 'sin conexión con la nube';
+    if (!errLeer) _progSync.at = Date.now();
   } finally {
     _progSync.en = false;
     if (cambio) _progVer++;
     progRefrescar(!cambio);
   }
+  return true;
+}
+const progRech = () => { const x = leerJSON(PROG_RECH, []); return Array.isArray(x) ? x : []; };
+/* Acciones de la línea de estado de la nube (vista Programa y Avance). */
+async function progNubeAccion(a) {
+  if (a === 'sync') {
+    if (!navigator.onLine) { toast('Sin internet: el programa se actualiza solo cuando vuelva la señal.'); return; }
+    if (_progSync.en) { toast('Ya se está actualizando…'); return; }
+    if (!await progSincronizar(true)) { toast(nubeLista() ? 'Todavía cargando el programa; intente en un momento.' : 'Sin nube configurada.'); return; }
+    toast(_progSync.err ? 'No se pudo: ' + _progSync.err + '.' : 'Programa actualizado.', {tipo: _progSync.err ? 'mal' : 'bien'});
+  } else if (a === 'descartar') {
+    const n = progCola().length;
+    if (!await preguntar(`¿Descartar ${n} cambio${n === 1 ? '' : 's'} sin enviar?`, 'Este teléfono ya no es Coordinador de cosecha: esos cambios no se pueden enviar. Se borran de este teléfono.', 'Descartar', 'Cancelar')) return;
+    grabarJSON(PROG_COLA, []); _progVer++; progRefrescar(); toast('Cambios descartados.');
+  } else if (a === 'rech') progHojaRech();
+}
+const TIPO_EV = {meta: 'Meta', cap: 'Capacidad de frente', dia: 'Ajuste del día', inicio: 'Inicio de frente', lote: 'Lote', bascula: 'Báscula', parada: 'Tiempo perdido', causa: 'Causa'};
+const CAMPO_EV = {cod: 'lote', f: 'frente', fecha: 'fecha', t: 't', v: 'viajes', ord: 'orden', fin: 'terminado', fuera: 'fuera', motivo: 'motivo', ton: 't estimadas', horas: 'horas', ini: 'desde', causa: 'causa', nota: 'nota', nombre: 'nombre', tv: 't por viaje', frente: 'frente'};
+function progHojaRech() {
+  const xs = progRech();
+  abrirHojaProg('Cambios rechazados', `<p class="pie">La nube no aceptó estos cambios porque traían datos no válidos (fecha, lote o número). No se aplicaron. Vuelva a hacerlos desde la app si todavía hacen falta.</p>
+    <div class="lista-lotes">${xs.slice().reverse().map(e => `<div class="fila-us"><span><b>${esc(TIPO_EV[e.t] || e.t)}</b><small>${esc(Object.entries(e.d || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${CAMPO_EV[k] || k}: ${v === true ? 'sí' : v}`).join(' · ').slice(0, 160))}</small></span><em>${esc(String(e.ts || '').slice(0, 16).replace('T', ' '))}</em></div>`).join('') || '<p class="vacio">Ninguno.</p>'}</div>
+    <div class="acciones"><button type="button" class="btn peligro" id="prBorrar">${ico('trash')} Borrar la lista</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cerrar</button></div>`, 'rech|');
+  $('prBorrar').addEventListener('click', () => { grabarJSON(PROG_RECH, []); soltarHojaProg(); cerrarHoja(); progRefrescar(true); });
 }
 function progIniciar() {
+  progCargar();
   window.addEventListener('online', () => progSincronizar(true));
   clearInterval(_progSync.t);
   _progSync.t = setInterval(() => { if (document.visibilityState === 'visible' && cosechaOk() && (document.body.dataset.tab === 'cosecha' || progCola().length || S.colorear === 'programa')) progSincronizar(true); }, 120000);
@@ -199,9 +302,13 @@ function progLote(cod) {
 /* ── Vista «Programa» en la pestaña Cosecha ── */
 let progFecha = '';
 function progEstadoNube() {
-  const n = progCola().length, hora = _progSync.at ? new Date(_progSync.at).toLocaleTimeString('es-NI', {hour: '2-digit', minute: '2-digit'}) : '';
+  const n = progCola().length, rech = progRech().length, hora = _progSync.at ? new Date(_progSync.at).toLocaleTimeString('es-NI', {hour: '2-digit', minute: '2-digit'}) : '';
   if (!nubeLista()) return `<p class="prog-nube">${ico('alert')} Sin nube: el programa solo vive en este teléfono.</p>`;
-  return `<p class="prog-nube${_progSync.err && !/conexión/.test(_progSync.err) ? ' mal' : ''}">${_progSync.en ? ico('rotate') + ' Actualizando…' : _progSync.err ? `${ico('alert')} No se pudo actualizar: ${esc(_progSync.err)}.` : hora ? `${ico('check')} Programa al día (${hora})` : `${ico('rotate')} Aún sin actualizar desde la nube`}${n ? ` · <b>${n} cambio${n === 1 ? '' : 's'} por enviar</b>` : ''} <button type="button" class="enlace" data-pa="sync">Actualizar</button></p>`;
+  const est = _progSync.en ? ico('rotate') + ' Actualizando…' : _progSync.err ? `${ico('alert')} No se pudo actualizar: ${esc(_progSync.err)}.` : hora ? `${ico('check')} Programa al día (${hora})` : `${ico('rotate')} Aún sin actualizar desde la nube`;
+  const pend = !n ? '' : ` · <b>${n} cambio${n === 1 ? '' : 's'} ${coordOk() ? 'por enviar' : 'sin enviar (ya no es Coordinador)'}</b>`;
+  const acc = (n && !coordOk() ? '<button type="button" class="enlace" data-pa="descartar">Descartar</button>' : '')
+    + (rech ? `<button type="button" class="enlace" data-pa="rech">${rech} rechazado${rech === 1 ? '' : 's'}</button>` : '') + '<button type="button" class="enlace" data-pa="sync">Actualizar</button>';
+  return `<p class="prog-nube${(_progSync.err && !/conexión/.test(_progSync.err)) || rech || (n && !coordOk()) ? ' mal' : ''}"><span class="pn-txt">${est}${pend}</span><span class="pn-acc">${acc}</span></p>`;
 }
 function filaProg(x, fecha, R) {
   const L = R.lotes[x.cod], p = L.p, l = LOTES[x.cod], ini = L.ini === fecha && !L.real, termina = L.finP === fecha;
@@ -210,7 +317,7 @@ function filaProg(x, fecha, R) {
   const chip = L.atraso ? `<em class="chip est-mal">${L.atraso} d atraso</em>` : L.adelanto ? `<em class="chip est-bien">${L.adelanto} d adelanto</em>` : '';
   return `<button type="button" class="prog-lote" data-cod="${esc(x.cod)}">
     <span class="pl-nom"><b>${esc(x.cod)}</b> ${esc(p.hac || (l && l.hac) || '')}${esInterCod(x.cod) ? ' <em class="chip inter">Intercambio</em>' : ''}${L.movido ? ' <em class="chip est-info">movido</em>' : ''}
-      <small>${fase}${pct && pct < 100 ? ` · ${pct} % del lote` : ''}${L.real ? ` · báscula ${nfT.format(L.real)} de ${nfT.format(L.ton)} t` : ''} · ${[p.tipo, p.cond].filter(Boolean).join(' · ')}</small></span>
+      <small>${fase}${pct && pct < 100 ? ` · ${pct} % del lote` : ''}${L.real ? ` · báscula ${nfT.format(L.real)} de ${nfT.format(L.ton)} t` : ''} · ${esc([p.tipo, p.cond].filter(Boolean).join(' · '))}</small></span>
     <span class="pl-t"><b>${nfT.format(x.t)}</b><small>t</small>${chip}</span></button>`;
 }
 /* Entrega de báscula de un lote en un día (lo real). */
@@ -271,7 +378,7 @@ function vistaPrograma() {
   return `${progEstadoNube()}
     <div class="prog-dia">
       <button type="button" class="btn ter" data-pa="dia" data-d="-1" ${fecha > R.min ? '' : 'disabled'} aria-label="Día anterior">${ico('chevLeft')}</button>
-      <label><span>${fecha === hoy ? 'Hoy' : fecha === masDias(hoy, 1) ? 'Mañana' : fecha === masDias(hoy, -1) ? 'Ayer' : 'Día'}</span><input type="date" id="progFecha" value="${fecha}" min="${R.min}" max="${R.ultimo > hoy ? R.ultimo : hoy}"></label>
+      <label><span>${fecha === hoy ? 'Hoy' : fecha === masDias(hoy, 1) ? 'Mañana' : fecha === masDias(hoy, -1) ? 'Ayer' : 'Día'}</span><input type="date" id="progFecha" value="${esc(fecha)}" min="${esc(R.min)}" max="${esc(R.ultimo > hoy ? R.ultimo : hoy)}"></label>
       <button type="button" class="btn ter" data-pa="dia" data-d="1" ${fecha < R.ultimo ? '' : 'disabled'} aria-label="Día siguiente">${ico('chevRight')}</button>
     </div>
     <p class="prog-diatxt">${esc(diaTxt(fecha, true))}${COSECHA.inicio && fecha >= COSECHA.inicio ? ` · día ${difDias(fecha, COSECHA.inicio) + 1} de zafra` : ''}</p>
@@ -307,7 +414,7 @@ function enlazarPrograma(el) {
     const a = b.dataset.pa;
     if (a === 'dia') { progFecha = masDias(progFecha, Number(b.dataset.d)); renderCosecha(); }
     else if (a === 'ir') { progFecha = b.dataset.d; renderCosecha(); }
-    else if (a === 'sync') progSincronizar(true).then(() => toast(_progSync.err ? 'No se pudo: ' + _progSync.err + '.' : 'Programa actualizado.', {tipo: _progSync.err ? 'mal' : 'bien'}));
+    else if (a === 'sync' || a === 'descartar' || a === 'rech') progNubeAccion(a);
     else if (a === 'frente') progHojaFrente(b.dataset.f);
     else if (a === 'meta') progHojaMeta();
     else if (a === 'todos') progDiaTodos();
@@ -325,7 +432,7 @@ function enlazarPrograma(el) {
 /* Repinta lo que muestra el programa (pestaña, tarjeta, capa del mapa). soloEstado: solo la línea de la nube. */
 function progRefrescar(soloEstado = false) {
   if (document.body.dataset.tab === 'cosecha' && typeof cosVista !== 'undefined' && (cosVista === 'programa' || cosVista === 'avance')) {
-    if (soloEstado) { const p = document.querySelector('#tabCosecha .prog-nube'); if (p) { p.outerHTML = progEstadoNube(); const n = document.querySelector('#tabCosecha .prog-nube [data-pa=sync]'); if (n) n.addEventListener('click', () => progSincronizar(true)); } }
+    if (soloEstado) { const p = document.querySelector('#tabCosecha .prog-nube'); if (p) { p.outerHTML = progEstadoNube(); document.querySelectorAll('#tabCosecha .prog-nube [data-pa]').forEach(b => b.addEventListener('click', () => progNubeAccion(b.dataset.pa))); } }
     else { const el = $('tabCosecha'), y = el.scrollTop; renderCosecha(); el.scrollTop = y; }
   }
   if (soloEstado) return;
@@ -343,6 +450,7 @@ const hojaProgAbierta = () => _progHoja && $('hoja').classList.contains('abierta
 function progHojaLote(cod) {
   const R = progCalcular(), L = R.lotes[cod]; if (!L) return;
   const p = L.p, l = LOTES[cod], coord = coordOk(), cola = (R.colas[L.f] || []).filter(x => !x.fuera && x.pend > 0), i = cola.indexOf(L);
+  const nc = cola.filter(x => !x.enCorte), iN = L.enCorte ? -1 : nc.indexOf(L); // los lotes en corte van primero y no se reordenan
   const kvs = `<div class="kvs">${kv('Frente', nomFrente(L.f) + (L.movido ? ` (en el plan: ${nomFrente(p.frente)})` : ''))}${kv('Plan original', `Semana ${p.sem || '—'} · ${L.semIni ? fechaCortaDM(L.semIni) + ' a ' + fechaCortaDM(L.semFin) : '—'} · secuencia ${p.sec || '—'}`)}
     ${kv('Toneladas', `${nfT.format(L.ton)} t${L.ton !== Number(p.ton) ? ` (plan ${nfT.format(p.ton)} t)` : ''} · ${nfHa.format(p.area || 0)} ha`)}
     ${L.fin ? kv('Estado', `Terminado el ${fechaCorta(L.fin)}`) : L.fuera ? kv('Estado', 'Fuera de programa' + (L.motivo ? ': ' + L.motivo : '')) : kv('Programa ajustado', L.ini ? `${diaTxt(L.ini)}${L.finP !== L.ini ? ' a ' + diaTxt(L.finP) : ''} · ${L.dias.length} día${L.dias.length === 1 ? '' : 's'}` : 'sin fecha')}
@@ -356,7 +464,8 @@ function progHojaLote(cod) {
   const ctrl = !coord ? '' : L.fin ? `<div class="acciones"><button type="button" class="btn sec" data-pl="reabrir">${ico('rotate')} Reabrir (no está terminado)</button></div>`
     : `<h4>Ajustar el programa</h4>
       ${L.fuera ? `<div class="acciones"><button type="button" class="btn pri" data-pl="volver">${ico('play')} Volver al programa</button></div>` : `
-      <div class="acciones prog-orden"><button type="button" class="btn sec" data-pl="primero" ${i > 0 ? '' : 'disabled'}>${ico('chevUp')} Cortar a continuación</button><button type="button" class="btn ter" data-pl="subir" ${i > 0 ? '' : 'disabled'}>Subir uno</button><button type="button" class="btn ter" data-pl="bajar" ${i >= 0 && i < cola.length - 1 ? '' : 'disabled'}>Bajar uno</button></div>
+      <div class="acciones prog-orden"><button type="button" class="btn sec" data-pl="primero" ${iN > 0 ? '' : 'disabled'}>${ico('chevUp')} Cortar a continuación</button><button type="button" class="btn ter" data-pl="subir" ${iN > 0 ? '' : 'disabled'}>Subir uno</button><button type="button" class="btn ter" data-pl="bajar" ${iN >= 0 && iN < nc.length - 1 ? '' : 'disabled'}>Bajar uno</button></div>
+      ${L.enCorte ? '<p class="pie">Este lote ya tiene báscula: el frente lo termina antes de seguir con la cola.</p>' : ''}
       <div class="acciones"><button type="button" class="btn pri" data-pl="terminar">${ico('check')} Marcar terminado hoy</button></div>
       <label class="campo">Mover a otro frente<span class="prog-fila"><select id="plFrente">${ops}</select><button type="button" class="btn sec" data-pl="mover">Mover</button></span><small class="ayuda">Entra a ese frente a continuación de lo que corta hoy.</small></label>
       <label class="campo">Sacar del programa<span class="prog-fila"><select id="plMotivo">${MOTIVOS_FUERA.map(m => `<option>${m}</option>`).join('')}</select><button type="button" class="btn ter" data-pl="sacar">Sacar</button></span><small class="ayuda">El frente sigue con el próximo lote; vuelve cuando lo reincorpore.</small></label>`}
@@ -366,22 +475,35 @@ function progHojaLote(cod) {
   $('hojaBody').querySelectorAll('[data-plb]').forEach(b => b.addEventListener('click', () => progHojaBascula(b.dataset.plb, '', cod)));
   enlazarHojaLote(cod);
 }
+/* Orden de la cola: el número «ord» de cada lote. Para poner L en la posición pos de la lista (lotes sin báscula del frente,
+   ya ordenados) basta un cambio con el punto medio entre sus nuevos vecinos; si los vecinos tienen el mismo número, se renumera. */
+function ordEn(lista, L, pos) {
+  const xs = lista.filter(x => x !== L), a = xs[pos - 1], b = xs[pos];
+  const ord = !a && !b ? 1 : !a ? b.ord - 1 : !b ? a.ord + 1 : a.ord < b.ord ? (a.ord + b.ord) / 2 : null;
+  if (ord != null) return [['lote', {cod: L.cod, ord}]];
+  xs.splice(pos, 0, L);
+  return xs.map((x, k) => [x, k + 1]).filter(([x, o]) => x === L || x.ord !== o).map(([x, o]) => ['lote', {cod: x.cod, ord: o}]);
+}
+/* «A continuación»: después del último lote sin báscula que el frente tiene programado hoy (o primero de la cola, tras los que están en corte). */
+function posTrasHoy(R, f, nc, L) {
+  const hoyD = (progDia(R, R.desde)[f] || []).map(x => R.lotes[x.cod]).filter(x => x && x !== L && nc.includes(x));
+  const xs = nc.filter(x => x !== L), ult = hoyD.length ? hoyD.reduce((m, x) => xs.indexOf(x) > xs.indexOf(m) ? x : m) : null;
+  return ult ? xs.indexOf(ult) + 1 : 0;
+}
 function enlazarHojaLote(cod) {
   $('hojaBody').querySelectorAll('[data-pl]').forEach(b => b.addEventListener('click', () => {
     const R = progCalcular(), L = R.lotes[cod], a = b.dataset.pl, cola = (R.colas[L.f] || []).filter(x => !x.fuera && x.pend > 0), i = cola.indexOf(L);
     if (a === 'mapa') { soltarHojaProg(); cerrarHoja(); irLoteCosecha(cod); }
     else if (a === 'bascula') progHojaBascula(progFecha && progFecha <= isoHoy() ? progFecha : isoHoy(), '', cod, true);
-    else if (a === 'primero') { const hoyD = progDia(R, R.desde)[L.f] || [], ult = hoyD.length ? R.lotes[hoyD[hoyD.length - 1].cod] : null, base = ult && ult !== L ? ult : null;
-      const j = base ? cola.indexOf(base) : -1, sig = cola[j + 1] === L ? cola[j + 2] : cola[j + 1];
-      const ord = base ? (sig ? (base.ord + sig.ord) / 2 : base.ord + 1) : cola[0].ord - 1;
-      progCambio('lote', {cod, ord}); toast(`El lote ${cod} se corta a continuación en ${nomFrente(L.f)}.`, {tipo: 'bien'}); }
-    else if (a === 'subir' || a === 'bajar') { const o = cola[i + (a === 'subir' ? -1 : 1)]; if (!o) return; progCambios([['lote', {cod, ord: o.ord}], ['lote', {cod: o.cod, ord: L.ord}]]); }
+    else if (a === 'primero') { if (L.enCorte) return; const nc = cola.filter(x => !x.enCorte);
+      if (progCambios(ordEn(nc, L, posTrasHoy(R, L.f, nc, L)))) toast(`El lote ${cod} se corta a continuación en ${nomFrente(L.f)}.`, {tipo: 'bien'}); }
+    else if (a === 'subir' || a === 'bajar') { if (L.enCorte) return; const nc = cola.filter(x => !x.enCorte), iN = nc.indexOf(L), pos = iN + (a === 'subir' ? -1 : 1);
+      if (iN < 0 || pos < 0 || pos > nc.length - 1) return; progCambios(ordEn(nc, L, pos)); }
     else if (a === 'terminar') { progCambio('lote', {cod, fin: isoHoy()}); toast(`Lote ${cod} terminado. El frente sigue con el próximo lote.`, {tipo: 'bien'}); }
     else if (a === 'reabrir') progCambio('lote', {cod, fin: null});
-    else if (a === 'mover') { const f = $('plFrente').value; if (!f) return; const R2 = progCalcular(), hoyD = progDia(R2, R2.desde)[f] || [], c2 = (R2.colas[f] || []).filter(x => !x.fuera && x.pend > 0);
-      const ult = hoyD.length ? R2.lotes[hoyD[hoyD.length - 1].cod] : null, j = ult ? c2.indexOf(ult) : -1, sig = c2[j + 1];
-      const ord = ult ? (sig ? (ult.ord + sig.ord) / 2 : ult.ord + 1) : c2.length ? c2[0].ord - 1 : 1;
-      progCambio('lote', {cod, frente: f === L.p.frente ? null : f, ord}); toast(`Lote ${cod} pasa a ${nomFrente(f)}.`, {tipo: 'bien'}); }
+    else if (a === 'mover') { const f = $('plFrente').value; if (!f || f === L.f) return; const nc = (R.colas[f] || []).filter(x => !x.fuera && x.pend > 0 && !x.enCorte);
+      const lista = ordEn(nc, L, posTrasHoy(R, f, nc, L)), yo = lista.find(([, d]) => d.cod === cod); yo[1].frente = f === L.p.frente ? null : f;
+      if (progCambios(lista)) toast(`Lote ${cod} pasa a ${nomFrente(f)}.`, {tipo: 'bien'}); }
     else if (a === 'sacar') progCambio('lote', {cod, fuera: true, motivo: $('plMotivo').value});
     else if (a === 'volver') progCambio('lote', {cod, fuera: null, motivo: null});
     else if (a === 'ton') { const t = Number($('plTon').value); if (!(t > 0)) { toast('Escriba las toneladas estimadas.'); return; } progCambio('lote', {cod, ton: Math.round(t)}); toast('Toneladas guardadas: el programa se recalculó.', {tipo: 'bien'}); }
@@ -396,7 +518,7 @@ function progHojaFrente(f) {
     <label class="campo">Toneladas a cortar ese día<input id="pfDia" type="number" inputmode="decimal" min="0" step="10" value="${aj && aj.t > 0 ? aj.t : ''}" placeholder="Vacío = la capacidad normal"></label>
     <label class="interruptor"><input type="checkbox" id="pfSin" ${aj && aj.t === 0 ? 'checked' : ''}><span>Sin corte ese día</span></label>
     <label class="campo">Motivo<select id="pfMot">${['', ...MOTIVOS_SIN_CORTE].map(m => `<option value="${m}" ${aj && aj.motivo === m ? 'selected' : ''}>${m || 'Sin motivo'}</option>`).join('')}</select></label>
-    <label class="campo">Fecha de inicio del frente<input id="pfIni" type="date" value="${inicioFrente(f, E)}"></label>
+    <label class="campo">Fecha de inicio del frente<input id="pfIni" type="date" value="${esc(inicioFrente(f, E))}"></label>
     <div class="acciones"><button type="button" class="btn pri" id="pfOk">${ico('check')} Guardar</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`, 'frente|' + f);
   $('pfOk').addEventListener('click', () => {
     const lista = [], cap = Number($('pfCap').value) || 0, t = Number($('pfDia').value) || 0, sin = $('pfSin').checked, mot = $('pfMot').value, ini = $('pfIni').value;
@@ -448,7 +570,7 @@ function progHojaBascula(fecha, f = '', cod = '', desdeLote = false) {
   const act = cod ? E.bas[fecha + '|' + cod] : null, L0 = cod ? R.lotes[cod] : null;
   const ops = progFrentes().map(x => `<option value="${esc(x)}" ${(act ? act.f : L0 ? L0.f : f) === x ? 'selected' : ''}>${esc(nomFrente(x))}</option>`).join('');
   abrirHojaProg(`Báscula${f ? ' · ' + nomFrente(f) : ''}`, `
-    <label class="campo">Día<input id="pbFecha" type="date" value="${fecha}" max="${hoy}"></label>
+    <label class="campo">Día<input id="pbFecha" type="date" value="${esc(fecha)}" min="${esc(masDias(COSECHA.inicio || hoy, -30))}" max="${hoy}"></label>
     ${sug.length && !cod ? `<p class="pie">Lotes del programa${f ? ' de este frente' : ''}:</p><div class="prog-sug">${sug.slice(0, 12).map(c => `<button type="button" class="chip-btn" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
     <label class="campo">Lote<input id="pbLote" type="text" list="pbLotes" inputmode="text" autocomplete="off" value="${esc(cod)}" placeholder="Código del lote"></label>
     <datalist id="pbLotes">${Object.keys(R.lotes).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
@@ -476,7 +598,8 @@ function progHojaBascula(fecha, f = '', cod = '', desdeLote = false) {
     const fe = $('pbFecha').value || fecha, raw = $('pbLote').value.trim(), c = R.lotes[raw] ? raw : R.lotes[raw.toUpperCase()] ? raw.toUpperCase() : '', t = Number($('pbTon').value), v = Math.round(Number($('pbViajes').value) || 0), ff = $('pbFrente').value, fin = $('pbFin').checked;
     if (!c) { toast('Escriba un lote del plan de cosecha.'); $('pbLote').focus(); return; }
     if (!(t > 0)) { toast('Escriba las toneladas de báscula.'); $('pbTon').focus(); return; }
-    if (fe > hoy) { toast('La báscula no puede ser de un día que no ha llegado.'); return; }
+    if (!isoOk(fe) || fe > hoy) { toast('La báscula no puede ser de un día que no ha llegado.'); return; }
+    if (fe < masDias(COSECHA.inicio || hoy, -30)) { toast('Esa fecha es de antes de la zafra.'); return; }
     const lista = [];
     if (act && (fe !== fecha || c !== cod)) lista.push(['bascula', {fecha, cod, t: null}]); // cambió el día o el lote
     lista.push(['bascula', Object.assign({fecha: fe, cod: c, t: Math.round(t * 100) / 100, f: ff}, v > 0 ? {v} : {})]);
@@ -496,7 +619,7 @@ function progHojaParada(fecha, f = '', id = '') {
     <label class="campo">Frente<select id="ppFrente"><option value="*" ${ff === '*' ? 'selected' : ''}>Todos los frentes</option>${progFrentes().map(x => `<option value="${esc(x)}" ${ff === x ? 'selected' : ''}>${esc(nomFrente(x))}</option>`).join('')}</select></label>
     <label class="campo">Causa<select id="ppCausa">${causas.map(c => `<option ${p && p.causa === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}${p && p.causa && !causas.includes(p.causa) ? `<option selected>${esc(p.causa)}</option>` : ''}<option value="__nueva">+ Agregar otra causa…</option></select></label>
     <label class="campo" id="ppNuevaC" hidden>Nueva causa (queda en la lista)<input id="ppNueva" type="text" maxlength="60" placeholder="Nombre de la causa"></label>
-    <div class="prog-horas"><label class="campo">Desde<input id="ppIni" type="time" value="${p && p.ini || ''}"></label><label class="campo">Hasta<input id="ppFin" type="time" value="${p && p.fin || ''}"></label><label class="campo">Horas<input id="ppHoras" type="number" inputmode="decimal" min="0" max="24" step="0.25" value="${p ? p.horas : ''}"></label></div>
+    <div class="prog-horas"><label class="campo">Desde<input id="ppIni" type="time" value="${esc(p && p.ini || '')}"></label><label class="campo">Hasta<input id="ppFin" type="time" value="${esc(p && p.fin || '')}"></label><label class="campo">Horas<input id="ppHoras" type="number" inputmode="decimal" min="0" max="24" step="0.25" value="${esc(p ? p.horas : '')}"></label></div>
     <p class="pie" id="ppPerd"></p>
     <label class="campo">Nota<input id="ppNota" type="text" maxlength="140" value="${esc(p && p.nota || '')}" placeholder="Opcional: qué pasó"></label>
     <div class="acciones"><button type="button" class="btn pri" id="ppOk">${ico('check')} Guardar</button>${p ? `<button type="button" class="btn peligro" id="ppBorrar">${ico('trash')} Borrar</button>` : ''}<button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>
