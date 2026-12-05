@@ -15,7 +15,7 @@ Entradas:
     actTCH_2627, Toneladas, TCH opt, Ton Opti, Clasificacion.
 
 Genera (en --salida):
-  poligonos_casur.geojson   polígonos WGS84 ligeros con bbox por polígono
+  poligonos_casur.geojson   polígonos WGS84 ligeros, simplificados a 1 m
   aforo_2627.json           aforo por HHHSSS + resumen por hacienda / finca / zona
   metricas_lote.json        métricas por CodLote que consume el mapa
   metadata.json             versión, fuentes y conteos
@@ -25,6 +25,8 @@ Regla de conservación: el Excel de estimados no trae fechas de corte, TCH anter
 riego ni NC. Esos datos se conservan del aforo_2627.json / metricas_lote.json que ya
 están en --salida. No se inventa ningún dato histórico.
 """
+SIMPLIFICAR_M = 1.0  # tolerancia de simplificación de los polígonos (metros)
+
 import argparse
 import json
 import math
@@ -202,6 +204,11 @@ def leer_shape(path):
         return polys[0] if len(polys) == 1 else MultiPolygon(polys)
 
     gdf["geometry"] = gdf.geometry.apply(solo_poligonos)
+    gdf = gdf[gdf.geometry.notna()]
+    # Simplificación a 1 m (en metros, con la zona UTM del shape): quita vértices que no cambian la forma más de 1 m,
+    # muy por debajo del error del GPS de un teléfono, y deja el archivo en menos de la mitad.
+    gdf = gdf.to_crs(gdf.estimate_utm_crs())
+    gdf["geometry"] = gdf.geometry.simplify(SIMPLIFICAR_M, preserve_topology=True).apply(solo_poligonos)
     gdf = gdf[gdf.geometry.notna()].to_crs(4326)
     # 6 decimales ≈ 11 cm: suficiente para GPS de campo y mantiene el archivo ligero.
     gdf["geometry"] = gdf.geometry.apply(lambda g: solo_poligonos(set_precision(g, 1e-6)))
@@ -297,10 +304,8 @@ def main():
         # GeoJSON ligero: en el polígono solo va lo propio del polígono. Finca, zona y variedad viven en metricas_lote.json.
         props = {"CodSuerte": cod, "Tablon": txt(row, "Tablon"), "Area_Ha": round(num(row.get("Area_Ha")) or 0.0, 4)}
         props = {a: b for a, b in props.items() if b != ""}
-        geom = row.geometry
-        b = geom.bounds
-        feats.append({"type": "Feature", "properties": props, "geometry": geom.__geo_interface__,
-                      "bbox": [round(b[0], 6), round(b[1], 6), round(b[2], 6), round(b[3], 6)]})
+        # Sin bbox: la app lo calcula al cargar (ahorra unos 100 KB de descarga).
+        feats.append({"type": "Feature", "properties": props, "geometry": row.geometry.__geo_interface__})
         c = por_cod[k]
         c["area"] += props["Area_Ha"]
         c["n"] += 1

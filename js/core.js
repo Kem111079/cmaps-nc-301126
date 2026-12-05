@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226H';
+const APP_VERSION = 'V041226I';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -49,7 +49,37 @@ async function latido(apertura = false) {
     if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
     if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
+    enviarErrores();
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
+}
+/* ── Errores en campo: se anotan en el teléfono (sin datos de lotes ni textos del técnico) y se mandan con el aviso de uso
+   para que el administrador los vea en el panel de Usuarios (docs/supabase_v9_errores.sql). ── */
+const ERR_KEY = 'casur_errores';
+let _errSinV9 = false, _errEnvio = false;
+const erroresAnotados = () => { try { const x = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); return Array.isArray(x) ? x : []; } catch (_) { return []; } };
+function anotarError(msg, donde) {
+  try {
+    const m = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 300), w = String(donde || '').slice(0, 200);
+    if (!m || /ResizeObserver loop|^Script error\.?$/i.test(m)) return; // ruido del navegador, sin información
+    const xs = erroresAnotados(), x = xs.find(e => e.m === m && e.w === w && e.v === APP_VERSION);
+    if (x) x.n = Math.min(100000, (x.n || 1) + 1); else xs.push({m, w, v: APP_VERSION, n: 1});
+    localStorage.setItem(ERR_KEY, JSON.stringify(xs.slice(-30)));
+  } catch (_) {}
+}
+const lugarError = (archivo, l, c) => archivo ? `${String(archivo).split('/').pop().split('?')[0]}:${l || 0}:${c || 0}` : '';
+window.addEventListener('error', e => anotarError(e.message || (e.error && e.error.message), lugarError(e.filename, e.lineno, e.colno)));
+window.addEventListener('unhandledrejection', e => { const r = e.reason; anotarError('Promesa sin atender: ' + ((r && r.message) || String(r)), r && r.stack ? String(r.stack).split('\n').slice(0, 2).join(' ').slice(0, 200) : ''); });
+async function enviarErrores() {
+  if (_errSinV9 || _errEnvio || !nubeLista() || !navigator.onLine) return;
+  const env = erroresAnotados().slice(0, 20); if (!env.length) return;
+  _errEnvio = true;
+  try {
+    await nubeRpc('app_errores_enviar', {p_id: idDispositivo(), p_errores: env}, 8000);
+    // Se quita lo enviado; lo que se anotó mientras tanto queda para la próxima.
+    const resto = erroresAnotados().map(x => { const y = env.find(e => e.m === x.m && e.w === x.w && e.v === x.v); return y ? Object.assign({}, x, {n: (x.n || 1) - (y.n || 1)}) : x; }).filter(x => x.n > 0);
+    try { localStorage.setItem(ERR_KEY, JSON.stringify(resto)); } catch (_) {}
+  } catch (e) { if (/app_errores|function|PGRST202|404/i.test(e.message)) _errSinV9 = true; } // base de datos aún sin la v9: no se insiste
+  finally { _errEnvio = false; }
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
    Queda marcado para que, aun sin internet, la app no vuelva a abrir; al desbloquearlo se recupera sola. ── */
@@ -528,17 +558,31 @@ async function fetchJson(url, timeoutMs = 60000) {
   } finally { clearTimeout(t); }
 }
 async function leerCache(cache, url) { if (!cache) return null; try { const r = await cache.match(url); return r ? await r.json() : null; } catch (_) { return null; } }
-async function descargarDatos(cache, meta) {
+/* Huella del contenido de un archivo de datos según metadata.json (tools/huellas_datos.py). */
+const nomArchivo = url => url.split('/').pop();
+const huella = (meta, url) => (meta && meta.archivos && meta.archivos[nomArchivo(url)]) || '';
+const mismaHuella = (a, b, url) => !!huella(a, url) && huella(a, url) === huella(b, url);
+/* Descarga los datos publicados. Con la copia local de antes (metaLocal), solo baja los archivos cuya huella cambió:
+   los demás se leen de la copia (una publicación que cambia un archivo ya no vuelve a bajar los ~6 MB). */
+async function descargarDatos(cache, meta, metaLocal = null) {
   const out = {meta};
   const claves = Object.keys(DATA_FILES).filter(k => k !== 'meta');
-  const res = await Promise.all(claves.map(k => fetchJson(DATA_FILES[k], 90000).catch(e => { if (DATOS_OPC.includes(k)) return null; throw new Error(DATA_FILES[k].split('/').pop() + ': ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message)); })));
+  const res = await Promise.all(claves.map(async k => {
+    if (cache && metaLocal && mismaHuella(meta, metaLocal, DATA_FILES[k])) { const j = await leerCache(cache, DATA_FILES[k]); if (j) return {json: j, local: true}; }
+    return fetchJson(DATA_FILES[k], 90000).catch(e => { if (DATOS_OPC.includes(k)) return null; throw new Error(nomArchivo(DATA_FILES[k]) + ': ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message)); });
+  }));
   claves.forEach((k, i) => { out[k] = res[i] ? res[i].json : null; });
+  out.bajados = claves.filter((k, i) => res[i] && !res[i].local).length;
   if (cache) {
-    await Promise.all(claves.map((k, i) => res[i] ? cache.put(DATA_FILES[k], res[i].resp) : null));
+    await Promise.all(claves.map((k, i) => res[i] && !res[i].local ? cache.put(DATA_FILES[k], res[i].resp) : null));
+    // El histórico se baja aparte (al abrir un lote): si cambió, se borra la copia para que se baje el nuevo.
+    if (metaLocal && !mismaHuella(meta, metaLocal, HIST_URL)) { try { await cache.delete(HIST_URL); } catch (_) {} }
     await cache.put(DATA_FILES.meta, new Response(JSON.stringify(meta), {headers: {'Content-Type': 'application/json'}}));
   }
   return out;
 }
+/* ¿Lo publicado es distinto de la copia local? Cambió la fecha de los datos o la huella de algún archivo. */
+const datosDistintos = (meta, metaLocal) => meta.generated_at !== metaLocal.generated_at || Object.values(DATA_FILES).concat(HIST_URL).some(u => huella(meta, u) !== huella(metaLocal, u));
 async function cargarDatos() {
   const cache = await dataCache();
   const metaLocal = await leerCache(cache, DATA_FILES.meta);
@@ -607,7 +651,7 @@ async function buscarActualizacion(cache, metaLocal, manual = false, faltan = []
   if (!navigator.onLine) { if (manual) toast('Sin señal: se usan los datos guardados.'); return; }
   try {
     const meta = (await fetchJson(DATA_FILES.meta, 8000)).json;
-    if (meta.generated_at === metaLocal.generated_at && !manual) {
+    if (!datosDistintos(meta, metaLocal) && !manual) {
       if (!faltan.length || !cache) return;
       const res = await Promise.all(faltan.map(k => fetchJson(DATA_FILES[k], 30000).catch(() => null)));
       await Promise.all(faltan.map((k, i) => res[i] ? cache.put(DATA_FILES[k], res[i].resp) : null));
@@ -615,7 +659,7 @@ async function buscarActualizacion(cache, metaLocal, manual = false, faltan = []
       return;
     }
     const aviso = toast(manual ? 'Descargando los datos publicados…' : 'Descargando datos nuevos…', {fijo: true});
-    await descargarDatos(cache, meta);
+    await descargarDatos(cache, meta, manual ? null : metaLocal);
     aviso && aviso.remove();
     if (manual) recargarApp(); else datosListos();
   } catch (e) { if (manual) toast('No se pudo descargar: ' + (e.message || e), {tipo: 'mal'}); }

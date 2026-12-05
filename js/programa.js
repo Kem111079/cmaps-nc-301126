@@ -61,8 +61,8 @@ const txtOk = (v, n = 80) => typeof v === 'string' && v.length <= n;
 function progEvOk(e) {
   const d = e && e.d; if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
   switch (e.t) {
-    case 'meta': return ['t', 'horas', 'tv'].every(k => d[k] == null || numOk(d[k]));
-    case 'cap': return frenteOk(d.f) && (d.t == null || numOk(d.t));
+    case 'meta': return ['t', 'horas', 'tv'].every(k => d[k] == null || numOk(d[k])) && (d.fecha == null || isoOk(d.fecha));
+    case 'cap': return frenteOk(d.f) && (d.t == null || numOk(d.t)) && (d.fecha == null || isoOk(d.fecha));
     case 'dia': return frenteOk(d.f, true) && isoOk(d.fecha) && (d.t == null || numOk(d.t)) && (d.motivo == null || txtOk(d.motivo));
     case 'inicio': return frenteOk(d.f) && (d.fecha == null || d.fecha === '' || isoOk(d.fecha));
     case 'bascula': return loteOk(d.cod) && isoOk(d.fecha) && (d.t == null || numOk(d.t)) && (d.v == null || numOk(d.v));
@@ -73,22 +73,31 @@ function progEvOk(e) {
   }
 }
 const CAMPOS_LOTE = ['ord', 'fin', 'frente', 'fuera', 'motivo', 'ton'];
+/* Día desde el que rige un cambio de meta o capacidad: el que eligió el coordinador o el día en que lo hizo.
+   Así cambiar la meta o la capacidad hoy no cambia lo programado ni la meta de los días que ya pasaron. */
+const rigeDesde = e => isoOk(e.d.fecha) ? e.d.fecha : (() => { const t = new Date(e.ts); return isNaN(t) ? '' : fechaLocalTxt(t); })();
+/* Valor vigente un día: el del último cambio (por hora) que rige desde ese día o antes. */
+const vigente = (hist, fecha, def) => { let v = def; for (const h of hist || []) if (h.desde <= fecha) v = h.t; return v; };
+const metaEn = (E, fecha) => vigente(E.metaH, fecha, META_PPTO);
+const capEn = (E, f, fecha) => vigente(E.capH[f], fecha, null);
 /* Estado del programa a partir de los registros, en orden. Un valor null borra el ajuste. */
 function progEstado() {
   const M = () => Object.create(null);
-  const E = {meta: META_PPTO, horas: 24, tv: 0, cap: M(), dia: M(), inicio: M(), lote: M(), bas: M(), par: M(), causas: M(), malos: 0};
+  const E = {meta: META_PPTO, horas: 24, tv: 0, cap: M(), capH: M(), metaH: [], dia: M(), inicio: M(), lote: M(), bas: M(), par: M(), causas: M(), malos: 0, _ini: M()};
   for (const e of progEventos()) {
     if (!progEvOk(e)) { E.malos++; continue; }
     const d = e.d;
-    if (e.t === 'meta') { if (d.t > 0) E.meta = Number(d.t); if (d.horas > 0 && d.horas <= 24) E.horas = Number(d.horas); if ('tv' in d) E.tv = Number(d.tv) > 0 ? Number(d.tv) : 0; }
+    if (e.t === 'meta') { if (d.t > 0) E.metaH.push({desde: rigeDesde(e), t: Number(d.t)}); if (d.horas > 0 && d.horas <= 24) E.horas = Number(d.horas); if ('tv' in d) E.tv = Number(d.tv) > 0 ? Number(d.tv) : 0; }
     else if (e.t === 'bascula') { const k = d.fecha + '|' + d.cod; if (Number(d.t) > 0) E.bas[k] = {fecha: d.fecha, cod: d.cod, t: Number(d.t), f: frenteOk(d.f) ? d.f : '', v: Number(d.v) > 0 ? Math.round(Number(d.v)) : 0}; else delete E.bas[k]; }
     else if (e.t === 'parada') { if (d.borrar) delete E.par[d.id]; else E.par[d.id] = {id: d.id, fecha: d.fecha, f: d.f, causa: d.causa, ini: d.ini || null, fin: d.fin || null, horas: Math.min(24, Math.max(0, Number(d.horas))), nota: d.nota || null}; }
     else if (e.t === 'causa') E.causas[d.nombre] = !d.quitar;
-    else if (e.t === 'cap') { if (d.t > 0) E.cap[d.f] = Number(d.t); else delete E.cap[d.f]; }
+    else if (e.t === 'cap') (E.capH[d.f] || (E.capH[d.f] = [])).push({desde: rigeDesde(e), t: d.t > 0 ? Number(d.t) : null});
     else if (e.t === 'dia') { const k = d.f + '|' + d.fecha; if (d.t == null) delete E.dia[k]; else E.dia[k] = {t: Math.max(0, Number(d.t) || 0), motivo: d.motivo || ''}; }
     else if (e.t === 'inicio') { if (d.fecha) E.inicio[d.f] = d.fecha; else delete E.inicio[d.f]; }
     else if (e.t === 'lote') { const x = E.lote[d.cod] || (E.lote[d.cod] = {}); CAMPOS_LOTE.forEach(k => { if (!(k in d)) return; const v = d[k]; if (v === null || v === '') delete x[k]; else x[k] = v; }); }
   }
+  const hoy = isoHoy(); E.meta = metaEn(E, hoy); // valores que rigen hoy (los días pasados usan metaEn y capEn)
+  Object.keys(E.capH).forEach(f => { const c = capEn(E, f, hoy); if (c > 0) E.cap[f] = c; });
   return E;
 }
 const progCausas = E => CAUSAS_BASE.filter(c => E.causas[c] !== false).concat(Object.keys(E.causas).filter(c => E.causas[c] && !CAUSAS_BASE.includes(c)));
@@ -207,17 +216,19 @@ function progIniciar() {
 function progFrentes() { return frentesPlan(); }
 function inicioFrente(f, E) {
   if (E.inicio[f]) return E.inicio[f];
+  if (E._ini && E._ini[f]) return E._ini[f]; // se calcula una vez por frente (antes recorría todo el plan en cada día)
   const fs = Object.values(COSECHA.lotes).filter(p => p.frente === f && p.fecha).map(p => p.fecha).sort();
-  const ini = fs.length ? lunesDe(fs[0]) : COSECHA.inicio;
-  return COSECHA.inicio && ini < COSECHA.inicio ? COSECHA.inicio : ini;
+  let ini = fs.length ? lunesDe(fs[0]) : COSECHA.inicio;
+  if (COSECHA.inicio && ini < COSECHA.inicio) ini = COSECHA.inicio;
+  if (E._ini) E._ini[f] = ini;
+  return ini;
 }
-function capFrente(f, E) { const d = COSECHA.frentes[f] || {}; return E.cap[f] || d.cap || 0; }
-/* Capacidad de un frente en un día: ajuste del día (frente o todos), si no la capacidad del frente o la del lote en el plan. */
+/* Capacidad normal de un frente en un día (sin el ajuste de ese día): la que regía ese día, o la del lote o del frente en el plan. */
+function capNormal(f, fecha, E, lote) { return capEn(E, f, fecha) || (lote && lote.p.cap) || (COSECHA.frentes[f] || {}).cap || 0; }
+/* Capacidad de un frente en un día: ajuste del día (frente o todos), si no la capacidad normal. */
 function capDelDia(f, fecha, E, lote) {
   const x = E.dia[f + '|' + fecha] || E.dia['*|' + fecha];
-  if (x) return x.t;
-  if (E.cap[f]) return E.cap[f];
-  return (lote && lote.p.cap) || capFrente(f, E);
+  return x ? x.t : capNormal(f, fecha, E, lote);
 }
 function progCalcular() {
   if (!COSECHA) return null;
@@ -254,6 +265,10 @@ function progCalcular() {
     }
     fin[f] = cola.reduce((m, L) => L.finP > m ? L.finP : m, '');
   });
+  // Último día con trabajo de cada frente: el fin proyectado o, si ya no le queda nada, su última entrega o lote terminado.
+  // Después de ese día el frente no tiene nada programado (antes seguía mostrando su capacidad con báscula 0).
+  const acabo = {};
+  Object.entries(colas).forEach(([f, cola]) => { acabo[f] = fin[f] || cola.reduce((m, L) => [L.fin, L.ultReal].reduce((a, x) => x > a ? x : a, m), '') || masDias(inicioFrente(f, E), -1); });
   Object.values(lotes).forEach(L => { // atraso o adelanto contra la semana del plan original (con el inicio real si ya empezó)
     const ini = L.iniReal || L.ini; L.inicio = ini;
     L.atraso = ini && L.semFin && ini > L.semFin ? difDias(ini, L.semFin) : 0;
@@ -263,24 +278,28 @@ function progCalcular() {
   const ultimo = Object.keys(dias).sort().pop() || desde;
   const fechasReal = Object.keys(realDia).sort(), ini0 = COSECHA.inicio && COSECHA.inicio <= hoy ? COSECHA.inicio : desde;
   const min = [desde, ini0, fechasReal[0] || desde].sort()[0];
-  _progMemo = {v: _progVer, hoy, E, desde, lotes, colas, dias, fin, ultimo, realDia, min};
+  _progMemo = {v: _progVer, hoy, E, desde, lotes, colas, dias, fin, acabo, ultimo, realDia, min};
   return _progMemo;
 }
 const progDia = (R, fecha) => R.dias[fecha] || {};
 const realDe = (R, fecha, f) => (R.realDia[fecha] || {})[f] || [];
-/* Toneladas programadas de un frente en un día (para comparar con la báscula): ajuste del día o capacidad. */
-function progProgDia(R, f, fecha) {
+/* Toneladas programadas de un frente en un día (para comparar con la báscula): ajuste del día o capacidad que regía ese día.
+   normal: sin el ajuste del día (capacidad con la que se miden los tiempos perdidos, aunque ese día se marcara sin corte). */
+function progProgDia(R, f, fecha, normal = false) {
   const E = R.E; if (fecha < inicioFrente(f, E)) return 0;
-  const aj = E.dia[f + '|' + fecha] || E.dia['*|' + fecha]; if (aj) return aj.t;
+  const aj = normal ? null : E.dia[f + '|' + fecha] || E.dia['*|' + fecha]; if (aj) return aj.t;
   const rd = realDe(R, fecha, f), pr = progDia(R, fecha)[f] || [];
-  if (!rd.length && !pr.length && R.fin[f] && fecha > R.fin[f]) return 0;
-  const x = rd[0] || pr[0]; return capDelDia(f, fecha, E, x ? R.lotes[x.cod] : null);
+  if (!rd.length && !pr.length && R.acabo && R.acabo[f] && fecha > R.acabo[f]) return 0;
+  const x = rd[0] || pr[0], L = x ? R.lotes[x.cod] : null;
+  return normal ? capNormal(f, fecha, E, L) : capDelDia(f, fecha, E, L);
 }
-/* Horas y toneladas perdidas de una parada (toneladas = horas × capacidad del frente por hora). */
+/* Frentes que una parada de «todos los frentes» alcanza: los que ese día tenían capacidad (aunque se marcara sin corte) o báscula. */
+const frenteParado = (R, p, f) => p.f === f || (p.f === '*' && (progProgDia(R, f, p.fecha, true) > 0 || realDe(R, p.fecha, f).length > 0));
+/* Horas y toneladas perdidas de una parada (toneladas = horas × capacidad normal del frente por hora). */
 function perdidaDe(R, p) {
-  const fs = p.f === '*' ? progFrentes().filter(f => progProgDia(R, f, p.fecha) > 0) : [p.f];
+  const fs = p.f === '*' ? progFrentes().filter(f => frenteParado(R, p, f)) : [p.f];
   const h = Number(p.horas) || 0; // hf = horas por frente: una parada de todos los frentes cuenta en cada frente que cortaba
-  return {h, hf: p.f === '*' ? h * Math.max(1, fs.length) : h, t: fs.reduce((s, f) => s + h * progProgDia(R, f, p.fecha) / (R.E.horas || 24), 0)};
+  return {h, hf: p.f === '*' ? h * Math.max(1, fs.length) : h, t: fs.reduce((s, f) => s + h * progProgDia(R, f, p.fecha, true) / (R.E.horas || 24), 0)};
 }
 /* Transporte: carga promedio por viaje (t) de un frente según la báscula con viajes; si hay pocos datos, la de todos los frentes o la carga estándar. */
 function cargaViaje(R, f) {
@@ -292,7 +311,10 @@ function cargaViaje(R, f) {
 }
 const viajesDe = xs => xs.reduce((s, x) => s + (x.v || 0), 0);
 const tConViajes = xs => xs.reduce((s, x) => s + (x.v ? x.t : 0), 0);
-const paradasDia = (R, fecha) => Object.values(R.E.par).filter(p => p.fecha === fecha).sort((a, b) => String(a.ini || '').localeCompare(String(b.ini || '')));
+function paradasDia(R, fecha) { // índice por día, armado una vez por cálculo
+  if (!R._par) { R._par = {}; Object.values(R.E.par).forEach(p => (R._par[p.fecha] || (R._par[p.fecha] = [])).push(p)); Object.values(R._par).forEach(xs => xs.sort((a, b) => String(a.ini || '').localeCompare(String(b.ini || '')))); }
+  return R._par[fecha] || [];
+}
 /* Estado de un lote en el programa (tarjeta del lote y capa del mapa). */
 function progLote(cod) {
   if (!COSECHA || !cosechaOk()) return null;
@@ -342,16 +364,16 @@ function vistaPrograma() {
   const fecha = progFecha, pasado = fecha < R.desde, conReal = fecha <= hoy, D = pasado ? {} : progDia(R, fecha), fs = progFrentes();
   const realTot = fs.reduce((s, f) => s + sumaT(realDe(R, fecha, f)), 0) + sumaT(realDe(R, fecha, ''));
   const progTot = pasado ? fs.reduce((s, f) => s + progProgDia(R, f, fecha), 0) : fs.reduce((s, f) => s + sumaT(D[f] || []), 0) + (fecha === hoy ? realTot : 0);
-  const meta = E.meta, principal = pasado ? realTot : progTot, pct = meta ? principal / meta * 100 : 0, pctR = meta ? realTot / meta * 100 : 0;
+  const meta = metaEn(E, fecha), principal = pasado ? realTot : progTot, pct = meta ? principal / meta * 100 : 0, pctR = meta ? realTot / meta * 100 : 0;
   const todos = E.dia['*|' + fecha], pars = paradasDia(R, fecha);
   const frentes = fs.map(f => {
     const xs = D[f] || [], rd = realDe(R, fecha, f), real = sumaT(rd), aj = E.dia[f + '|' + fecha] || todos;
     const prog = pasado ? progProgDia(R, f, fecha) : sumaT(xs) + (fecha === hoy ? real : 0);
     const cap = aj ? aj.t : pasado ? prog : capDelDia(f, fecha, E, xs[0] ? R.lotes[xs[0].cod] : null);
-    const antes = fecha < inicioFrente(f, E), acabo = R.fin[f] && fecha > R.fin[f];
-    const pf = pars.filter(p => p.f === f || (p.f === '*' && (prog || real)));
+    const antes = fecha < inicioFrente(f, E), acabo = R.acabo[f] && fecha > R.acabo[f];
+    const pf = pars.filter(p => frenteParado(R, p, f));
     const vacio = !xs.length && !rd.length;
-    const estado = aj && aj.t === 0 ? `<p class="prog-sin">${ico('stop')} Sin corte${aj.motivo ? ': ' + esc(aj.motivo) : ''}</p>` : vacio ? `<p class="prog-sin">${antes ? `Inicia el ${esc(diaTxt(inicioFrente(f, E)))}` : acabo && !pasado ? 'Terminó su cola de lotes' : pasado ? 'Sin báscula registrada' : 'Sin lotes este día'}</p>` : '';
+    const estado = aj && aj.t === 0 ? `<p class="prog-sin">${ico('stop')} Sin corte${aj.motivo ? ': ' + esc(aj.motivo) : ''}</p>` : vacio ? `<p class="prog-sin">${antes ? `Inicia el ${esc(diaTxt(inicioFrente(f, E)))}` : acabo ? 'Terminó su cola de lotes' : pasado ? 'Sin báscula registrada' : 'Sin lotes este día'}</p>` : '';
     const cab = pasado ? `<b>${nfT.format(real)}</b> t báscula<small>prog. ${nfT.format(prog)} t${prog ? ' · ' + nf0.format(real / prog * 100) + ' %' : ''}</small>`
       : fecha === hoy ? `<b>${nfT.format(prog)}</b> t prog.<small>báscula ${nfT.format(real)} t</small>`
       : `<b>${nfT.format(prog)}</b> t${cap ? ` de ${nfT.format(cap)}` : ''}${aj && aj.t > 0 ? ' <em class="chip est-medio">ajustado</em>' : ''}`;
@@ -437,17 +459,33 @@ function progRefrescar(soloEstado = false) {
   }
   if (soloEstado) return;
   const hp = hojaProgAbierta(); if (hp.startsWith('parte|')) { const y = $('hojaBody').scrollTop; progParte(hp.slice(6)); $('hojaBody').scrollTop = y; }
-  else if (hp.startsWith('lote|')) { const y = $('hojaBody').scrollTop; progHojaLote(hp.slice(5)); $('hojaBody').scrollTop = y; }
+  else if (hp.startsWith('lote|')) progHojaLote(hp.slice(5), true);
   if (S.colorear === 'programa' && typeof prepararTema === 'function' && capaLotes) { prepararTema(); restilar(); pintarLeyenda(); }
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
 }
 
 /* ── Hojas del coordinador ── */
 let _progHoja = null; // hoja del programa abierta (para repintarla si llegan cambios)
-function abrirHojaProg(titulo, html, clave) { abrirHoja(titulo, html, 'alta'); _progHoja = {clave, titulo}; }
+function abrirHojaProg(titulo, html, clave) { abrirHoja(titulo, html, 'alta'); _progHoja = {clave, titulo, html}; }
+/* Repintar una hoja abierta porque llegaron cambios de la nube: si no cambió nada no se toca (no se pierde lo que el
+   coordinador está eligiendo); si cambió, se conservan los campos que ya había tocado y el desplazamiento.
+   Devuelve false si no hizo falta repintar. */
+function repintarHojaProg(titulo, html, clave) {
+  if (_progHoja && _progHoja.clave === clave && _progHoja.titulo === titulo && _progHoja.html === html) return false;
+  const body = $('hojaBody'), y = body.scrollTop, act = document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : '', guard = {};
+  body.querySelectorAll('input[id], select[id], textarea[id]').forEach(el => {
+    const cambio = el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? el.value !== ((Array.from(el.options).find(o => o.defaultSelected) || el.options[0] || {}).value) : el.value !== el.defaultValue;
+    if (cambio) guard[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  abrirHojaProg(titulo, html, clave);
+  Object.entries(guard).forEach(([id, v]) => { const el = $(id); if (!el) return;
+    if (el.type === 'checkbox') el.checked = v; else if (el.tagName !== 'SELECT' || Array.from(el.options).some(o => o.value === v)) el.value = v; });
+  body.scrollTop = y; if (act && $(act)) try { $(act).focus({preventScroll: true}); } catch (_) {}
+  return true;
+}
 function soltarHojaProg() { _progHoja = null; }
 const hojaProgAbierta = () => _progHoja && $('hoja').classList.contains('abierta') && $('hojaTitulo').textContent === _progHoja.titulo ? _progHoja.clave : '';
-function progHojaLote(cod) {
+function progHojaLote(cod, refresco = false) {
   const R = progCalcular(), L = R.lotes[cod]; if (!L) return;
   const p = L.p, l = LOTES[cod], coord = coordOk(), cola = (R.colas[L.f] || []).filter(x => !x.fuera && x.pend > 0), i = cola.indexOf(L);
   const nc = cola.filter(x => !x.enCorte), iN = L.enCorte ? -1 : nc.indexOf(L); // los lotes en corte van primero y no se reordenan
@@ -466,12 +504,14 @@ function progHojaLote(cod) {
       ${L.fuera ? `<div class="acciones"><button type="button" class="btn pri" data-pl="volver">${ico('play')} Volver al programa</button></div>` : `
       <div class="acciones prog-orden"><button type="button" class="btn sec" data-pl="primero" ${iN > 0 ? '' : 'disabled'}>${ico('chevUp')} Cortar a continuación</button><button type="button" class="btn ter" data-pl="subir" ${iN > 0 ? '' : 'disabled'}>Subir uno</button><button type="button" class="btn ter" data-pl="bajar" ${iN >= 0 && iN < nc.length - 1 ? '' : 'disabled'}>Bajar uno</button></div>
       ${L.enCorte ? '<p class="pie">Este lote ya tiene báscula: el frente lo termina antes de seguir con la cola.</p>' : ''}
-      <div class="acciones"><button type="button" class="btn pri" data-pl="terminar">${ico('check')} Marcar terminado hoy</button></div>
-      <label class="campo">Mover a otro frente<span class="prog-fila"><select id="plFrente">${ops}</select><button type="button" class="btn sec" data-pl="mover">Mover</button></span><small class="ayuda">Entra a ese frente a continuación de lo que corta hoy.</small></label>
+      <div class="acciones">${L.ultReal && L.ultReal < R.hoy ? `<button type="button" class="btn pri" data-pl="terminar" data-d="${esc(L.ultReal)}">${ico('check')} Terminado el ${esc(diaTxt(L.ultReal).toLowerCase())}</button><button type="button" class="btn ter" data-pl="terminar" data-d="${esc(R.hoy)}">Terminado hoy</button>` : `<button type="button" class="btn pri" data-pl="terminar" data-d="${esc(R.hoy)}">${ico('check')} Marcar terminado hoy</button>`}</div>
+      ${L.ultReal && L.ultReal < R.hoy ? `<p class="pie">Su última báscula es del ${esc(diaTxt(L.ultReal).toLowerCase())}: si ese día se terminó, márquelo con esa fecha para que cuente en su semana.</p>` : ''}
+      <label class="campo">Mover a otro frente<span class="prog-fila"><select id="plFrente"><option value="" selected disabled>Elija el frente…</option>${ops}</select><button type="button" class="btn sec" data-pl="mover">Mover</button></span><small class="ayuda">Entra a ese frente a continuación de lo que corta hoy.</small></label>
       <label class="campo">Sacar del programa<span class="prog-fila"><select id="plMotivo">${MOTIVOS_FUERA.map(m => `<option>${m}</option>`).join('')}</select><button type="button" class="btn ter" data-pl="sacar">Sacar</button></span><small class="ayuda">El frente sigue con el próximo lote; vuelve cuando lo reincorpore.</small></label>`}
       <label class="campo">Toneladas estimadas (re-aforo)<span class="prog-fila"><input id="plTon" type="number" inputmode="decimal" min="0" step="1" value="${Math.round(L.ton)}"><button type="button" class="btn sec" data-pl="ton">Guardar</button></span>${L.ton !== Number(p.ton) ? `<button type="button" class="enlace" data-pl="tonplan">Volver a las del plan (${nfT.format(p.ton)} t)</button>` : ''}</label>`;
-  abrirHojaProg(`Lote ${cod} · ${p.hac || (l && l.hac) || ''}`, `${kvs}
-    <div class="acciones">${coord ? `<button type="button" class="btn pri" data-pl="bascula">${ico('plus')} Registrar báscula</button>` : ''}${l && l.nPoly ? `<button type="button" class="btn sec" data-pl="mapa">${ico('map')} Ver en el mapa</button>` : ''}</div>${ctrl}`, 'lote|' + cod);
+  const tit = `Lote ${cod} · ${p.hac || (l && l.hac) || ''}`, html = `${kvs}
+    <div class="acciones">${coord ? `<button type="button" class="btn pri" data-pl="bascula">${ico('plus')} Registrar báscula</button>` : ''}${l && l.nPoly ? `<button type="button" class="btn sec" data-pl="mapa">${ico('map')} Ver en el mapa</button>` : ''}</div>${ctrl}`;
+  if (refresco) { if (!repintarHojaProg(tit, html, 'lote|' + cod)) return; } else abrirHojaProg(tit, html, 'lote|' + cod);
   $('hojaBody').querySelectorAll('[data-plb]').forEach(b => b.addEventListener('click', () => progHojaBascula(b.dataset.plb, '', cod)));
   enlazarHojaLote(cod);
 }
@@ -499,9 +539,10 @@ function enlazarHojaLote(cod) {
       if (progCambios(ordEn(nc, L, posTrasHoy(R, L.f, nc, L)))) toast(`El lote ${cod} se corta a continuación en ${nomFrente(L.f)}.`, {tipo: 'bien'}); }
     else if (a === 'subir' || a === 'bajar') { if (L.enCorte) return; const nc = cola.filter(x => !x.enCorte), iN = nc.indexOf(L), pos = iN + (a === 'subir' ? -1 : 1);
       if (iN < 0 || pos < 0 || pos > nc.length - 1) return; progCambios(ordEn(nc, L, pos)); }
-    else if (a === 'terminar') { progCambio('lote', {cod, fin: isoHoy()}); toast(`Lote ${cod} terminado. El frente sigue con el próximo lote.`, {tipo: 'bien'}); }
+    else if (a === 'terminar') { const fe = isoOk(b.dataset.d) && b.dataset.d <= isoHoy() ? b.dataset.d : isoHoy();
+      if (progCambio('lote', {cod, fin: fe})) toast(`Lote ${cod} terminado el ${diaTxt(fe).toLowerCase()}. El frente sigue con el próximo lote.`, {tipo: 'bien'}); }
     else if (a === 'reabrir') progCambio('lote', {cod, fin: null});
-    else if (a === 'mover') { const f = $('plFrente').value; if (!f || f === L.f) return; const nc = (R.colas[f] || []).filter(x => !x.fuera && x.pend > 0 && !x.enCorte);
+    else if (a === 'mover') { const f = $('plFrente').value; if (!f) { toast('Elija a qué frente pasa el lote.'); return; } if (f === L.f) return; const nc = (R.colas[f] || []).filter(x => !x.fuera && x.pend > 0 && !x.enCorte);
       const lista = ordEn(nc, L, posTrasHoy(R, f, nc, L)), yo = lista.find(([, d]) => d.cod === cod); yo[1].frente = f === L.p.frente ? null : f;
       if (progCambios(lista)) toast(`Lote ${cod} pasa a ${nomFrente(f)}.`, {tipo: 'bien'}); }
     else if (a === 'sacar') progCambio('lote', {cod, fuera: true, motivo: $('plMotivo').value});
@@ -511,9 +552,9 @@ function enlazarHojaLote(cod) {
   }));
 }
 function progHojaFrente(f) {
-  const R = progCalcular(), E = R.E, fecha = progFecha, aj = E.dia[f + '|' + fecha], plan = (COSECHA.frentes[f] || {}).cap;
+  const R = progCalcular(), E = R.E, fecha = progFecha, aj = E.dia[f + '|' + fecha], plan = (COSECHA.frentes[f] || {}).cap, cap0 = capEn(E, f, fecha) || 0;
   abrirHojaProg(`${nomFrente(f)} · ajustes`, `
-    <label class="campo">Capacidad normal del frente (t/día)<input id="pfCap" type="number" inputmode="decimal" min="0" step="10" value="${E.cap[f] || ''}" placeholder="${plan ? 'Plan: ' + nfT.format(plan) + ' t/día (o la de cada lote)' : ''}"><small class="ayuda">Vacío = la capacidad del plan para cada lote.</small></label>
+    <label class="campo">Capacidad normal del frente (t/día)<input id="pfCap" type="number" inputmode="decimal" min="0" step="10" value="${cap0 || ''}" placeholder="${plan ? 'Plan: ' + nfT.format(plan) + ' t/día (o la de cada lote)' : ''}"><small class="ayuda">Vacío = la capacidad del plan para cada lote. Rige desde el ${esc(diaTxt(fecha))}: los días anteriores quedan con la que tenían.</small></label>
     <h4>Solo el ${esc(diaTxt(fecha, true))}</h4>
     <label class="campo">Toneladas a cortar ese día<input id="pfDia" type="number" inputmode="decimal" min="0" step="10" value="${aj && aj.t > 0 ? aj.t : ''}" placeholder="Vacío = la capacidad normal"></label>
     <label class="interruptor"><input type="checkbox" id="pfSin" ${aj && aj.t === 0 ? 'checked' : ''}><span>Sin corte ese día</span></label>
@@ -522,7 +563,7 @@ function progHojaFrente(f) {
     <div class="acciones"><button type="button" class="btn pri" id="pfOk">${ico('check')} Guardar</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`, 'frente|' + f);
   $('pfOk').addEventListener('click', () => {
     const lista = [], cap = Number($('pfCap').value) || 0, t = Number($('pfDia').value) || 0, sin = $('pfSin').checked, mot = $('pfMot').value, ini = $('pfIni').value;
-    if ((E.cap[f] || 0) !== cap) lista.push(['cap', {f, t: cap || null}]);
+    if (cap0 !== cap) lista.push(['cap', {f, t: cap || null, fecha}]);
     const nuevo = sin ? {t: 0, motivo: mot} : t > 0 ? {t, motivo: mot} : null;
     if (JSON.stringify(nuevo) !== JSON.stringify(aj || null)) lista.push(['dia', nuevo ? Object.assign({f, fecha}, nuevo) : {f, fecha, t: null}]);
     if (ini && ini !== inicioFrente(f, E)) lista.push(['inicio', {f, fecha: ini}]);
@@ -531,12 +572,14 @@ function progHojaFrente(f) {
   });
 }
 function progHojaMeta() {
-  const R = progCalcular(), E = R.E, cr = cargaViaje(R, '');
-  abrirHojaProg('Meta diaria y transporte', `<label class="campo">Meta de molienda (t por día)<input id="pmMeta" type="number" inputmode="decimal" min="1" step="50" value="${E.meta}"><small class="ayuda">Presupuesto: ${nfT.format(META_PPTO)} t/día.</small></label>
+  const R = progCalcular(), E = R.E, cr = cargaViaje(R, ''), hoy = isoHoy(), d0 = progFecha && progFecha > hoy ? progFecha : hoy, m0 = metaEn(E, d0);
+  abrirHojaProg('Meta diaria y transporte', `<label class="campo">Meta de molienda (t por día)<input id="pmMeta" type="number" inputmode="decimal" min="1" step="50" value="${m0}"><small class="ayuda">Presupuesto: ${nfT.format(META_PPTO)} t/día.</small></label>
+    <label class="campo">La meta rige desde<input id="pmDesde" type="date" value="${esc(d0)}" min="${esc(masDias(COSECHA.inicio || hoy, -30))}"><small class="ayuda">Los días anteriores conservan la meta que tenían. Ponga una fecha pasada solo para corregir una meta mal puesta.</small></label>
     <label class="campo">Carga estándar por viaje (t)<input id="pmTv" type="number" inputmode="decimal" min="0" step="0.5" value="${E.tv || ''}" placeholder="Ejemplo: 30"><small class="ayuda">Toneladas promedio por camión o rastra, para calcular los viajes del día. ${cr && cr.real ? `Promedio real de la báscula: ${nfTch.format(cr.t)} t por viaje (la app usa el real cuando hay viajes registrados).` : 'Cuando la báscula tenga viajes, la app usa el promedio real.'}</small></label>
     <div class="acciones"><button type="button" class="btn pri" id="pmOk">${ico('check')} Guardar</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`, 'meta|');
-  $('pmOk').addEventListener('click', () => { const t = Number($('pmMeta').value), tv = Number($('pmTv').value) || 0; if (!(t > 0)) { toast('Escriba la meta en toneladas.'); return; } soltarHojaProg(); cerrarHoja();
-    if (t !== E.meta || tv !== (E.tv || 0)) progCambio('meta', {t: Math.round(t), tv: tv > 0 ? Math.round(tv * 10) / 10 : null}); });
+  $('pmOk').addEventListener('click', () => { const t = Number($('pmMeta').value), tv = Number($('pmTv').value) || 0, desde = $('pmDesde').value || d0; if (!(t > 0)) { toast('Escriba la meta en toneladas.'); return; }
+    if (!isoOk(desde)) { toast('Elija desde qué día rige la meta.'); return; } soltarHojaProg(); cerrarHoja();
+    if (Math.round(t) !== m0 || desde !== d0 || tv !== (E.tv || 0)) progCambio('meta', {t: Math.round(t), tv: tv > 0 ? Math.round(tv * 10) / 10 : null, fecha: desde}); });
 }
 async function progDiaTodos() {
   const R = progCalcular(), fecha = progFecha, aj = R.E.dia['*|' + fecha];
@@ -605,6 +648,7 @@ function progHojaBascula(fecha, f = '', cod = '', desdeLote = false) {
     lista.push(['bascula', Object.assign({fecha: fe, cod: c, t: Math.round(t * 100) / 100, f: ff}, v > 0 ? {v} : {})]);
     const L = R.lotes[c];
     if (fin && L.fin !== fe) lista.push(['lote', {cod: c, fin: fe}]); else if (!fin && L.fin === fe) lista.push(['lote', {cod: c, fin: null}]);
+    else if (!fin && L.fin && L.fin < fe) lista.push(['lote', {cod: c, fin: fe}]); // entrega después de «terminado»: termina ese día
     if (L.fuera) lista.push(['lote', {cod: c, fuera: null, motivo: null}]);
     soltarHojaProg(); cerrarHoja();
     if (progCambios(lista)) toast(`Báscula guardada: ${c} · ${nfT.format(t)} t${v > 0 ? ` · ${v} viajes` : ''}${fin ? ' · lote terminado' : ''}.`, {tipo: 'bien'});
@@ -651,19 +695,19 @@ function progHojaCausas() {
 /* Datos del parte diario de cosecha de un día. */
 function datosParte(F) {
   const R = progCalcular(), E = R.E, fs = progFrentes(), pars = paradasDia(R, F);
-  const frentes = fs.map(f => { const rd = realDe(R, F, f), real = sumaT(rd), prog = progProgDia(R, f, F), pf = pars.filter(p => p.f === f || (p.f === '*' && (prog || real)));
-    const h = pf.reduce((s, p) => s + (Number(p.horas) || 0), 0), tp = pf.reduce((s, p) => s + (p.f === '*' ? (Number(p.horas) || 0) * prog / (E.horas || 24) : perdidaDe(R, p).t), 0);
+  const frentes = fs.map(f => { const rd = realDe(R, F, f), real = sumaT(rd), prog = progProgDia(R, f, F), pf = pars.filter(p => frenteParado(R, p, f));
+    const h = pf.reduce((s, p) => s + (Number(p.horas) || 0), 0), tp = pf.reduce((s, p) => s + (p.f === '*' ? (Number(p.horas) || 0) * progProgDia(R, f, F, true) / (E.horas || 24) : perdidaDe(R, p).t), 0);
     return {f, real, prog, pct: prog ? real / prog * 100 : null, h, tp, lotes: rd, v: viajesDe(rd), tv: tConViajes(rd), causas: [...new Set(pf.map(p => p.causa))]}; }).filter(x => x.real || x.prog || x.h);
   const sf = sumaT(realDe(R, F, ''));
   const real = frentes.reduce((s, x) => s + x.real, 0) + sf, prog = frentes.reduce((s, x) => s + x.prog, 0);
   const ini = COSECHA.inicio && COSECHA.inicio <= F ? COSECHA.inicio : R.min, nd = difDias(F, ini) + 1;
-  let realAc = 0, progAc = 0; Object.values(E.bas).forEach(b => { if (b.fecha <= F) realAc += b.t; });
-  for (let d = ini; d <= F; d = masDias(d, 1)) fs.forEach(f => { progAc += progProgDia(R, f, d); });
+  let realAc = 0, progAc = 0, metaAc = 0; Object.values(E.bas).forEach(b => { if (b.fecha <= F) realAc += b.t; });
+  for (let d = ini; d <= F; d = masDias(d, 1)) { metaAc += metaEn(E, d); fs.forEach(f => { progAc += progProgDia(R, f, d); }); }
   const planTot = Object.values(R.lotes).reduce((s, L) => s + L.ton, 0);
   const term = Object.values(R.lotes).filter(L => L.fin === F), termAc = Object.values(R.lotes).filter(L => L.fin && L.fin <= F).length;
   const causas = {}; pars.forEach(p => { const q = perdidaDe(R, p); const c = causas[p.causa] || (causas[p.causa] = {h: 0, t: 0}); c.h += q.hf; c.t += q.t; });
   const viajes = frentes.reduce((s, x) => s + x.v, 0), tViajes = frentes.reduce((s, x) => s + x.tv, 0);
-  return {F, E, frentes, real, prog, meta: E.meta, pars, causas, viajes, tViajes, sinFrente: sf, dia: nd, realAc, progAc, metaAc: E.meta * nd, planTot, term, termAc,
+  return {F, E, frentes, real, prog, meta: metaEn(E, F), pars, causas, viajes, tViajes, sinFrente: sf, dia: nd, realAc, progAc, metaAc, planTot, term, termAc,
     hP: pars.reduce((s, p) => s + perdidaDe(R, p).hf, 0), tP: pars.reduce((s, p) => s + perdidaDe(R, p).t, 0)};
 }
 function progParte(F) {
@@ -722,14 +766,14 @@ function excelPrograma() {
   const diario = [], resumen = [];
   fechas.forEach(d => { const D = R.dias[d]; let tot = 0;
     const porF = fs.map(f => { const xs = D[f] || []; xs.forEach(x => { const L = R.lotes[x.cod]; diario.push([fx(d), nomFrente(f), x.cod, L.p.hac || '', esInterCod(x.cod) ? 'Caña Intercambio' : 'CASUR', x.t, L.ini === d ? (L.finP === d ? 'Inicia y termina' : 'Inicia') : L.finP === d ? 'Termina' : 'Continúa', L.atraso || '']); }); const t = sumaT(xs); tot += t; return t; });
-    resumen.push([fx(d), ...porF, tot, R.E.meta, R.E.meta ? tot / R.E.meta * 100 : '']); });
+    const mt = metaEn(R.E, d); resumen.push([fx(d), ...porF, tot, mt, mt ? tot / mt * 100 : '']); });
   const sorted = Object.values(R.lotes).sort((a, b) => a.f.localeCompare(b.f, 'es', {numeric: true}) || (a.inicio || '9').localeCompare(b.inicio || '9') || a.ord - b.ord);
   const porLote = sorted.map(L => [nomFrente(L.f), L.cod, L.p.hac || '', L.p.sem || '', fx(L.semIni), L.ton, L.pend, fx(L.ini), fx(L.finP), L.dias.length || '', L.atraso || '', L.adelanto || '', L.fin ? 'Terminado' : L.fuera ? 'Fuera de programa' : L.ini ? 'Programado' : '', L.motivo || '', L.movido ? 'Sí (plan: ' + nomFrente(L.p.frente) + ')' : '']);
   porLote.forEach((f, i) => { const L = sorted[i]; f.splice(7, 0, L.real || '', L.real && L.p.area ? L.real / L.p.area : '', fx(L.iniReal), fx(L.fin)); });
   const bas = Object.values(R.E.bas).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.cod.localeCompare(b.cod, 'es', {numeric: true})).map(b => { const L = R.lotes[b.cod]; return [fx(b.fecha), nomFrente(b.f || (L && L.f) || ''), b.cod, L ? L.p.hac || '' : '', b.t, b.v || '', b.v ? b.t / b.v : '', L && L.fin === b.fecha ? 'Sí' : '']; });
   const par = Object.values(R.E.par).sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.ini || '').localeCompare(String(b.ini || ''))).map(p => { const q = perdidaDe(R, p); return [fx(p.fecha), p.f === '*' ? 'Todos' : nomFrente(p.f), p.causa || '', p.ini || '', p.fin || '', q.h, q.t, p.nota || '']; });
   const avance = []; const fBas = Object.keys(R.realDia).concat(Object.values(R.E.par).map(p => p.fecha)).sort(), d0 = fBas[0];
-  if (d0) for (let d = d0 < (COSECHA.inicio || d0) ? d0 : COSECHA.inicio || d0; d <= R.hoy; d = masDias(d, 1)) fs.forEach(f => { const real = sumaT(realDe(R, d, f)), prog = progProgDia(R, f, d), pf = paradasDia(R, d).filter(p => p.f === f || p.f === '*'), h = pf.reduce((s, p) => s + (Number(p.horas) || 0), 0); const v = viajesDe(realDe(R, d, f)); if (real || prog || h) avance.push([fx(d), nomFrente(f), prog, real, prog ? real / prog * 100 : '', h || '', v || '', pf.map(p => p.causa).filter(Boolean).join(', ')]); });
+  if (d0) for (let d = d0 < (COSECHA.inicio || d0) ? d0 : COSECHA.inicio || d0; d <= R.hoy; d = masDias(d, 1)) fs.forEach(f => { const real = sumaT(realDe(R, d, f)), prog = progProgDia(R, f, d), pf = paradasDia(R, d).filter(p => frenteParado(R, p, f)), h = pf.reduce((s, p) => s + (Number(p.horas) || 0), 0); const v = viajesDe(realDe(R, d, f)); if (real || prog || h) avance.push([fx(d), nomFrente(f), prog, real, prog ? real / prog * 100 : '', h || '', v || '', pf.map(p => p.causa).filter(Boolean).join(', ')]); });
   const sub = subXlsx(`meta ${nfT.format(R.E.meta)} t/día · capacidad de cada frente · desde ${fechaCorta(R.desde)}`);
   descargarBlob(`programa_cosecha_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([
     {nombre: 'Molienda diaria', titulo: 'Molienda programada por día', sub, cols: [{t: 'Fecha', w: 12, f: 'fecha'}, ...fs.map(f => ({t: nomFrente(f) + ' (t)', w: 11, f: 'int'})), {t: 'Total (t)', w: 11, f: 'int'}, {t: 'Meta (t)', w: 10, f: 'int'}, {t: '% de la meta', w: 10, f: 'd1'}], filas: resumen},

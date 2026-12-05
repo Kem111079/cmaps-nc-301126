@@ -13,6 +13,17 @@ function planDiario(R) {
   const m = {}; Object.values(R.lotes).forEach(L => { if (!L.semIni) return; const t = (Number(L.p.ton) || 0) / 7; for (let i = 0; i < 7; i++) { const d = masDias(L.semIni, i); m[d] = (m[d] || 0) + t; } });
   return (R._plan = m);
 }
+/* Índices por frente y semana, armados una vez por cálculo (la vista Zafra pide todas las semanas). */
+function indiceLotes(R) {
+  if (R._ixL) return R._ixL;
+  const ix = {plan: {}, term: {}, termTodos: []};
+  Object.values(R.lotes).forEach(L => {
+    if (L.semIni) { const k = L.p.frente + '|' + L.semIni; ix.plan[k] = (ix.plan[k] || 0) + (Number(L.p.ton) || 0); }
+    if (L.fin) { (ix.term[L.f] || (ix.term[L.f] = [])).push(L); ix.termTodos.push(L); }
+  });
+  ix.termTodos.sort((a, b) => a.fin.localeCompare(b.fin));
+  return (R._ixL = ix);
+}
 const finPlan = R => Object.values(R.lotes).reduce((m, L) => L.semFin > m ? L.semFin : m, '');
 const finProyectado = R => Object.values(R.fin).filter(Boolean).sort().pop() || '';
 function rangoSemanas(R) {
@@ -25,19 +36,18 @@ function datosSemana(R, L0) {
   const E = R.E, fs = progFrentes(), hoy = R.hoy, ini = COSECHA.inicio || R.min, plan = planDiario(R), fin6 = masDias(L0, 6);
   const dias = Array.from({length: 7}, (_, i) => {
     const d = masDias(L0, i), rd = Object.values(R.realDia[d] || {}).flat(), pars = paradasDia(R, d);
-    return {d, real: sumaT(rd), prog: fs.reduce((s, f) => s + progDelDia(R, f, d), 0), meta: d >= ini ? E.meta : 0, plan: plan[d] || 0, h: pars.reduce((s, p) => s + perdidaDe(R, p).hf, 0), v: viajesDe(rd), tv: tConViajes(rd)};
+    return {d, real: sumaT(rd), prog: fs.reduce((s, f) => s + progDelDia(R, f, d), 0), meta: d >= ini ? metaEn(E, d) : 0, plan: plan[d] || 0, h: pars.reduce((s, p) => s + perdidaDe(R, p).hf, 0), v: viajesDe(rd), tv: tConViajes(rd)};
   });
   const frentes = fs.map(f => {
     let prog = 0, progAF = 0, real = 0, h = 0, v = 0, tv = 0;
     dias.forEach(x => { const p = progDelDia(R, f, x.d), rd = realDe(R, x.d, f); prog += p; if (x.d <= hoy) progAF += p; real += sumaT(rd); v += viajesDe(rd); tv += tConViajes(rd);
-      paradasDia(R, x.d).forEach(pa => { if (pa.f === f || (pa.f === '*' && (p || rd.length))) h += Number(pa.horas) || 0; }); });
-    const plan = Object.values(R.lotes).filter(L => L.p.frente === f && L.semIni === L0).reduce((s, L) => s + (Number(L.p.ton) || 0), 0);
-    const term = Object.values(R.lotes).filter(L => L.f === f && L.fin && L.fin >= L0 && L.fin <= fin6).length;
+      paradasDia(R, x.d).forEach(pa => { if (frenteParado(R, pa, f)) h += Number(pa.horas) || 0; }); });
+    const ix = indiceLotes(R), plan = (ix.plan[f + '|' + L0] || 0), term = (ix.term[f] || []).filter(L => L.fin >= L0 && L.fin <= fin6).length;
     return {f, prog, progAF, real, h, v, tv, plan, term, pct: progAF ? real / progAF * 100 : null};
   }).filter(x => x.prog || x.real || x.h || x.plan);
   const causas = {}; dias.forEach(x => paradasDia(R, x.d).forEach(p => { const q = perdidaDe(R, p), k = p.causa || 'Sin causa', c = causas[k] || (causas[k] = {h: 0, t: 0}); c.h += q.hf; c.t += q.t; }));
   const sum = (xs, k) => xs.reduce((s, x) => s + x[k], 0), af = dias.filter(x => x.d <= hoy);
-  const term = Object.values(R.lotes).filter(L => L.fin && L.fin >= L0 && L.fin <= fin6).sort((a, b) => a.fin.localeCompare(b.fin));
+  const term = indiceLotes(R).termTodos.filter(L => L.fin >= L0 && L.fin <= fin6);
   return {L0, fin: fin6, n: semZafra(L0), dias, frentes, causas, term, real: sum(dias, 'real'), prog: sum(dias, 'prog'), meta: sum(dias, 'meta'), plan: sum(dias, 'plan'),
     progAF: sum(af, 'prog'), metaAF: sum(af, 'meta'), hP: sum(dias, 'h'), tP: Object.values(causas).reduce((s, c) => s + c.t, 0), v: sum(dias, 'v'), tv: sum(dias, 'tv'),
     futura: hoy < L0, enCurso: hoy >= L0 && hoy <= fin6};
@@ -81,13 +91,14 @@ function datosCurva(R) {
   const dias = []; for (let d = ini; d <= finZ && dias.length < 400; d = masDias(d, 1)) dias.push(d);
   let pAc = Object.entries(plan).reduce((s, [d, t]) => s + (d < ini ? t : 0), 0), rAc = 0, mAc = 0, prAc = null;
   const S = {plan: [], meta: [], real: [], proy: []};
+  const metas = new Set();
   dias.forEach(d => {
-    pAc += plan[d] || 0; if (d >= z) mAc += E.meta; rAc += d <= hoy ? sumaT(Object.values(R.realDia[d] || {}).flat()) : 0;
+    pAc += plan[d] || 0; if (d >= z) { const mt = metaEn(E, d); mAc += mt; metas.add(mt); } rAc += d <= hoy ? sumaT(Object.values(R.realDia[d] || {}).flat()) : 0;
     S.plan.push(pAc); S.meta.push(d >= z ? mAc : null); S.real.push(d <= hoy && d >= z ? rAc : d <= hoy && rAc ? rAc : null);
     if (d >= R.desde) { if (prAc === null) prAc = rAc; prAc += sumaT(Object.values(R.dias[d] || {}).flat()); S.proy.push(prAc); }
     else S.proy.push(d === masDias(R.desde, -1) && rAc ? rAc : null);
   });
-  return {dias, S, hoy, ini, z, planTot: pAc};
+  return {dias, S, hoy, ini, z, planTot: pAc, metaVar: metas.size > 1};
 }
 function graficaCurva(R) {
   const C = datosCurva(R), n = C.dias.length; if (n < 2) return '';
@@ -110,7 +121,7 @@ function graficaCurva(R) {
   s += `<line class="g-cruz" x1="0" x2="0" y1="${y0}" y2="${y1}" hidden/><rect class="g-hit area" x="${x0}" y="0" width="${x1 - x0}" height="${y1}"/>`;
   _avCurva = {C, x0, x1, n};
   return `<figure class="av-graf curva"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Curva de avance de la zafra en toneladas acumuladas">${s}</svg>
-    <figcaption class="g-ley"><span><i class="s1"></i>Real (báscula)</span><span><i class="s2 linea pun"></i>Proyección del programa</span><span><i class="s3 linea"></i>Meta ${nfT.format(R.E.meta)} t/día</span><span><i class="ref linea pun"></i>Plan original</span></figcaption>
+    <figcaption class="g-ley"><span><i class="s1"></i>Real (báscula)</span><span><i class="s2 linea pun"></i>Proyección del programa</span><span><i class="s3 linea"></i>Meta${C.metaVar ? '' : ` ${nfT.format(R.E.meta)} t/día`}</span><span><i class="ref linea pun"></i>Plan original</span></figcaption>
     <p class="g-tip" aria-live="polite">Toque la curva para ver un día.</p></figure>`;
 }
 function enlazarGraficas(el) {
@@ -164,10 +175,10 @@ function avanceSemana(R, a, z) {
 function avanceZafra(R) {
   const C = datosCurva(R), hoy = R.hoy, z = COSECHA.inicio || R.min, xs = Object.values(R.lotes);
   const realAc = Object.values(R.E.bas).reduce((s, b) => s + (b.fecha <= hoy ? b.t : 0), 0), planTot = xs.reduce((s, L) => s + (Number(L.p.ton) || 0), 0);
-  const nd = hoy >= z ? difDias(hoy, z) + 1 : 0, fp = finProyectado(R), fpl = finPlan(R), dif = fp && fpl ? difDias(fp, fpl) : 0;
+  const nd = hoy >= z ? difDias(hoy, z) + 1 : 0, metaProm = nd ? Array.from({length: nd}, (_, i) => metaEn(R.E, masDias(z, i))).reduce((s, t) => s + t, 0) / nd : R.E.meta, fp = finProyectado(R), fpl = finPlan(R), dif = fp && fpl ? difDias(fp, fpl) : 0;
   const term = xs.filter(L => L.fin), pct = (x, y) => y ? nf0.format(x / y * 100) + ' %' : '—';
   const cif = `${cifra('Molienda real', conUnidad(nfT.format(realAc), ' t'), '', `<small>${pct(realAc, planTot)} del plan</small>`)}
-    ${nd ? cifra('Promedio diario', conUnidad(nfT.format(realAc / nd), ' t'), realAc / nd >= R.E.meta ? 'c-est' : '', `<small>meta ${nfT.format(R.E.meta)} t · ${nd} día${nd === 1 ? '' : 's'}</small>`) : cifra('Inicio de zafra', esc(fechaCortaDM(z)), '', `<small>faltan ${difDias(z, hoy)} días</small>`)}
+    ${nd ? cifra('Promedio diario', conUnidad(nfT.format(realAc / nd), ' t'), realAc / nd >= metaProm ? 'c-est' : '', `<small>meta ${nfT.format(metaProm)} t · ${nd} día${nd === 1 ? '' : 's'}</small>`) : cifra('Inicio de zafra', esc(fechaCortaDM(z)), '', `<small>faltan ${difDias(z, hoy)} días</small>`)}
     ${cifra('Fin proyectado', esc(fechaCortaDM(fp)), dif > 0 ? '' : 'c-est', `<small>${!fpl ? '' : dif > 0 ? `${dif} días después del plan (${esc(fechaCortaDM(fpl))})` : dif < 0 ? `${-dif} días antes del plan` : 'igual que el plan'}</small>`)}
     ${cifra('Lotes terminados', nf0.format(term.length), '', `<small>de ${nf0.format(xs.length)}</small>`)}`;
   // Semanas
@@ -177,7 +188,7 @@ function avanceZafra(R) {
   // Frentes en la zafra
   const fr = progFrentes().map(f => { const bs = Object.values(R.E.bas).filter(b => (b.f || (R.lotes[b.cod] || {}).f) === f), real = bs.reduce((s, b) => s + b.t, 0), v = bs.reduce((s, b) => s + b.v, 0), tv = bs.reduce((s, b) => s + (b.v ? b.t : 0), 0);
     const tl = term.filter(L => L.f === f), area = tl.reduce((s, L) => s + (Number(L.p.area) || 0), 0), tr = tl.reduce((s, L) => s + L.real, 0), tpl = tl.reduce((s, L) => s + (Number(L.p.ton) || 0), 0);
-    const h = Object.values(R.E.par).filter(p => p.f === f || (p.f === '*' && progProgDia(R, f, p.fecha) > 0)).reduce((s, p) => s + (Number(p.horas) || 0), 0);
+    const h = Object.values(R.E.par).filter(p => frenteParado(R, p, f)).reduce((s, p) => s + (Number(p.horas) || 0), 0);
     return {f, real, v, tv, n: tl.length, tch: area ? tr / area : null, tchP: area ? tpl / area : null, h, pend: (R.colas[f] || []).filter(L => !L.fuera).reduce((s, L) => s + L.pend, 0)}; }).filter(x => x.real || x.pend);
   const causas = {}; Object.values(R.E.par).forEach(p => { const q = perdidaDe(R, p), k = p.causa || 'Sin causa', c = causas[k] || (causas[k] = {h: 0, t: 0}); c.h += q.hf; c.t += q.t; });
   const cs = Object.entries(causas).sort((p, q) => q[1].h - p[1].h), hTot = cs.reduce((s, [, v]) => s + v.h, 0);
@@ -413,7 +424,27 @@ function importarCalcular() {
   const xs = Object.values(ag).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.cod.localeCompare(b.cod, 'es', {numeric: true}));
   if (I.cuenta === null) I.cuenta = m.viajes < 0 && xs.some(a => a.filas > 1);
   xs.forEach(a => { if (m.viajes < 0) a.v = I.cuenta ? a.filas : 0; if (!a.f) a.f = R.lotes[a.cod].f; a.t = Math.round(a.t * 100) / 100; a.antes = R.E.bas[a.fecha + '|' + a.cod]; });
-  return Object.assign(res, {xs, sinLote, R});
+  return Object.assign(res, {xs, sinLote, R}, lotesDejados(R, xs));
+}
+/* Lotes que el frente ya dejó: su última entrega es anterior a por lo menos 2 días en que el mismo frente entregó otros lotes.
+   Con la mitad o más de lo estimado se proponen como terminados ese último día; con menos, solo se avisan (pueden ser lotes a medias). */
+function lotesDejados(R, xs) {
+  const bas = Object.assign(Object.create(null), R.E.bas); xs.forEach(a => { bas[a.fecha + '|' + a.cod] = {fecha: a.fecha, cod: a.cod, t: a.t, f: a.f}; });
+  const real = {}, ult = {}, diasF = {};
+  Object.values(bas).forEach(b => { const L = R.lotes[b.cod]; if (!L) return; const f = b.f || L.f;
+    real[b.cod] = (real[b.cod] || 0) + b.t; if (!ult[b.cod] || b.fecha > ult[b.cod]) ult[b.cod] = b.fecha;
+    ((diasF[f] || (diasF[f] = {}))[b.fecha] || (diasF[f][b.fecha] = new Set())).add(b.cod); });
+  const terminar = [], aMedias = [], mover = [];
+  [...new Set(xs.map(a => a.cod))].forEach(cod => {
+    const L = R.lotes[cod]; if (L && L.fin && ult[cod] > L.fin) { mover.push({cod, fecha: ult[cod]}); return; } // entregas después de «terminado»: termina el último día
+    if (!L || L.fin || L.fuera) return;
+    const d = ult[cod], porF = diasF[L.f] || {}, despues = Object.keys(porF).filter(x => x > d && [...porF[x]].some(c => c !== cod)).length;
+    if (despues < 2) return;
+    const x = {cod, fecha: d, t: real[cod], ton: L.ton};
+    if (L.ton > 0 && real[cod] >= L.ton * 0.5) terminar.push(x); else aMedias.push(x);
+  });
+  terminar.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.cod.localeCompare(b.cod, 'es', {numeric: true}));
+  return {terminar, aMedias, mover};
 }
 function importarVista() {
   const I = _avImp, X = importarCalcular(), hs = I.filas[I.hi], xs = X.xs;
@@ -436,16 +467,23 @@ function importarVista() {
       ${X.sinDato ? kv('Filas sin fecha, lote o peso', nf0.format(X.sinDato)) : ''}${X.futuras ? kv('Filas con fecha futura (no se importan)', nf0.format(X.futuras)) : ''}${X.viejas ? kv('Filas de antes de la zafra (no se importan)', nf0.format(X.viejas)) : ''}</div>
     ${X.excesivas.length ? `<p class="prog-nube mal">${ico('alert')} ${X.excesivas.length} entrega${X.excesivas.length === 1 ? '' : 's'} de un día pasa${X.excesivas.length === 1 ? '' : 'n'} del doble de lo estimado para todo el lote y no se importa${X.excesivas.length === 1 ? '' : 'n'} (¿unidad o separador equivocados?): ${X.excesivas.slice(0, 6).map(a => `${esc(a.cod)} ${esc(fechaCortaDM(a.fecha))} · ${nfT.format(a.t)} t`).join(', ')}${X.excesivas.length > 6 ? '…' : ''}</p>` : ''}
     ${sl.length ? `<p class="prog-nube mal">${ico('alert')} ${sl.length} lote${sl.length === 1 ? '' : 's'} no está${sl.length === 1 ? '' : 'n'} en el plan de cosecha y no se importa${sl.length === 1 ? '' : 'n'}: ${sl.slice(0, 12).map(([k, n]) => `${esc(k)} (${n})`).join(', ')}${sl.length > 12 ? '…' : ''}</p>` : ''}
+    ${X.terminar.length ? `<label class="interruptor"><input type="checkbox" id="imTerm" ${I.terminar !== false ? 'checked' : ''}><span>Marcar terminados ${X.terminar.length} lote${X.terminar.length === 1 ? '' : 's'} que el frente ya dejó (con su última entrega): ${X.terminar.slice(0, 8).map(x => `${esc(x.cod)} ${esc(fechaCortaDM(x.fecha))}`).join(', ')}${X.terminar.length > 8 ? '…' : ''}</span></label>
+      <p class="pie">Así lo que les falta para llegar a lo estimado no ocupa el inicio del programa de mañana.</p>` : ''}
+    ${X.mover.length ? `<p class="pie">${X.mover.length} lote${X.mover.length === 1 ? '' : 's'} marcado${X.mover.length === 1 ? '' : 's'} terminado${X.mover.length === 1 ? '' : 's'} tiene${X.mover.length === 1 ? '' : 'n'} entregas posteriores: queda${X.mover.length === 1 ? '' : 'n'} terminado${X.mover.length === 1 ? '' : 's'} el día de su última entrega.</p>` : ''}
+    ${X.aMedias.length ? `<p class="pie">${ico('alert')} ${X.aMedias.length} lote${X.aMedias.length === 1 ? '' : 's'} que el frente dejó con menos de la mitad de lo estimado no se marca${X.aMedias.length === 1 ? '' : 'n'} terminado${X.aMedias.length === 1 ? '' : 's'}: ${X.aMedias.slice(0, 8).map(x => `${esc(x.cod)} (${nfT.format(x.t)} de ${nfT.format(x.ton)} t)`).join(', ')}${X.aMedias.length > 8 ? '…' : ''}. Revíselos en el programa.</p>` : ''}
     ${xs.length ? `<div class="tabla compacta"><table><thead><tr><th>Fecha</th><th>Lote</th><th>Frente</th><th>t</th><th>Viajes</th></tr></thead><tbody>${xs.slice(0, 8).map(a => `<tr><td>${esc(fechaCortaDM(a.fecha))}</td><td>${esc(a.cod)}</td><td>${esc(String(a.f).replace(/^F/, ''))}</td><td>${nfT.format(a.t)}</td><td>${a.v || ''}</td></tr>`).join('')}${xs.length > 8 ? `<tr><td colspan="5">… y ${xs.length - 8} más</td></tr>` : ''}</tbody></table></div>` : ''}
-    <div class="acciones"><button type="button" class="btn pri" id="imOk" ${xs.length - igual > 0 ? '' : 'disabled'}>${ico('upload')} Importar ${nf0.format(xs.length - igual)} entrega${xs.length - igual === 1 ? '' : 's'}</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`;
+    <div class="acciones"><button type="button" class="btn pri" id="imOk" ${xs.length - igual > 0 || X.terminar.length ? '' : 'disabled'}>${ico('upload')} Importar ${nf0.format(xs.length - igual)} entrega${xs.length - igual === 1 ? '' : 's'}</button><button type="button" class="btn ter" onclick="cerrarHoja()">Cancelar</button></div>`;
   $('imCuerpo').querySelectorAll('[data-imc]').forEach(s => s.addEventListener('change', () => { const k = s.dataset.imc, v = Number(s.value); Object.keys(I.map).forEach(x => { if (x !== k && I.map[x] === v && v >= 0) I.map[x] = -1; }); I.map[k] = v; if (k === 'viajes') I.cuenta = null; importarVista(); }));
   $('imUni').addEventListener('change', e => { I.unidad = e.target.value; importarVista(); });
   $('imDec').addEventListener('change', e => { I.dec = e.target.value; importarVista(); });
   if ($('imFmt')) $('imFmt').addEventListener('change', e => { I.orden = e.target.value; importarVista(); });
   if ($('imCuenta')) $('imCuenta').addEventListener('change', e => { I.cuenta = e.target.checked; importarVista(); });
+  if ($('imTerm')) $('imTerm').addEventListener('change', e => { I.terminar = e.target.checked; });
   $('imOk').addEventListener('click', () => {
     const lista = xs.filter(a => !(a.antes && Math.abs(a.antes.t - a.t) <= 0.01 && (a.antes.v || 0) === a.v)).map(a => ['bascula', Object.assign({fecha: a.fecha, cod: a.cod, t: a.t, f: a.f}, a.v ? {v: a.v} : {})]);
+    const nE = lista.length, tE = lista.reduce((s, [, d]) => s + d.t, 0), term = I.terminar !== false ? X.terminar : [];
+    term.concat(X.mover).forEach(x => lista.push(['lote', {cod: x.cod, fin: x.fecha}]));
     soltarHojaProg(); cerrarHoja(); _avImp = null;
-    if (progCambios(lista)) toast(`Báscula importada: ${nf0.format(lista.length)} entregas · ${nfT.format(lista.reduce((s, [, d]) => s + d.t, 0))} t.`, {tipo: 'bien'});
+    if (progCambios(lista)) toast(`Báscula importada: ${nf0.format(nE)} entregas · ${nfT.format(tE)} t${term.length ? ` · ${term.length} lote${term.length === 1 ? '' : 's'} terminado${term.length === 1 ? '' : 's'}` : ''}.`, {tipo: 'bien'});
   });
 }

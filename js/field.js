@@ -1087,8 +1087,16 @@ async function abrirPanelUsuarios(clave) {
     $('hojaBody').innerHTML = `<div class="nota est-mal">${ico('alert')} No se pudo consultar: ${esc(navigator.onLine ? e.message : 'sin internet')}.</div><button type="button" class="btn sec ancho" onclick="abrirPanelUsuarios()">${ico('rotate')} Reintentar</button>`; return;
   }
   try { localStorage.setItem(CLAVE_PANEL, clave); } catch (_) {}
-  let hist = []; try { hist = await nubeRpc('panel_aperturas', {p_clave: clave}) || []; } catch (_) {}
-  pintarPanelUsuarios(filas || [], hist);
+  const [hist, errs] = await Promise.all([nubeRpc('panel_aperturas', {p_clave: clave}).then(x => x || []).catch(() => []), nubeRpc('panel_errores', {p_clave: clave, p_dias: 7}).catch(() => null)]);
+  pintarPanelUsuarios(filas || [], hist, errs);
+}
+/* Errores de la app en los teléfonos (últimos 7 días). null = falta el script v9 en Supabase. */
+function htmlErroresPanel(errs) {
+  if (errs === null) return `<h4>Errores de la app</h4><p class="pie">Para ver aquí los errores que tienen los teléfonos en campo, ejecute el script <b>docs/supabase_v9_errores.sql</b> en Supabase.</p>`;
+  if (!errs.length) return `<h4>Errores de la app (7 días)</h4><p class="pie">${ico('check')} Ningún teléfono reportó errores.</p>`;
+  const hace = d => { const ms = Date.now() - new Date(d).getTime(); return ms < 3600000 ? `hace ${Math.max(1, Math.round(ms / 60000))} min` : ms < 864e5 ? `hace ${Math.round(ms / 3600000)} h` : `hace ${Math.round(ms / 864e5)} d`; };
+  return `<h4>Errores de la app (7 días)</h4><div class="lista-lotes panel-err">${errs.slice(0, 12).map(e => `<div class="fila-us"><span><b>${esc(String(e.mensaje || '').slice(0, 140))}</b><small>${e.donde ? esc(e.donde) + ' · ' : ''}${esc(e.version || '')} · ${nf0.format(e.telefonos)} teléfono${Number(e.telefonos) === 1 ? '' : 's'} · ${nf0.format(e.veces)} ${Number(e.veces) === 1 ? 'vez' : 'veces'} · ${esc(String(e.tecnicos || '').slice(0, 80))}</small></span><em>${hace(e.ultimo)}</em></div>`).join('')}</div>
+    ${errs.length > 12 ? `<p class="pie">Y ${errs.length - 12} más.</p>` : ''}<p class="pie">El archivo:línea indica en qué parte de la app ocurrió: compártalo junto con el mensaje para corregirlo.</p>`;
 }
 async function bloquearTelefono(id, bloquear) {
   const f = (_panelFilas || []).find(x => x.id === id), nom = f && f.tecnico || 'este teléfono';
@@ -1212,7 +1220,7 @@ function pedirClavePanel(error = '') {
   setTimeout(() => { const i = $('panClave'); if (i) i.focus(); }, 250);
   $('panForm').addEventListener('submit', e => { e.preventDefault(); const v = $('panClave').value.trim(); if (v) abrirPanelUsuarios(v); });
 }
-function pintarPanelUsuarios(filas, hist = []) {
+function pintarPanelUsuarios(filas, hist = [], errs = []) {
   _panelFilas = filas;
   const ahora = Date.now(), t = f => new Date(f.ultima).getTime(), hoy = hoyLocal().getTime();
   const online = filas.filter(f => ahora - t(f) < EN_LINEA_MS), inst = filas.filter(f => f.instalada);
@@ -1227,6 +1235,8 @@ function pintarPanelUsuarios(filas, hist = []) {
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
     ${histHtml}
+    ${htmlErroresPanel(errs)}
+    <h4>Teléfonos</h4>
     <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}${f.cosecha ? ' <small class="chip monte">Cosecha</small>' : ''}${f.calidad ? ' <small class="chip est-info">Calidad</small>' : ''}${f.coordinador ? ' <small class="chip est-medio">Coordinador</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc" data-id="${esc(f.id)}"><button type="button" class="us-bloq" data-acc="alcance">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq${f.cosecha ? ' us-on' : ''}" aria-pressed="${!!f.cosecha}" data-acc="cosecha">${ico('truck')}<span>${f.cosecha ? 'Quitar Cosecha' : 'Dar Cosecha'}</span></button><button type="button" class="us-bloq${f.calidad ? ' us-on' : ''}" aria-pressed="${!!f.calidad}" data-acc="calidad">${ico('calidad')}<span>${f.calidad ? 'Quitar Calidad' : 'Dar Calidad'}</span></button><button type="button" class="us-bloq${f.coordinador ? ' us-on' : ''}" aria-pressed="${!!f.coordinador}" data-acc="coordinador">${ico('edit')}<span>${f.coordinador ? 'Quitar Coordinador' : 'Dar Coordinador'}</span></button><button type="button" class="us-bloq" data-acc="bloquear">${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" data-acc="borrar">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('hojaBody').querySelectorAll('.us-acc[data-id] button[data-acc]').forEach(b => b.addEventListener('click', () => {
     const id = b.parentElement.dataset.id, f = filas.find(x => x.id === id); if (!f) return;
@@ -1565,6 +1575,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Reportes de cosecha más exactos', 'Cambiar la meta o la capacidad de un frente ya no cambia los días que pasaron: rige desde la fecha que elija. «Terminado» usa la fecha de la última báscula. Un frente que terminó sus lotes no aparece con programado y báscula 0. Los tiempos perdidos en un día sin corte cuentan lo que se dejó de cortar. Al importar la báscula, la app propone terminar los lotes que el frente ya dejó.'],
+  ['Más liviana y más rápida', 'Los polígonos pesan la mitad y, cuando se publican datos nuevos, el teléfono baja solo los archivos que cambiaron. La vista Zafra completa abre mucho más rápido. El administrador ve en Usuarios los errores que la app tuvo en los teléfonos.'],
   ['Sus datos de campo, más protegidos', 'La app avisa cuando hay registros de Bitácora o de Calidad sin exportar y pide al teléfono que no los borre. Calidad ahora exporta Excel y fotos en un ZIP. Un hallazgo a medio escribir se recupera si el teléfono cierra la app. La visita no se da por terminada si no se pudo guardar, y avisa si la ruta se cortó por pantalla apagada.'],
   ['Programa más seguro', 'El programa de cosecha se guarda mejor en el teléfono y se actualiza aunque falle un envío; si la nube rechaza un cambio, lo avisa. Al importar báscula, la app reconoce si los números usan punto o coma y si las fechas son día/mes o mes/día. «Subir uno» y «Cortar a continuación» ponen el lote en el lugar correcto.'],
   ['Avance de cosecha', 'Nueva vista Avance en Cosecha: resumen de la semana con gráfica por día y de toda la zafra con la curva de avance contra la meta y el plan. El Coordinador puede importar la báscula desde Excel o CSV, y la app calcula los viajes de transporte de cada frente.'],
