@@ -89,9 +89,10 @@ function calUltimaDe(cod) {
 }
 let calB = null, calVista = 'lista', _calBorT = null;
 const calFil = (() => { try { return Object.assign({labor: '', dias: 90}, JSON.parse(localStorage.getItem('casur_calidad_fil') || '{}')); } catch (_) { return {labor: '', dias: 90}; } })();
-function calLeerBor() { // un borrador de la versión anterior no trae los campos de las fichas
+function calLeerBor() { // un borrador de la versión anterior no trae los campos de las fichas ni el paso
   try { const b = JSON.parse(localStorage.getItem(CAL_BOR) || 'null'); if (!b || typeof b !== 'object') return null;
-    return Object.assign({modo: 'nueva', tipo: b.fmt ? '' : calTipo(b), fmt: '', puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], informado: '', obs: '', fotos: ['', '']}, b); } catch (_) { return null; }
+    if (b.modo !== 'seg' && !b.fmt && !(b.labor && b.sub)) return null; // sin labor elegida (versión anterior): ahora se empieza desde el lote
+    return Object.assign({modo: 'nueva', tipo: b.fmt ? '' : calTipo(b), fmt: '', puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], informado: '', obs: '', fotos: ['', ''], paso: 0}, b); } catch (_) { return null; }
 }
 function calGuardarBor() { clearTimeout(_calBorT); try { if (calB) localStorage.setItem(CAL_BOR, JSON.stringify(calB)); else localStorage.removeItem(CAL_BOR); } catch (_) {} }
 const calGuardarBorLuego = () => { clearTimeout(_calBorT); _calBorT = setTimeout(calGuardarBor, 400); };
@@ -107,7 +108,66 @@ function pintarAccesoCalidad() {
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
 }
 
-/* ── Pestaña Calidad ── */
+/* ── Cerca del lote ──
+   Las evaluaciones se hacen dentro del lote. Una estación, un punto o una muestra solo se puede empezar con el teléfono
+   dentro del polígono del lote (o en su borde, según la precisión del GPS) y queda con sus coordenadas. Lo ya anotado se
+   puede corregir en cualquier lugar. El administrador puede probar el formulario desde fuera: la evaluación queda marcada. */
+const CAL_ACC = 50, CAL_BORDE = [10, 30];
+function calFix() { const f = typeof GPS !== 'undefined' ? GPS.fix : null; return f && Date.now() - (f.reloj || 0) < 30000 ? {lat: Number(f.lat.toFixed(6)), lng: Number(f.lng.toFixed(6)), acc: Math.round(f.acc)} : null; }
+const calDistTxt = d => d >= 1000 ? `${nf.format(Math.round(d / 100) / 10)} km` : `${nf0.format(Math.max(1, Math.round(d)))} m`;
+function calGeo(cod) {
+  const l = LOTES[codKey(cod || '')], G = typeof GPS !== 'undefined' ? GPS : null, f = G && G.fix && Date.now() - (G.fix.reloj || 0) < 30000 ? G.fix : null;
+  const r = (est, ok, cls, corto, largo, x) => Object.assign({est, ok, cls, corto, largo}, x);
+  if (!l || !(l.feats || []).length) return r('sinmapa', false, 'neutro', 'Sin polígono', 'Este lote no tiene polígono en el mapa: no se puede comprobar que usted está dentro.');
+  if (!f) return !G || G.watch === null ? r('apagado', false, 'neutro', 'GPS apagado', 'El GPS está apagado.') : r('sinfix', false, 'neutro', 'Sin señal GPS', 'Todavía no hay señal de GPS: espere unos segundos a cielo abierto.');
+  const acc = Math.round(f.acc);
+  if (f.acc > CAL_ACC) return r('impreciso', false, 'medio', `GPS ±${acc} m`, `El GPS todavía es impreciso (±${acc} m): espere a que baje de ±${CAL_ACC} m.`, {acc});
+  if (l.feats.some(x => contiene(x, f.lng, f.lat))) return r('dentro', true, 'bien', 'En el lote', `Está dentro del lote · GPS ±${acc} m`, {acc, d: 0});
+  const d = Math.min(...l.feats.map(x => distFeatM(x, f.lng, f.lat)));
+  if (d <= Math.max(CAL_BORDE[0], Math.min(CAL_BORDE[1], f.acc))) return r('borde', true, 'bien', 'En el borde', `Está en el borde del lote · GPS ±${acc} m`, {acc, d});
+  return r('fuera', false, 'medio', 'A ' + calDistTxt(d), `Está a ${calDistTxt(d)} del lote.`, {acc, d});
+}
+const CAL_GEO_LIBRE = {est: 'libre', ok: true, cls: 'info', corto: 'Prueba', largo: 'Prueba del administrador: no se comprueba la ubicación.'};
+const calGeoDe = b => b && b.libre ? CAL_GEO_LIBRE : calGeo(b ? b.cod : '');
+/* Con la cerca cerrada no se empiezan estaciones, puntos ni muestras. */
+const calBloq = (b = calB) => !!b && !b.libre && !calGeo(b.cod).ok;
+const calPildora = (g, cod) => `<span class="q-gps est-${g.cls}" data-geo="${esc(cod)}" data-k="${g.cls}|${esc(g.corto)}"><i></i>${esc(g.corto)}</span>`;
+/* Lote donde está el teléfono, para la pestaña Calidad: el que confirmó el GPS o el más cercano que pasa la cerca. */
+function calLoteAqui() {
+  const f = calFix(); if (!f || typeof cercanos !== 'function') return '';
+  if (GPS.lote && calGeo(GPS.lote).ok) return GPS.lote;
+  const c = cercanos(f.lng, f.lat, CAL_BORDE[1]).filter(x => LOTES[x.cod] && calGeo(x.cod).ok).sort((a, b) => (b.inside ? 1 : 0) - (a.inside ? 1 : 0) || a.d - b.d)[0];
+  return c ? c.cod : '';
+}
+/* Con cada lectura del GPS (y cada 5 s, por si deja de llegar): píldoras, hoja del lote, formulario y pestaña. */
+function calGeoTick() {
+  if (typeof calidadOk !== 'function' || !calidadOk()) return;
+  document.querySelectorAll('.q-gps[data-geo]').forEach(p => { const g = p.dataset.geo === '*' ? calGeoDe(calB) : calGeo(p.dataset.geo), k = g.cls + '|' + g.corto; if (p.dataset.k !== k) { p.dataset.k = k; p.className = 'q-gps est-' + g.cls; p.innerHTML = '<i></i>' + esc(g.corto); } });
+  const caja = $('clCaja'); if (caja && $('hoja').classList.contains('abierta')) { const g = calGeo(caja.dataset.cod); if (caja.dataset.k !== g.est + '|' + g.largo) pintarCalLote(); }
+  if (document.body.dataset.tab !== 'calidad') return;
+  const f = document.querySelector('#tabCalidad .q-form');
+  if (f && calB) {
+    const bl = calBloq(calB), a = document.activeElement, t = f.querySelector('[data-bloqtxt]');
+    if (f.dataset.bloq !== (bl ? '1' : '0')) { if (!(a && f.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) pintarFormCal(); }
+    else if (t && bl) t.textContent = calGeo(calB.cod).largo;
+    return;
+  }
+  const q = $('calAquiCaja'); if (q && q.dataset.k !== calAquiClave()) q.outerHTML = calAquiHtml();
+}
+/* Quieto en una estación, el teléfono puede dejar de dar lecturas y la cerca se cerraría sola a los 30 s:
+   con el formulario o la hoja del lote a la vista, si la última lectura tiene más de 12 s se le pide otra. */
+let _calSondeoT = 0;
+function calSondear() {
+  const G = typeof GPS !== 'undefined' ? GPS : null; if (!G || G.watch === null || !navigator.geolocation || !calidadOk()) return;
+  const caja = $('clCaja'), usa = (caja && $('hoja').classList.contains('abierta')) || (document.body.dataset.tab === 'calidad' && calB && calVista === 'form' && !calB.libre);
+  if (!usa || (G.fix && Date.now() - (G.fix.reloj || 0) < 12000) || Date.now() - _calSondeoT < 12000) return;
+  _calSondeoT = Date.now();
+  try { navigator.geolocation.getCurrentPosition(pos => { if (GPS.watch !== null) alPosicion(pos); }, () => {}, {enableHighAccuracy: true, maximumAge: 0, timeout: 10000}); } catch (_) {}
+}
+setInterval(() => { if (!document.hidden) { calSondear(); calGeoTick(); } }, 5000);
+
+/* ── Pestaña Calidad: lo pendiente, el historial y el resumen ── */
+let calTabV = '';
 function renderCalidad() {
   const el = $('tabCalidad'); if (!el) return;
   if (!calidadOk()) { el.innerHTML = ''; mostrarTab('mapa'); return; }
@@ -133,55 +193,74 @@ function calPendientes(es) {
 }
 const segCuando = x => x.estado === 'hecho' ? 'Hecho' : x.estado === 'atrasado' ? `Atrasado ${x.atraso} día${x.atraso === 1 ? '' : 's'}` : x.falta > 0 ? `En ${x.falta} día${x.falta === 1 ? '' : 's'}` : x.falta === 0 ? 'Toca hoy' : 'Toca ya';
 const segCls = x => x.estado === 'hecho' ? 'bien' : x.estado === 'atrasado' ? 'mal' : x.estado === 'toca' ? 'medio' : 'neutro';
-function pintarListaCal() {
-  const es = calFiltradas(), todas = calTodas().length, n = es.length, prom = n ? es.reduce((s, e) => s + (e.pct || 0), 0) / n : null, pend = calPendientes();
-  const cuenta = r => es.filter(e => e.res === r).length;
-  const fila = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
-  const enCurso = b => b.modo === 'seg' ? `Seguimiento en curso: lote ${esc(b.cod)} · ${esc(((FICHAS[b.fmt] || {segs: []}).segs.find(s => s.k === b.k) || {t: ''}).t)}` : `Evaluación en curso${b.cod ? ': lote ' + esc(b.cod) : ''}${b.fmt || b.labor ? ' · ' + esc(calNom(b)) : ''}`;
-  $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
-    <section class="ejec cal">
-      ${calB ? `<div class="nota est-medio cal-curso">${ico('rotate')} <span>${enCurso(calB)}</span><button type="button" class="btn pri" id="calSeguir">Continuar</button></div>`
-        : `<button type="button" class="btn pri ancho cal-nueva" id="calNueva">${ico('plus')} Nueva evaluación</button>`}
-      ${pend.length ? `<h3>Seguimientos que tocan <small>germinación, efectividad y calicatas</small></h3><div class="cos-lista cal-segs">${pend.map(({e, x}) => `<button type="button" class="cos-fila" data-seg="${esc(e.id)}|${x.s.k}"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b>
-        <span class="cos-nom"><b>Lote ${esc(e.cod)}</b> ${esc(e.hac || '')}<small>${esc(x.s.t)} · ${esc(calNom(e).toLowerCase())} del ${esc(fechaCortaDM(e.fecha))}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : ''}
-      <div class="chips-fil cal-fil" role="group" aria-label="Labor"><button type="button" data-lab="" class="${calTipoDef(calFil.labor) ? '' : 'activo'}" aria-pressed="${!calTipoDef(calFil.labor)}">Todas</button>${CAL_TIPOS.map(L => `<button type="button" data-lab="${L.k}" class="${calFil.labor === L.k ? 'activo' : ''}" aria-pressed="${calFil.labor === L.k}">${esc(L.t)}</button>`).join('')}</div>
-      <select id="calDias" class="cal-dias" aria-label="Período">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
-      <p class="pie">Bueno ≥ 90 % de las mediciones dentro de los parámetros · Regular 75–89 % · Malo &lt; 75 %.</p>
-      ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, e => e.fmt || e.labor + '|' + e.sub, calNom).map(fila).join('')}</div>
-      <h3>Por responsable de la labor</h3><div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(fila).join('')}</div>
-      <h3>Evaluaciones</h3><div class="cos-lista">${es.map(e => `<button type="button" class="cos-fila cal-fila" data-id="${esc(e.id)}">${calPctChip(e.pct, e.res)}
-        <span class="cos-nom"><b>Lote ${esc(e.cod)}</b> ${esc(e.hac || '')}<small>${esc(fechaCortaDM(e.fecha))} · ${esc(calNom(e))}${e.contratista ? ' · ' + esc(e.contratista) : ''}</small></span>${ico('chevRight')}</button>`).join('')}</div>`
-        : `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono. Toque «Nueva evaluación» o «Evaluar calidad» en la tarjeta de un lote.'}</p>`}
-      ${todas ? avisoExportarHtml(sinExportar('cal', calTodas().map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : ''}
-      ${todas ? `<button type="button" class="btn sec ancho" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)} evaluaci${n === 1 ? 'ón' : 'ones'})</button>` : ''}
-      ${todas && es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter ancho" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}
-      <button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>
-    </section>`;
+const calSegFila = ({e, x}, conLote) => `<button type="button" class="cos-fila" data-seg="${esc(e.id)}|${x.s.k}"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b>
+  <span class="cos-nom"><b>${conLote ? `Lote ${esc(e.cod)} · ` : ''}${esc(x.s.t)}</b><small>${esc(calNom(e))} del ${esc(fechaCortaDM(e.fecha))}${conLote && e.hac ? ' · ' + esc(e.hac) : ''}</small></span>${ico('chevRight')}</button>`;
+const calEvalFila = (e, conLote) => `<button type="button" class="cos-fila cal-fila" data-id="${esc(e.id)}">${calPctChip(e.pct, e.res)}
+  <span class="cos-nom"><b>${conLote ? `Lote ${esc(e.cod)} · ` : ''}${esc(calNom(e))}</b><small>${esc(fechaCortaDM(e.fecha))}${conLote && e.hac ? ' · ' + esc(e.hac) : ''}${e.contratista ? ' · ' + esc(e.contratista) : ''}${e.fuera ? ' · fuera del lote' : ''}</small></span>${ico('chevRight')}</button>`;
+/* En qué va la evaluación en curso: estaciones, muestras o puntos anotados. */
+function calAvanceTxt(b) {
+  if (!b.fmt) return `${(b.puntos || []).length} de ${CAL_PUNTOS} puntos`;
+  const s = calSecs(b).find(x => x.tipo === 'est'); if (!s) return '';
+  const base = s.base ? fCrudas(calPadre(b) || {}, s.base) : null;
+  return `${(b.est[s.k] || []).filter(filaCon).length} de ${calSug(s, b, base)} ${calVarios(s.uno)}`;
 }
-function calFix() { const f = typeof GPS !== 'undefined' ? GPS.fix : null; return f && Date.now() - (f.reloj || 0) < 30000 ? {lat: Number(f.lat.toFixed(6)), lng: Number(f.lng.toFixed(6)), acc: Math.round(f.acc)} : null; }
+const calBorTit = b => b.modo === 'seg' ? `${(calSegDef(b) || {t: 'Seguimiento'}).t} en curso` : b.modo === 'edita' ? 'Corrección en curso' : 'Evaluación en curso';
+const calBorSub = b => `Lote ${b.cod}${b.modo === 'seg' ? '' : ' · ' + calNom(b)}${calAvanceTxt(b) ? ' · ' + calAvanceTxt(b) : ''}`;
+const calAquiClave = () => calLoteAqui() || (calFix() ? 'fuera' : typeof GPS !== 'undefined' && GPS.watch !== null ? 'busca' : 'apagado');
+function calAquiHtml() {
+  const k = calAquiClave(), l = LOTES[k];
+  if (l) return `<div class="q-aqui dentro" id="calAquiCaja" data-k="${esc(k)}">${ico('pin')}<span><b>Está en el lote ${esc(l.cod)}</b><small>${esc(l.hac)}</small></span><button type="button" class="btn pri" id="calAqui" data-cod="${esc(l.cod)}">Evaluar aquí</button></div>`;
+  return `<div class="q-aqui" id="calAquiCaja" data-k="${k}">${ico('pin')}<span><b>Las evaluaciones se hacen en el lote</b><small>${k === 'apagado' ? 'Active el GPS, vaya al lote y tóquelo en el mapa.' : 'Vaya al lote, tóquelo en el mapa y elija «Calidad».'}</small></span><button type="button" class="btn sec" id="calMapa">${ico('map')} Ir al mapa</button></div>`;
+}
+function pintarListaCal() {
+  const bor = calB, todasA = calTodas(), todas = todasA.length, es = calFiltradas(), n = es.length, pend = calPendientes(), nPend = pend.length + (bor ? 1 : 0);
+  const prom = n ? es.reduce((s, e) => s + (e.pct || 0), 0) / n : null, cuenta = r => es.filter(e => e.res === r).length;
+  const aviso = todas ? avisoExportarHtml(sinExportar('cal', todasA.map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : '';
+  if (!['pend', 'eval', 'res'].includes(calTabV)) calTabV = nPend || !todas ? 'pend' : 'eval';
+  const v = calTabV, vista = (k, t, c) => `<button type="button" data-vista="${k}" class="${v === k ? 'activo' : ''}" aria-pressed="${v === k}">${t}${c ? `<i>${c}</i>` : ''}</button>`;
+  const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
+  const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
+    <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
+  const exp = todas ? `<div class="q-exp"><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button>${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
+  const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
+  const cuerpo = v === 'pend' ? `
+      ${bor ? `<h3>En curso</h3><div class="q-curso">${ico('rotate')}<span><b>${esc(calBorTit(bor))}</b><small>${esc(calBorSub(bor))}</small></span><button type="button" class="btn pri" id="calSeguir">Continuar</button><button type="button" class="enlace" id="calDescBor">Descartar</button></div>` : ''}
+      ${pend.length ? `<h3>Seguimientos que tocan <small>germinación, efectividad y calicatas</small></h3><div class="cos-lista cal-segs">${pend.map(p => calSegFila(p, true)).join('')}</div>` : ''}
+      ${aviso}
+      ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>`}`
+    : v === 'eval' ? `${fil}${n ? `<div class="cos-lista">${es.map(e => calEvalFila(e, true)).join('')}</div>` : sinFiltro}${exp}`
+    : `${fil}<div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
+      <p class="pie">Bueno ≥ 90 % de las mediciones dentro de los parámetros · Regular 75–89 % · Malo &lt; 75 %.</p>
+      ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, e => e.fmt || e.labor + '|' + e.sub, calNom).map(barra).join('')}</div>
+      <h3>Por responsable de la labor</h3><div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>` : sinFiltro}
+      ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>`;
+  $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
+    ${calAquiHtml()}
+    <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}</div>
+    <section class="ejec cal">${cuerpo}</section>`;
+}
 
 /* ── Formulario: campos de las listas (cosecha y otras labores) ── */
-function calCampo(v, val, scope) {
-  const meta = `<small class="cal-meta">Meta ${esc(metaTxt(v))}</small>`, ok = calCumple(v, val), est = ok === null ? '' : ok ? ' data-ok="1"' : ' data-ok="0"';
+function calCampo(v, val, scope, dis) {
+  const meta = `<small class="cal-meta">Meta ${esc(metaTxt(v))}</small>`, ok = calCumple(v, val), est = ok === null ? '' : ok ? ' data-ok="1"' : ' data-ok="0"', d = dis ? ' disabled' : '';
   const ayuda = v.ayuda ? `<span class="ayuda">${esc(v.ayuda)}</span>` : '';
   if (v.tipo === 'num') {
     const conv = v.conv && calNum(val) !== null ? `= ${nf.format(calRed(calValor(v, val)))} ${v.uc}` : '';
-    return `<label class="campo cal-v"${est}><span class="cal-t">${esc(v.t)} <span class="u">(${esc(v.u)})</span></span>${meta}<input type="number" inputmode="decimal" step="any" min="0" data-k="${v.k}" data-s="${scope}" value="${val === undefined || val === null ? '' : esc(String(val))}">${v.conv ? `<span class="cal-conv">${conv}</span>` : ''}${ayuda}</label>`;
+    return `<label class="campo cal-v"${est}><span class="cal-t">${esc(v.t)} <span class="u">(${esc(v.u)})</span></span>${meta}<input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" data-k="${v.k}" data-s="${scope}" value="${val === undefined || val === null ? '' : esc(String(val))}"${d}>${v.conv ? `<span class="cal-conv">${conv}</span>` : ''}${ayuda}</label>`;
   }
   const ops = v.tipo === 'opc' ? v.ops : ['Sí', 'No'];
-  return `<div class="campo cal-v"${est}><span class="cal-t">${esc(v.t)}</span>${meta}<div class="segmento cal-op" style="grid-template-columns:repeat(${ops.length},minmax(0,1fr))" data-k="${v.k}" data-s="${scope}">${ops.map(o => `<button type="button" data-v="${esc(o)}" class="${val === o ? 'activo' : ''}" aria-pressed="${val === o}">${esc(o)}</button>`).join('')}</div>${ayuda}</div>`;
+  return `<div class="campo cal-v"${est}><span class="cal-t">${esc(v.t)}</span>${meta}<div class="segmento q-op cal-op" role="group" aria-label="${esc(v.t)}" data-k="${v.k}" data-s="${scope}">${ops.map(o => `<button type="button" data-v="${esc(o)}" class="${val === o ? 'activo' : ''}" aria-pressed="${val === o}"${d}>${esc(o)}</button>`).join('')}</div>${ayuda}</div>`;
 }
-function calListaHtml(b) {
-  const s = calSub(b.labor, b.sub), porPunto = s ? s.vars.filter(v => !v.unaVez) : [], unaVez = s ? s.vars.filter(v => v.unaVez) : [], f = calFix();
+/* Paso «Puntos» de las listas: cada punto se guarda con su ubicación, dentro del lote. */
+function calPuntosHtml(b) {
+  const s = calSub(b.labor, b.sub), porPunto = s ? s.vars.filter(v => !v.unaVez) : [], bloq = calBloq(b), n = b.puntos.length;
   const ptsRes = p => { const r = calificar({labor: b.labor, sub: b.sub, puntos: [p], unaVez: {}}); return r.tot ? `${r.ok} de ${r.tot} cumplen` : 'sin mediciones'; };
-  if (!s) return '<p class="vacio">Elija el tipo para ver qué se mide.</p>';
-  return `${porPunto.length ? `<h3>Puntos de muestreo <small>${b.puntos.length} de ${CAL_PUNTOS} sugeridos · 10 m de surco cada uno</small></h3>
-      ${b.puntos.length ? `<div class="cal-pts">${b.puntos.map((p, i) => `<div class="cal-pt"><b>Punto ${i + 1}</b><span>${ptsRes(p)}${p.lat ? ' · GPS ±' + p.acc + ' m' : ' · sin GPS'}</span><button type="button" class="cal-pt-x" data-quitar="${i}" aria-label="Quitar punto ${i + 1}">${ico('x')}</button></div>`).join('')}</div>` : ''}
-      <div class="cal-act"><h4>Punto ${b.puntos.length + 1}</h4>${porPunto.map(v => calCampo(v, b.actual[v.k], 'p')).join('')}
-        <button type="button" class="btn sec ancho" id="calPtGuardar">${ico('check')} Guardar punto ${b.puntos.length + 1}</button>
-        <p class="pie">${f ? `${ico('pin')} El punto se guarda con su ubicación GPS (±${f.acc} m).` : `${ico('alert')} Sin GPS: el punto se guarda sin ubicación. Active el GPS en el mapa para ubicarlo.`}</p></div>` : ''}
-    ${unaVez.length ? `<h3>Datos de toda la evaluación</h3>${unaVez.map(v => calCampo(v, b.unaVez[v.k], 'u')).join('')}` : ''}`;
+  return `<div class="q-sec"><div class="q-sec-t"><h3>Puntos de muestreo</h3><span class="q-cuenta"><b>${n}</b> de ${CAL_PUNTOS}</span></div><p class="pie q-nota">10 m de surco en cada punto, repartidos en el lote.</p>
+      ${n ? `<div class="cal-pts">${b.puntos.map((p, i) => `<div class="cal-pt"><b>Punto ${i + 1}</b><span>${ptsRes(p)}${p.lat ? ' · GPS ±' + p.acc + ' m' : ' · sin GPS'}</span><button type="button" class="cal-pt-x" data-quitar="${i}" aria-label="Quitar punto ${i + 1}">${ico('x')}</button></div>`).join('')}</div>` : ''}
+      <div class="f-card${bloq ? ' bloq' : ''}"><div class="f-card-t"><b>Punto ${n + 1}</b><span>${calGpsTxt(null, bloq)}</span></div>
+        ${bloq ? calBloqHtml(b, 'anotar este punto') : ''}
+        <div class="f-grupo cal-act">${porPunto.map(v => calCampo(v, b.actual[v.k], 'p', bloq)).join('')}</div>
+        <button type="button" class="btn sec ancho" id="calPtGuardar"${bloq ? ' disabled' : ''}>${ico('check')} Guardar punto ${n + 1}</button></div></div>`;
 }
 
 /* ── Formulario: fichas ── */
@@ -202,33 +281,58 @@ function calFila(b, sk, crear) { const rows = b.est[sk] || (b.est[sk] = []), i =
 const nf4 = x => String(Number(Number(x).toFixed(4)));
 const fOk = (c, v, P) => c.par && P ? fEn(calNum(v), P[c.par[0]], P[c.par[1]]) : c.meta && calHay(v) ? v === c.meta : null;
 const okAttr = ok => ok === null ? '' : ok ? ' data-ok="1"' : ' data-ok="0"';
-function fCampoHtml(c, val, s, b, P) {
-  const v = calHay(val) ? String(val) : '', at = `data-f="${c.k}" data-s="${s}"`, cls = `campo f-c${c.ancho ? ' ancho' : ''}${c.mini ? ' mini' : ''}`, ok = okAttr(fOk(c, v, P));
+/* Ocupa toda la fila: los campos con ayuda o calculadora y las opciones que no caben en media fila. */
+const fAncho = c => !!(c.ancho || c.ayuda || c.util || (c.tipo === 'opc' && !c.mini && (c.ops.length > 2 || c.ops.join('').length > 6)));
+const fOps = (c, v, at, dis) => `<div class="segmento q-op f-op" role="group" aria-label="${esc(c.t)}" ${at}>${c.ops.map(o => `<button type="button" data-v="${esc(o)}" class="${v === o ? 'activo' : ''}" aria-pressed="${v === o}"${dis ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div>`;
+function fCampoHtml(c, val, s, b, P, dis, sola) {
+  const v = calHay(val) ? String(val) : '', at = `data-f="${c.k}" data-s="${s}"`, cls = `campo f-c${sola || fAncho(c) ? ' ancho' : ''}${c.mini ? ' mini' : ''}`, ok = okAttr(fOk(c, v, P)), d = dis ? ' disabled' : '';
   const lab = `<span class="f-lab">${esc(c.t)}${c.u ? ` <i>${esc(c.u)}</i>` : ''}</span>`, ay = c.ayuda ? `<span class="ayuda">${esc(c.ayuda)}</span>` : '';
-  if (c.tipo === 'opc') return `<div class="${cls}"${ok}>${lab}<div class="segmento f-op" style="grid-template-columns:repeat(${c.ops.length},minmax(0,1fr))" ${at}>${c.ops.map(o => `<button type="button" data-v="${esc(o)}" class="${v === o ? 'activo' : ''}" aria-pressed="${v === o}">${esc(o)}</button>`).join('')}</div>${ay}</div>`;
+  if (c.tipo === 'opc') return `<div class="${cls}"${ok}>${lab}${fOps(c, v, at, dis)}${ay}</div>`;
   const num = !c.tipo, tipo = c.tipo === 'hora' ? 'time' : c.tipo === 'fecha' ? 'date' : num ? 'number' : 'text', lista = c.tipo === 'lote' ? 'calLotes' : c.ops ? 'fl_' + c.k : '', auto = c.auto ? c.auto(b.cab) : null;
-  const inp = `<input type="${tipo}" ${num ? 'inputmode="decimal" step="any" min="0"' : c.tipo === 'lote' ? 'autocapitalize="characters" autocomplete="off"' : ''} ${at}${lista ? ` list="${lista}"` : ''}${c.auto ? ` data-auto="1" placeholder="${auto ? esc(nf4(auto)) : ''}"` : ''}${c.tipo === 'fecha' ? ` max="${fechaLocalTxt(new Date())}"` : ''} value="${esc(v)}">`;
-  return `<label class="${cls}"${ok}>${lab}${c.util ? `<span class="f-util">${inp}<button type="button" class="btn ter" data-util="${c.util}" ${at}>${ico('ruler')}<span>Calcular</span></button></span>` : inp}${c.ops && c.tipo !== 'lote' ? `<datalist id="${lista}">${c.ops.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>` : ''}${ay}</label>`;
+  const inp = `<input type="${tipo}" ${num ? 'inputmode="decimal" step="any" min="0"' : c.tipo === 'lote' ? 'autocapitalize="characters" autocomplete="off"' : ''} enterkeyhint="next" ${at}${lista ? ` list="${lista}"` : ''}${c.auto ? ` data-auto="1" placeholder="${auto ? esc(nf4(auto)) : ''}"` : ''}${c.tipo === 'fecha' ? ` max="${fechaLocalTxt(new Date())}"` : ''} value="${esc(v)}"${d}>`;
+  return `<label class="${cls}"${ok}>${lab}${c.util ? `<span class="f-util">${inp}<button type="button" class="btn ter" data-util="${c.util}" ${at}${d}>${ico('ruler')}<span>Calcular</span></button></span>` : inp}${c.ops && c.tipo !== 'lote' ? `<datalist id="${lista}">${c.ops.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>` : ''}${ay}</label>`;
 }
-const calGpsTxt = r => r && r.lat ? `${ico('pin')} GPS ±${r.acc} m` : calFix() ? `${ico('pin')} se ubica al anotar` : 'sin GPS';
+/* Dos campos por fila: el que quedaría solo en la suya (antes de uno ancho o al final) la ocupa entera. */
+function fCamposGrid(campos, cls, pinta) {
+  const solos = new Set(); let n = 0;
+  if (cls !== 'c3' && cls !== 'par') campos.forEach((c, i) => { if (fAncho(c)) { n = 0; return; } n++; if (n % 2 && (!campos[i + 1] || fAncho(campos[i + 1]))) solos.add(c.k); });
+  return `<div class="f-grid ${cls || ''}">${campos.map(c => pinta(c, solos.has(c.k))).join('')}</div>`;
+}
+/* Lista de comprobación: una fila por punto, con el nombre a la izquierda y la respuesta a la derecha. */
+const fChkHtml = (c, val) => { const v = calHay(val) ? String(val) : ''; return `<div class="f-chk f-c"${okAttr(fOk(c, v, null))}><span class="f-lab">${esc(c.t)}</span>${fOps(c, v, `data-f="${c.k}" data-s="c"`)}</div>`; };
+const calGpsTxt = (r, bloq) => r && r.lat ? `${ico('pin')} Ubicada · ±${r.acc} m` : bloq ? `${ico('lock')} Fuera del lote` : calFix() ? `${ico('pin')} Se ubica al anotar` : 'Sin GPS';
+/* Qué falta para poder anotar, según lo que diga el GPS. */
+const calFalta = (g, que) => g.est === 'apagado' ? `Actívelo y entre al lote para ${que}.` : g.est === 'sinfix' || g.est === 'impreciso' ? `Dentro del lote podrá ${que}.` : `Entre al lote para ${que}.`;
+function calBloqHtml(b, que) {
+  const g = calGeo(b.cod);
+  return `<div class="q-bloq" role="status">${ico('lock')}<span><b data-bloqtxt="1">${esc(g.largo)}</b> ${calFalta(g, que)} Así queda con su ubicación.</span>${g.est === 'apagado' ? '<button type="button" class="btn sec" data-gpson="1">Activar GPS</button>' : ''}</div>`;
+}
+const calVarios = uno => uno === 'Estación' ? 'estaciones' : uno.toLowerCase() + 's';
+const calSug = (sec, b, base) => base ? base.length : typeof sec.n === 'function' ? sec.n(b) : sec.n || 1;
+const calBase = (sec, b) => sec.base ? fCrudas(calPadre(b) || {}, sec.base) : null;
+/* Cuántas estaciones se muestran: las sugeridas, las que ya tienen datos y la que está abierta. */
+function calTot(sec, b, base) {
+  const max = base ? base.length : sec.max || 40;
+  return base ? base.length : Math.min(max, Math.max(calSug(sec, b, base), (b.est[sec.k] || []).length, Math.min(b.cur[sec.k] || 0, max - 1) + 1));
+}
 function fSecHtml(sec, b, P) {
-  const nota = sec.nota ? `<p class="pie">${esc(sec.nota)}</p>` : '';
-  if (sec.tipo === 'campos') return `<h3>${esc(sec.t)}</h3>${nota}${sec.todo ? `<button type="button" class="btn ter f-todo" data-todo="${sec.k}">${ico('check')} Marcar todo «${esc(sec.todo)}»</button>` : ''}<div class="f-grid ${sec.cls || ''}">${sec.campos.map(c => fCampoHtml(c, b.cab[c.k], 'c', b, P)).join('')}</div>`;
-  const rows = b.est[sec.k] || (b.est[sec.k] = []), base = sec.base ? fCrudas(calPadre(b) || {}, sec.base) : null, con = rows.filter(filaCon).length;
-  const sug = base ? base.length : typeof sec.n === 'function' ? sec.n(b) : sec.n || 1, max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase();
-  if (base && !base.length) return `<h3>${esc(sec.t)}</h3><p class="vacio">La evaluación no tiene ${uno}s con datos.</p>`;
-  const cab = `<h3>${esc(sec.t)} <small><span data-con="${sec.k}">${con}</span> de ${sug} ${base ? '' : 'sugeridas '}con datos</small></h3>${nota}`;
-  if (sec.modo === 'rapido') { const c = sec.grupos[0].campos[0];
-    return `${cab}<div class="f-rap"><label class="campo f-c"><span class="f-lab">${esc(c.t)} ${rows.length + 1} <i>${esc(c.u)}</i></span><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" data-rap="${sec.k}" ${rows.length >= max ? 'disabled' : ''}></label><button type="button" class="btn sec" data-rapadd="${sec.k}" ${rows.length >= max ? 'disabled' : ''}>${ico('plus')} Agregar</button></div>
-      ${rows.length ? `<div class="f-raps">${rows.map((r, i) => `<button type="button" data-rapx="${i}" data-sec="${sec.k}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}. Tocar para quitar"><small>${i + 1}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`).join('')}</div><p class="pie">Toque una muestra para quitarla.</p>` : ''}`; }
-  const cur = Math.min(b.cur[sec.k] || 0, max - 1), tot = base ? base.length : Math.min(max, Math.max(sug, rows.length, cur + 1)), r = rows[cur] || {v: {}};
-  return `${cab}<div class="f-chips" role="group" aria-label="${esc(sec.t)}">${Array.from({length: tot}, (_, i) => `<button type="button" data-ir="${i}" data-sec="${sec.k}" class="${i === cur ? 'activo' : ''}${filaCon(rows[i]) ? ' con' : ''}" aria-pressed="${i === cur}" aria-label="${esc(sec.uno)} ${i + 1}${filaCon(rows[i]) ? ', con datos' : ''}">${i + 1}</button>`).join('')}${!base && tot < max ? `<button type="button" data-ir="${tot}" data-sec="${sec.k}" aria-label="Agregar ${uno}">${ico('plus')}</button>` : ''}</div>
-    <div class="f-card" data-sec="${sec.k}"><div class="f-card-t"><b>${esc(sec.uno)} ${cur + 1}</b><span data-gps="${sec.k}">${calGpsTxt(r)}</span></div>
+  const nota = sec.nota ? `<p class="pie q-nota">${esc(sec.nota)}</p>` : '';
+  if (sec.tipo === 'campos') return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3>${sec.todo ? `<button type="button" class="btn ter f-todo" data-todo="${sec.k}">${ico('check')} Todo «${esc(sec.todo)}»</button>` : ''}</div>${nota}
+    ${sec.todo ? `<div class="f-chks">${sec.campos.map(c => fChkHtml(c, b.cab[c.k])).join('')}</div>` : fCamposGrid(sec.campos, sec.cls, (c, sola) => fCampoHtml(c, b.cab[c.k], 'c', b, P, false, sola))}</div>`;
+  const rows = b.est[sec.k] || (b.est[sec.k] = []), base = calBase(sec, b), con = rows.filter(filaCon).length, sug = calSug(sec, b, base), max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase(), bloq = calBloq(b);
+  if (base && !base.length) return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3></div><p class="vacio">La evaluación no tiene ${calVarios(sec.uno)} con datos.</p></div>`;
+  const cab = `<div class="q-sec-t"><h3>${esc(sec.t)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}`;
+  if (sec.modo === 'rapido') { const c = sec.grupos[0].campos[0], no = rows.length >= max || bloq;
+    return `<div class="q-sec">${cab}${bloq ? calBloqHtml(b, 'agregar muestras') : ''}<div class="f-rap"><label class="campo f-c"><span class="f-lab">${esc(c.t)} ${rows.length + 1} <i>${esc(c.u)}</i></span><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" data-rap="${sec.k}" ${no ? 'disabled' : ''}></label><button type="button" class="btn sec" data-rapadd="${sec.k}" ${no ? 'disabled' : ''}>${ico('plus')} Agregar</button></div>
+      ${rows.length ? `<div class="f-raps">${rows.map((r, i) => `<button type="button" data-rapx="${i}" data-sec="${sec.k}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}. Tocar para quitar"><small>${i + 1}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`).join('')}</div><p class="pie">Toque una muestra para quitarla.</p>` : ''}</div>`; }
+  const cur = Math.min(b.cur[sec.k] || 0, max - 1), tot = calTot(sec, b, base), r = rows[cur] || {v: {}}, lk = bloq && !filaCon(r);
+  return `<div class="q-sec">${cab}<div class="f-chips" role="group" aria-label="${esc(sec.t)}">${Array.from({length: tot}, (_, i) => `<button type="button" data-ir="${i}" data-sec="${sec.k}" class="${i === cur ? 'activo' : ''}${filaCon(rows[i]) ? ' con' : ''}" aria-pressed="${i === cur}" aria-label="${esc(sec.uno)} ${i + 1}${filaCon(rows[i]) ? ', con datos' : ''}">${i + 1}</button>`).join('')}${!base && tot < max ? `<button type="button" class="mas" data-ir="${tot}" data-sec="${sec.k}" aria-label="Agregar ${uno}">${ico('plus')}</button>` : ''}</div>
+    <div class="f-card${lk ? ' bloq' : ''}" data-sec="${sec.k}"><div class="f-card-t"><b>${esc(sec.uno)} ${cur + 1}</b><span data-gps="${sec.k}">${calGpsTxt(r, lk)}</span></div>
+      ${lk ? calBloqHtml(b, `anotar esta ${uno}`) : ''}
       ${base && sec.ref ? `<p class="f-ref">${esc(sec.ref(base[cur]))}</p>` : ''}
-      ${sec.grupos.map(g => `<div class="f-grupo">${g.t ? `<b>${esc(g.t)}</b>` : ''}<div class="f-grid ${g.cls || ''}">${g.campos.map(c => fCampoHtml(c, r.v[c.k], 'e:' + sec.k, b, P)).join('')}</div></div>`).join('')}
+      ${sec.grupos.map(g => `<div class="f-grupo">${g.t ? `<b>${esc(g.t)}</b>` : ''}${fCamposGrid(g.campos, g.cls, (c, sola) => fCampoHtml(c, r.v[c.k], 'e:' + sec.k, b, P, lk, sola))}</div>`).join('')}
       <p class="f-deriv" data-deriv="${sec.k}"></p>
-      <div class="f-nav">${cur > 0 ? `<button type="button" class="btn ter" data-ir="${cur - 1}" data-sec="${sec.k}">Anterior</button>` : '<span></span>'}${cur + 1 < max ? `<button type="button" class="btn sec" data-ir="${cur + 1}" data-sec="${sec.k}">Siguiente ${uno}</button>` : ''}</div>
-      ${filaCon(r) ? `<button type="button" class="enlace f-limpiar" data-limpiar="${sec.k}">Borrar los datos de esta ${uno}</button>` : ''}</div>`;
+      ${filaCon(r) ? `<button type="button" class="enlace f-limpiar" data-limpiar="${sec.k}">Borrar los datos de esta ${uno}</button>` : ''}</div></div>`;
 }
 function fIndsHtml(ind) {
   const xs = ind.filter(x => x.val !== null);
@@ -239,65 +343,128 @@ function fertSalidasHtml(e) {
   const f = x => x === null ? '—' : nf.format(calRed(x));
   return `<h4>Eficiencia en salidas</h4><div class="tabla-cal"><table><thead><tr><th>Salida</th><th>Dosis teórica<small>${u}</small></th><th>Real<small>${u}</small></th><th>Variación<small>${u}</small></th><th>Variación<small>%</small></th><th>Conclusión</th></tr></thead><tbody>${xs.map(s => `<tr><th>${esc(s.nom)}</th><td>${f(s.teo)}</td><td>${f(s.real)}</td><td>${f(s.dif)}</td><td class="${s.pct === null || P.salidaTol == null ? '' : Math.abs(s.pct) <= P.salidaTol ? 'ok' : 'no'}">${f(s.pct)}</td><td>${esc(fertConclusion(s.pct, P.salidaTol))}</td></tr>`).join('')}</tbody></table></div>`;
 }
-function calFichaHtml(b) {
-  const F = FICHAS[b.fmt], P = fichaPar(calCtx(b) || b);
-  return `<p class="nota est-info f-metodo">${ico('file')} <span>${esc(b.modo === 'seg' ? (calSegDef(b) || {}).nota || 'Vuelva a las mismas estaciones de la evaluación y anote lo que encuentra en cada una.' : F.metodo)}</span></p>${calSecs(b).map(s => fSecHtml(s, b, P)).join('')}`;
+/* ── Formulario por pasos ──
+   Datos → una pantalla por sección de la ficha (estaciones, listas de comprobación…) → Cierre.
+   Arriba, el lote, la labor y el estado del GPS; abajo, un solo botón que lleva a lo que sigue. */
+function calPasos(b) {
+  const F = FICHAS[b.fmt], ps = [{k: 'datos', t: 'Datos', tipo: 'datos', secs: []}];
+  if (F) calSecs(b).forEach(s => { if (s.tipo === 'campos' && (s.k === 'cab' || s.junto)) ps[0].secs.push(s); else ps.push({k: s.k, t: s.c || s.t, tipo: s.tipo === 'est' ? 'est' : 'campos', secs: [s]}); });
+  else { const s = calSub(b.labor, b.sub); if (s && s.vars.some(v => !v.unaVez)) ps.push({k: 'pts', t: 'Puntos', tipo: 'pts', secs: []}); }
+  ps.push({k: 'cierre', t: 'Cierre', tipo: 'cierre', secs: []});
+  return ps;
 }
-const calLoteInfo = l => `${l.hac}${l.zona ? ' · ' + l.zona : ''} · ${fmtHaLote(l.areaAforo || l.areaShape)}`;
-function pintarFormCal() {
-  const b = calB, T = b.fmt ? calTipoDef(b.fmt) : calTipoDef(b.tipo), l = LOTES[codKey(b.cod)], F = FICHAS[b.fmt], seg = b.modo === 'seg', p = seg ? calPadre(b) : null;
-  const contrs = [...new Set(calTodas().map(e => e.contratista).filter(Boolean))].sort((a, c) => a.localeCompare(c, 'es')), el = $('tabCalidad'), sc = el.scrollTop;
-  if (seg && !p) { calB = null; calGuardarBor(); calVista = 'lista'; toast('La evaluación de este seguimiento ya no está en el teléfono.', {tipo: 'mal'}); return pintarListaCal(); }
-  const subs = T && T.subs ? T.subs.map(([lab, sub]) => ({v: lab + '|' + sub, t: calSub(lab, sub).t})) : [];
-  el.innerHTML = `${calCab(seg ? calSegDef(b).t : b.modo === 'edita' ? 'Corregir evaluación' : 'Nueva evaluación de calidad')}
-    <section class="ejec cal-form">
-      <datalist id="calLotes">${Object.values(LOTES).filter(x => x.nPoly).map(x => `<option value="${esc(x.cod)}">${esc(x.hac)}</option>`).join('')}</datalist>
-      ${seg ? `<div class="f-enc"><b>Lote ${esc(p.cod)} · ${esc(p.hac || '')}</b><span>${esc(calNom(p))} del ${esc(fechaCorta(p.fecha))}${p.contratista ? ' · ' + esc(p.contratista) : ''}</span></div>` : `
-      <label class="campo">Lote<input id="calLote" list="calLotes" value="${esc(b.cod)}" placeholder="Código del lote" autocomplete="off" autocapitalize="characters" enterkeyhint="done"></label>
-      <p class="pie" id="calLoteInfo">${l ? esc(calLoteInfo(l)) : b.cod ? 'No encontré ese lote.' : 'Escriba el código o use el lote donde está.'}</p>
-      ${typeof GPS !== 'undefined' && GPS.lote && GPS.lote !== b.cod ? `<button type="button" class="btn ter ancho" id="calGpsLote">${ico('pin')} Usar el lote donde estoy (${esc(GPS.lote)})</button>` : ''}
-      ${T ? `<div class="f-enc f-tipo">${ico(T.ico)}<div><b>${esc(F ? F.t : T.t)}</b>${F ? `<span>Formato ${esc(F.cod)}</span>` : ''}</div>${b.modo === 'edita' ? '' : '<button type="button" class="btn ter" id="calCambiar">Cambiar</button>'}</div>`
-        : `<div class="campo">¿Qué labor va a evaluar?<div class="segmento cal-lab" id="calLabor">${CAL_TIPOS.map(x => `<button type="button" data-v="${x.k}">${ico(x.ico)}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`}
-      ${subs.length ? `<div class="campo">Tipo<div class="segmento" id="calSub" style="grid-template-columns:repeat(${Math.min(subs.length, 2)},minmax(0,1fr))">${subs.map(x => `<button type="button" data-v="${x.v}" class="${b.labor + '|' + b.sub === x.v ? 'activo' : ''}" aria-pressed="${b.labor + '|' + b.sub === x.v}">${esc(x.t)}</button>`).join('')}</div></div>` : ''}`}
-      ${!T && !seg ? '' : `<div class="cal-2col"><label class="campo">Fecha<input type="date" id="calFecha" value="${esc(b.fecha)}" max="${fechaLocalTxt(new Date())}"></label>
-        <label class="campo">${F ? 'Fiscal de calidad' : 'Evaluador'}<input id="calEval" value="${esc(b.evaluador)}" placeholder="Su nombre"></label></div>
-      ${seg ? '' : `<label class="campo">${F ? esc(F.resp) : 'Contratista, frente o cuadrilla'}<input id="calContr" list="calContrs" value="${esc(b.contratista)}" placeholder="Quién hizo la labor"></label>
-      <datalist id="calContrs">${contrs.map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist>`}
-      ${F ? calFichaHtml(b) : calListaHtml(b)}
-      <h3>Cierre</h3>
+/* Avance de un paso: cuántas estaciones lleva y si ya está completo. */
+function calPasoInfo(b, p) {
+  const llenos = s => s.campos.filter(c => !c.auto && c.tipo !== 'txt').every(c => calHay(b.cab[c.k]));
+  if (p.tipo === 'est') { const s = p.secs[0], base = calBase(s, b), con = (b.est[s.k] || []).filter(filaCon).length, sug = calSug(s, b, base); return {n: `${con}/${sug}`, ok: sug > 0 && con >= sug}; }
+  if (p.tipo === 'pts') return {n: `${b.puntos.length}/${CAL_PUNTOS}`, ok: b.puntos.length >= CAL_PUNTOS};
+  if (p.tipo === 'campos') return {n: '', ok: llenos(p.secs[0])};
+  if (p.tipo === 'datos') return {n: '', ok: !!b.fecha && (b.modo === 'seg' || !!(b.contratista || '').trim()) && p.secs.every(llenos)};
+  return {n: '', ok: false};
+}
+function calDatosHtml(b, p, P) {
+  const F = FICHAS[b.fmt], seg = b.modo === 'seg', pa = seg ? calPadre(b) : null, s = F ? null : calSub(b.labor, b.sub), unaVez = s ? s.vars.filter(v => v.unaVez) : [];
+  const contrs = [...new Set(calTodas().map(e => e.contratista).filter(Boolean))].sort((a, c) => a.localeCompare(c, 'es'));
+  const metodo = seg ? (calSegDef(b) || {}).nota || 'Vuelva a las mismas estaciones de la evaluación y anote lo que encuentra en cada una.' : F ? F.metodo : `${CAL_PUNTOS} puntos de muestreo de 10 m de surco, repartidos en el lote.`;
+  return `<p class="nota est-info f-metodo">${ico('file')} <span>${esc(metodo)}</span></p>
+    ${seg ? `<div class="f-enc"><b>${esc(calNom(pa))} del ${esc(fechaCorta(pa.fecha))}</b>${pa.contratista ? `<span>${esc(pa.contratista)}</span>` : ''}</div>` : ''}
+    <div class="q-sec"><div class="q-sec-t"><h3>${seg ? 'Datos del seguimiento' : 'Datos generales'}</h3>${F ? `<span class="q-cuenta">Formato ${esc(F.cod)}</span>` : ''}</div><div class="f-grid gen">
+      <label class="campo f-c"><span class="f-lab">Fecha</span><input type="date" id="calFecha" value="${esc(b.fecha)}" max="${fechaLocalTxt(new Date())}"></label>
+      <label class="campo f-c"><span class="f-lab">${F ? 'Fiscal de calidad' : 'Evaluador'}</span><input id="calEval" value="${esc(b.evaluador)}" placeholder="Su nombre" enterkeyhint="next"></label>
+      ${seg ? '' : `<label class="campo f-c ancho"><span class="f-lab">${F ? esc(F.resp) : 'Contratista, frente o cuadrilla'}</span><input id="calContr" list="calContrs" value="${esc(b.contratista)}" placeholder="Quién hizo la labor" enterkeyhint="next"></label>
+      <datalist id="calContrs">${contrs.map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist>`}</div></div>
+    ${p.secs.map(x => fSecHtml(x, b, P)).join('')}
+    ${unaVez.length ? `<div class="q-sec"><div class="q-sec-t"><h3>Datos de toda la evaluación</h3></div>${unaVez.map(v => calCampo(v, b.unaVez[v.k], 'u')).join('')}</div>` : ''}`;
+}
+function calCierreHtml(b) {
+  const seg = b.modo === 'seg';
+  return `<div class="q-sec"><div class="q-sec-t"><h3>Resultado</h3></div><div id="calRes" class="cal-resbox"></div></div>
+    <div class="q-sec"><div class="q-sec-t"><h3>Cierre</h3></div>
       <label class="campo">Observaciones<textarea id="calObs" rows="3" placeholder="Qué se observó…">${esc(b.obs)}</textarea></label>
       ${seg ? '' : `<label class="campo">Resultados informados a<input id="calInf" value="${esc(b.informado || '')}" placeholder="Nombre de quien recibió el resultado"><span class="ayuda">Reemplaza la firma del formato: a quién se le dieron a conocer los resultados.</span></label>
-      <div class="fotos">${[0, 1].map(i => `<label class="foto${b.fotos[i] ? ' con' : ''}"><input type="file" accept="image/*" capture="environment" data-foto="${i}"><span>${ico('camera')} ${b.fotos[i] ? 'Foto ' + (i + 1) + ' ✓' : 'Foto ' + (i + 1)}</span></label>`).join('')}</div>`}
-      <div id="calRes" class="cal-resbox"></div>
-      <div class="acciones"><button type="button" class="btn pri" id="calFin">${ico('check')} ${seg ? 'Guardar seguimiento' : 'Terminar y guardar'}</button><button type="button" class="btn ter" id="calDesc">Descartar</button></div>`}
-    </section>`;
+      <div class="fotos">${[0, 1].map(i => `<label class="foto${b.fotos[i] ? ' con' : ''}"><input type="file" accept="image/*" capture="environment" data-foto="${i}"><span>${ico('camera')} ${b.fotos[i] ? 'Foto ' + (i + 1) + ' ✓' : 'Foto ' + (i + 1)}</span></label>`).join('')}</div>`}</div>
+    <button type="button" class="enlace q-desc" id="calDesc">${seg ? 'Descartar el seguimiento' : b.modo === 'edita' ? 'Descartar la corrección' : 'Descartar la evaluación'}</button>`;
+}
+function pintarFormCal() {
+  const b = calB, el = $('tabCalidad'), F = FICHAS[b.fmt], seg = b.modo === 'seg', sc = el.scrollTop, l = LOTES[codKey(b.cod)];
+  if (seg && !calPadre(b)) { calB = null; calGuardarBor(); calVista = 'lista'; toast('La evaluación de este seguimiento ya no está en el teléfono.', {tipo: 'mal'}); return pintarListaCal(); }
+  const ps = calPasos(b), i = b.paso = Math.max(0, Math.min(ps.length - 1, b.paso || 0)), p = ps[i], P = F ? fichaPar(calCtx(b) || b) : null, bloq = calBloq(b);
+  const est = p.tipo === 'est' && p.secs[0].modo !== 'rapido' ? p.secs[0] : null, cur = est ? b.cur[est.k] || 0 : 0, tot = est ? calTot(est, b, calBase(est, b)) : 0;
+  const sig = est && cur + 1 < tot ? `${est.uno} ${cur + 2}` : i + 1 < ps.length ? ps[i + 1].t : '';
+  const cuerpo = p.tipo === 'datos' ? calDatosHtml(b, p, P) : p.tipo === 'pts' ? calPuntosHtml(b) : p.tipo === 'cierre' ? calCierreHtml(b) : fSecHtml(p.secs[0], b, P);
+  el.innerHTML = `<div class="q-form" data-paso="${p.k}" data-bloq="${bloq ? 1 : 0}">
+    <header class="q-cab"><div class="q-top"><button type="button" class="q-atras" id="calAtras" aria-label="Volver a Calidad. La evaluación queda en curso">${ico('chevLeft')}</button>
+      <div class="q-tit"><b>${esc(seg ? calSegDef(b).t : calNom(b))}</b><span>Lote ${esc(b.cod)}${l ? ' · ' + esc(l.hac) : ''}${b.modo === 'edita' ? ' · corrección' : ''}</span></div>${calPildora(calGeoDe(b), '*')}</div>
+      <nav class="q-pasos" aria-label="Pasos de la evaluación">${ps.map((x, n) => { const inf = calPasoInfo(b, x); return `<button type="button" data-paso="${n}" class="${n === i ? 'activo' : ''}${inf.ok ? ' ok' : ''}"${n === i ? ' aria-current="step"' : ''}><i>${inf.ok ? ico('check') : n + 1}</i><span>${esc(x.t)}</span>${inf.n ? `<small data-pn="${x.k}">${inf.n}</small>` : ''}</button>`; }).join('')}</nav></header>
+    <div class="q-cuerpo"><datalist id="calLotes">${p.tipo === 'datos' ? Object.values(LOTES).filter(x => x.nPoly).map(x => `<option value="${esc(x.cod)}">${esc(x.hac)}</option>`).join('') : ''}</datalist>${cuerpo}</div>
+    <footer class="q-pie">${i > 0 || cur > 0 ? `<button type="button" class="btn ter q-ant" data-nav="-1" aria-label="Anterior">${ico('chevLeft')}</button>` : ''}
+      <button type="button" class="q-pill" id="calPill" aria-label="Ver el resultado"></button>
+      ${p.tipo === 'cierre' ? `<button type="button" class="btn pri" id="calFin">${ico('check')} ${seg ? 'Guardar seguimiento' : 'Terminar y guardar'}</button>` : `<button type="button" class="btn pri q-sig" data-nav="1"><span>${esc(sig)}</span>${ico('chevRight')}</button>`}</footer></div>`;
   el.scrollTop = sc; pintarResCal();
+  const nav = el.querySelector('.q-pasos'), act = nav && nav.querySelector('.activo'); if (act) nav.scrollLeft = act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2;
 }
-/* Resultado en vivo y cálculos de la estación abierta; no toca los campos (el teclado no se cierra). */
+/* Resultado en vivo, avance de los pasos y cálculos de la estación abierta; no toca los campos (el teclado no se cierra). */
 function pintarResCal() {
-  const box = $('calRes'), b = calB; if (!box || !b) return;
+  const b = calB, pill = $('calPill'), box = $('calRes'); if (!b || !pill) return;
+  let r;
   if (b.fmt) {
-    const ctx = calCtx(b); if (!ctx) return; const R = fichaRes(ctx), P = fichaPar(ctx), ind = b.modo === 'seg' ? R.ind.filter(x => x.seg === b.k) : R.ind;
-    box.innerHTML = `<div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${R.ok} de ${R.tot} mediciones dentro de los parámetros${b.modo === 'seg' ? ' (toda la evaluación)' : ''}</span>` : '<span>El resultado aparece al anotar las mediciones.</span>'}</div>${fIndsHtml(ind)}${b.fmt === 'fert' ? fertSalidasHtml(ctx) : ''}`;
-    document.querySelectorAll('#tabCalidad [data-deriv]').forEach(p => { const sec = calSec(b, p.dataset.deriv), r = calFila(b, p.dataset.deriv); p.textContent = sec && sec.deriv && filaCon(r) ? sec.deriv(r, ctx, b.cur[sec.k] || 0, P) : ''; });
+    const ctx = calCtx(b); if (!ctx) return; const R = fichaRes(ctx), P = fichaPar(ctx), ind = b.modo === 'seg' ? R.ind.filter(x => x.seg === b.k) : R.ind; r = R;
+    if (box) box.innerHTML = `<div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${R.ok} de ${R.tot} mediciones dentro de los parámetros${b.modo === 'seg' ? ' (toda la evaluación)' : ''}</span>` : '<span>El resultado aparece al anotar las mediciones.</span>'}</div>${fIndsHtml(ind)}${b.fmt === 'fert' ? fertSalidasHtml(ctx) : ''}`;
+    document.querySelectorAll('#tabCalidad [data-deriv]').forEach(q => { const sec = calSec(b, q.dataset.deriv), f = calFila(b, q.dataset.deriv); q.textContent = sec && sec.deriv && filaCon(f) ? sec.deriv(f, ctx, b.cur[sec.k] || 0, P) : ''; });
     document.querySelectorAll('#tabCalidad input[data-auto]').forEach(i => { const c = calCampoDef(b, 'c', i.dataset.f), a = c && c.auto ? c.auto(b.cab) : null; i.placeholder = a ? nf4(a) : ''; });
-    return;
+  } else {
+    const pend = Object.values(b.actual || {}).some(calHay);
+    r = calificar({labor: b.labor, sub: b.sub, puntos: (b.puntos || []).concat(pend ? [{v: b.actual}] : []), unaVez: b.unaVez});
+    if (box) box.innerHTML = `<div class="nota est-${calCls(r.res)} cal-res">${r.tot ? `<b>${r.res}: ${nf0.format(r.pct)} % de cumplimiento</b><span>${r.ok} de ${r.tot} mediciones dentro de la meta${pend ? ' (incluye el punto sin guardar)' : ''}</span>` : '<span>El resultado aparece al anotar las mediciones.</span>'}</div>`;
   }
-  const pend = Object.values(b.actual || {}).some(calHay);
-  const r = calificar({labor: b.labor, sub: b.sub, puntos: (b.puntos || []).concat(pend ? [{v: b.actual}] : []), unaVez: b.unaVez});
-  box.innerHTML = `<div class="nota est-${calCls(r.res)} cal-res">${r.tot ? `<b>${r.res}: ${nf0.format(r.pct)} % de cumplimiento</b><span>${r.ok} de ${r.tot} mediciones dentro de la meta${pend ? ' (incluye el punto sin guardar)' : ''}</span>` : '<span>El resultado aparece al anotar las mediciones.</span>'}</div>`;
+  pill.className = 'q-pill est-' + calCls(r.res) + (r.tot ? '' : ' vacia'); pill.innerHTML = r.tot ? `<b>${nf0.format(r.pct)} %</b><span>${r.res}</span>` : '';
+  pintarPasosCal();
 }
-function nuevaEvalCal(cod = '') {
-  if (!calidadOk()) return;
-  if (calB === null) calB = calLeerBor();
-  if (calB) { if (cod && !calB.cod && calB.modo !== 'seg') calB.cod = codKey(cod); calVista = 'form'; calGuardarBor(); toast('Tiene una evaluación en curso: termínela o descártela.'); irCalidad(); return; }
-  const l = cod ? LOTES[codKey(cod)] : typeof GPS !== 'undefined' && GPS.lote ? LOTES[GPS.lote] : null;
-  calB = {id: 'cal' + Date.now().toString(36), modo: 'nueva', cod: l ? l.cod : '', tipo: '', fmt: '', labor: '', sub: '', fecha: fechaLocalTxt(new Date()), contratista: '', evaluador: S.tecnico || '', informado: '',
-    puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], creado: Date.now()};
-  calVista = 'form'; calGuardarBor(); irCalidad();
+/* Al dejar un paso: la estación abierta queda con su GPS y el punto a medio llenar se guarda. */
+function calSalirPaso() {
+  const b = calB, p = calPasos(b)[b.paso || 0]; if (!p) return;
+  if (p.tipo === 'est' && p.secs[0].modo !== 'rapido') calUbicar(b, p.secs[0].k);
+  if (p.tipo === 'pts' && Object.values(b.actual || {}).some(calHay) && !calBloq(b) && guardarPuntoCal(true)) toast(`Punto ${b.puntos.length} guardado.`, {tipo: 'bien'});
 }
+function calIrPaso(n) { const b = calB; b.paso = Math.max(0, Math.min(calPasos(b).length - 1, n)); calGuardarBor(); pintarFormCal(); $('tabCalidad').scrollTop = 0; }
+function calIrEst(sk, i) {
+  const b = calB, el = $('tabCalidad'); calUbicar(b, sk); b.cur[sk] = i; calGuardarBor(); pintarFormCal();
+  const c = el.querySelector(`.f-card[data-sec="${sk}"]`), h = el.querySelector('.q-cab');
+  if (c) el.scrollTop = Math.max(0, c.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - (h ? h.offsetHeight : 0) - 10);
+}
+/* El botón de abajo: a la estación que sigue y, tras la última, al paso que sigue. */
+function calMover(d) {
+  const b = calB, i = b.paso || 0, p = calPasos(b)[i], est = p.tipo === 'est' && p.secs[0].modo !== 'rapido' ? p.secs[0] : null;
+  if (est) { const cur = b.cur[est.k] || 0; if (d > 0 && cur + 1 < calTot(est, b, calBase(est, b))) return calIrEst(est.k, cur + 1); if (d < 0 && cur > 0) return calIrEst(est.k, cur - 1); }
+  calSalirPaso(); calIrPaso(i + d);
+}
+/* ── Empezar, guardar y descartar ── */
 function irCalidad() { if (typeof cerrarHoja === 'function') cerrarHoja(); if (document.body.dataset.tab === 'calidad') renderCalidad(); else mostrarTab('calidad'); $('tabCalidad').scrollTop = 0; }
 const calBorHay = b => (b.puntos || []).length || Object.keys(b.unaVez || {}).length || Object.values(b.actual || {}).some(calHay) || Object.values(b.est || {}).some(rs => rs.some(filaCon)) || Object.entries(b.cab || {}).some(([k, x]) => calHay(x) && !b._def.includes(k));
+/* ¿Puede empezar aquí? Dentro del lote, sí. Fuera, solo el administrador y como prueba: queda marcada «fuera del lote». */
+async function calPermiso(cod, que) {
+  const g = calGeo(cod), adm = typeof adminOk === 'function' && adminOk(); if (g.ok) return {libre: false};
+  if (!adm) { toast(`${g.largo} ${calFalta(g, que)}`, {tipo: 'mal'}); return null; }
+  return await preguntar('No está dentro del lote', `${g.largo} Como administrador puede ${que} desde aquí para probar: queda marcada «fuera del lote».`, 'Probar', 'Cancelar') ? {libre: true} : null;
+}
+/* Una evaluación nueva: siempre de un lote y de una labor, elegidos en la hoja de Calidad del lote. */
+async function iniciarEvalCal(cod, tipo, sub = '') {
+  const l = LOTES[codKey(cod || '')], T = calTipoDef(tipo); if (!calidadOk() || !l || !T || calOcupado()) return;
+  const per = await calPermiso(l.cod, 'empezar la evaluación'); if (!per) return;
+  if (!sub && T.subs) sub = T.subs[0].join('|');
+  const [labor, s] = sub ? sub.split('|') : ['', ''];
+  calB = {id: 'cal' + Date.now().toString(36), modo: 'nueva', cod: l.cod, tipo: T.f ? '' : tipo, fmt: T.f || '', labor, sub: s, fecha: fechaLocalTxt(new Date()), contratista: '', evaluador: S.tecnico || '', informado: '',
+    puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], creado: Date.now(), paso: 0};
+  if (per.libre) calB.libre = true;
+  if (calB.fmt) calPrellenar(calB);
+  calVista = 'form'; calGuardarBor(); irCalidad();
+}
+/* «Evaluar» sin labor elegida: abre la hoja de Calidad del lote (o lleva a la evaluación en curso). */
+function nuevaEvalCal(cod = '') {
+  if (!calidadOk() || calOcupado()) return;
+  const c = codKey(cod) || calLoteAqui();
+  if (LOTES[c]) abrirCalLote(c); else { toast('Vaya al lote y tóquelo en el mapa para evaluarlo.'); mostrarTab('mapa'); }
+}
 /* Valores de partida de una ficha y datos que ya trae el lote (fecha del último corte, área). */
 function calPrellenar(b) {
   const l = LOTES[codKey(b.cod)]; b._def = b._def || [];
@@ -306,18 +473,8 @@ function calPrellenar(b) {
     if (libre && calHay(v)) { b.cab[c.k] = typeof v === 'number' ? calRed(v) : v; if (!b._def.includes(c.k)) b._def.push(c.k); }
   });
 }
-async function elegirTipoCal(k, sub) {
-  const b = calB, T = calTipoDef(k); if (!T) return;
-  if (!sub && T.subs && k === 'cosecha') { const c = LOTES[codKey(b.cod)] && LOTES[codKey(b.cod)].cos; sub = c && c.tipo === 'Mecánico' ? 'cosecha|mecanica' : 'cosecha|manual'; }
-  const [labor, s] = sub ? sub.split('|') : ['', ''];
-  if ((b.fmt || b.tipo) === k && b.labor === labor && b.sub === s) return;
-  b._def = b._def || [];
-  if (calBorHay(b)) { if (!await preguntar('¿Cambiar la labor?', 'Se borran las mediciones anotadas para la labor anterior.', 'Cambiar', 'Cancelar')) return; }
-  Object.assign(b, {tipo: T.f ? '' : k, fmt: T.f || '', labor, sub: s, puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: []});
-  if (b.fmt) calPrellenar(b);
-  calGuardarBor(); pintarFormCal();
-}
 function guardarPuntoCal(silencioso = false) {
+  if (calBloq(calB)) { if (!silencioso) toast('El punto se guarda dentro del lote.', {tipo: 'mal'}); return false; }
   const vals = Object.fromEntries(Object.entries(calB.actual).filter(([, x]) => calHay(x)));
   if (!Object.keys(vals).length) { if (!silencioso) toast('Anote al menos una medición del punto.'); return false; }
   calB.puntos.push(Object.assign({v: vals, t: Date.now()}, calFix() || {})); calB.actual = {}; calGuardarBor();
@@ -326,8 +483,9 @@ function guardarPuntoCal(silencioso = false) {
 /* Fotos al corregir: las de la evaluación guardada no se borran hasta que la corrección se guarda. */
 async function calFotosLimpiar(quedan, estaban) { for (const id of estaban.filter(x => x && !quedan.includes(x))) { try { await fotoDel(id); } catch (_) {} } }
 function calTrasGuardar(e, msg) {
-  calB = null; calGuardarBor(); calVista = 'lista'; renderCalidad(); $('tabCalidad').scrollTop = 0;
+  calB = null; calGuardarBor(); calVista = 'lista'; calTabV = 'eval'; renderCalidad(); $('tabCalidad').scrollTop = 0;
   if (S.colorear === 'calidad' && typeof prepararTema === 'function') { prepararTema(); restilar(); pintarLeyenda(); }
+  if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
   toast(msg || `Evaluación guardada · lote ${e.cod}: ${e.res || 'sin calificar'}${e.pct === null || e.pct === undefined ? '' : ` (${nf0.format(e.pct)} %)`}.`, {tipo: e.res === 'Malo' ? 'mal' : 'bien'});
 }
 async function terminarEvalCal() {
@@ -336,18 +494,19 @@ async function terminarEvalCal() {
     const todas = calTodas(), p = todas.find(x => x.id === b.de); if (!p) return;
     if (!Object.values(b.cab).some(calHay) && !Object.values(b.est).some(rs => rs.some(filaCon))) { toast('Anote al menos un dato del seguimiento.', {tipo: 'mal'}); return; }
     Object.values(b.est).forEach(rs => { for (let i = 0; i < rs.length; i++) if (!rs[i]) rs[i] = {v: {}}; });
-    p.seg = Object.assign({}, p.seg, {[b.k]: {fecha: b.fecha || fechaLocalTxt(new Date()), evaluador: (b.evaluador || '').trim(), cab: b.cab, est: b.est, obs: (b.obs || '').trim(), guardado: Date.now()}});
+    p.seg = Object.assign({}, p.seg, {[b.k]: Object.assign({fecha: b.fecha || fechaLocalTxt(new Date()), evaluador: (b.evaluador || '').trim(), cab: b.cab, est: b.est, obs: (b.obs || '').trim(), guardado: Date.now()}, b.libre ? {fuera: true} : {})});
     const r = fichaRes(p); Object.assign(p, {ok: r.ok, tot: r.tot, pct: r.pct === null ? null : calRed(r.pct), res: r.res, guardado: Date.now()});
     if (!calGuardarTodas(todas)) return;
     return calTrasGuardar(p, `${calSegDef(b).t} guardada · lote ${p.cod}: ${p.res} (${nf0.format(p.pct)} %).`);
   }
   const l = LOTES[codKey(b.cod)], F = FICHAS[b.fmt], s = calSub(b.labor, b.sub);
-  if (!l) { toast('Indique un lote válido.', {tipo: 'mal'}); $('calLote').focus(); return; }
-  if (!F && !s) { toast('Elija la labor y el tipo.', {tipo: 'mal'}); return; }
+  if (!l) { toast(`El lote ${b.cod} ya no está entre sus lotes: no se puede guardar.`, {tipo: 'mal'}); return; }
+  if (!F && !s) return;
   if (!F && Object.values(b.actual).some(calHay)) guardarPuntoCal(true); // el punto a medio llenar también cuenta
   const antes = b.modo === 'edita' ? calTodas().find(x => x.id === b.id) : null;
   const comun = {id: b.id, cod: l.cod, hac: l.hac, zona: l.zona || '', fecha: b.fecha || fechaLocalTxt(new Date()), contratista: (b.contratista || '').trim(), evaluador: (b.evaluador || S.tecnico || '').trim(), informado: (b.informado || '').trim(),
     obs: (b.obs || '').trim(), fotos: b.fotos.filter(Boolean), creado: b.creado, guardado: Date.now()};
+  if (b.libre || b.fuera) comun.fuera = true;
   let e;
   if (F) {
     const conSeg = antes && Object.keys(antes.seg || {}).length, est = {};
@@ -356,7 +515,7 @@ async function terminarEvalCal() {
     const r = fichaRes(e);
     if (!r.ind.some(x => x.val !== null)) { toast('Anote al menos una medición.', {tipo: 'mal'}); return; }
     const corta = F.secs.filter(x => x.tipo === 'est').map(x => [x, typeof x.n === 'function' ? x.n(e) : x.n || 1, (est[x.k] || []).filter(filaCon).length]).find(([, sug, hay]) => hay < sug);
-    if (corta && !await preguntar(`¿Guardar con ${corta[2]} de ${corta[1]} ${corta[0].uno.toLowerCase()}s?`, `En «${corta[0].t}» el instructivo pide ${corta[1]}, para que el resultado represente bien la labor.`, 'Guardar así', 'Seguir midiendo')) return;
+    if (corta && !await preguntar(`¿Guardar con ${corta[2]} de ${corta[1]} ${calVarios(corta[0].uno)}?`, `En «${corta[0].t}» el instructivo pide ${corta[1]}, para que el resultado represente bien la labor.`, 'Guardar así', 'Seguir midiendo')) return;
     Object.assign(e, {ok: r.ok, tot: r.tot, pct: r.pct === null ? null : calRed(r.pct), res: r.res});
   } else {
     const r = calificar(b);
@@ -370,23 +529,26 @@ async function terminarEvalCal() {
   calTrasGuardar(e);
 }
 async function descartarEvalCal() {
-  const b = calB, edita = b.modo === 'edita', seg = b.modo === 'seg';
+  const b = calB; if (!b) return; const edita = b.modo === 'edita', seg = b.modo === 'seg';
   if (!await preguntar(seg ? '¿Descartar el seguimiento en curso?' : edita ? '¿Descartar la corrección?' : '¿Descartar la evaluación en curso?', edita ? 'La evaluación queda como estaba guardada.' : 'Se pierde lo anotado.', 'Descartar', 'Cancelar')) return;
   const guardada = edita ? calTodas().find(x => x.id === b.id) : null;
   await calFotosLimpiar(guardada ? guardada.fotos || [] : [], (b.fotos || []).filter(Boolean));
-  calB = null; calGuardarBor(); calVista = 'lista'; renderCalidad();
+  calB = null; calGuardarBor(); calVista = 'lista'; calTabV = ''; renderCalidad();
+  if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
 }
 /* Corregir una evaluación guardada o anotar uno de sus seguimientos: se abre como borrador. */
 function calOcupado() { if (calB === null) calB = calLeerBor(); if (!calB) return false; toast('Tiene una evaluación en curso: termínela o descártela primero.'); calVista = 'form'; irCalidad(); return true; }
 function corregirEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e || calOcupado()) return;
-  calB = Object.assign({puntos: [], unaVez: {}, cab: {}, est: {}, informado: ''}, calClon(e), {modo: 'edita', tipo: e.fmt ? '' : calTipo(e), fmt: e.fmt || '', actual: {}, cur: {}, _def: [], fotos: [(e.fotos || [])[0] || '', (e.fotos || [])[1] || '']});
+  calB = Object.assign({puntos: [], unaVez: {}, cab: {}, est: {}, informado: ''}, calClon(e), {modo: 'edita', tipo: e.fmt ? '' : calTipo(e), fmt: e.fmt || '', actual: {}, cur: {}, _def: [], paso: 0, fotos: [(e.fotos || [])[0] || '', (e.fotos || [])[1] || '']});
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
-function seguimientoCal(id, k) {
+/* El seguimiento se anota en las mismas estaciones: también dentro del lote. Corregir uno ya anotado se puede en cualquier lugar. */
+async function seguimientoCal(id, k) {
   const e = calTodas().find(x => x.id === id), F = e && FICHAS[e.fmt], s = F && F.segs.find(x => x.k === k); if (!s || calOcupado()) return;
-  const h = (e.seg || {})[k];
-  calB = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador : S.tecnico || e.evaluador || '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calClon(h.est || {}) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: []};
+  const h = (e.seg || {})[k], per = h ? {libre: !!h.fuera} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
+  calB = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador : S.tecnico || e.evaluador || '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calClon(h.est || {}) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0};
+  if (per.libre) calB.libre = true;
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
 
@@ -419,7 +581,7 @@ function abrirUtilCal(util, k, s) {
 /* ── Parámetros de la gerencia agrícola ── */
 function abrirParCal() {
   abrirHoja('Parámetros de calidad', `<p class="pie">Son las metas con las que se califica cada ficha. Los instructivos remiten a «los parámetros indicados por la gerencia agrícola»: revise estos valores de partida y ajústelos. Un parámetro vacío no se califica (el dato queda informativo).</p>
-    ${Object.keys(FICHAS).map(k => { const P = calPar(k); return `<h4>${esc(FICHAS[k].t)}</h4><div class="f-grid c2 f-par">${FICHA_PAR[k].map(p => `<label class="campo f-c"><span class="f-lab">${esc(p.t)} <i>${esc(p.u)}</i></span><input type="number" inputmode="decimal" step="any" data-pf="${k}" data-pk="${p.k}" value="${P[p.k] === null || P[p.k] === undefined ? '' : P[p.k]}" placeholder="sin meta"></label>`).join('')}</div>`; }).join('')}
+    ${Object.keys(FICHAS).map(k => { const P = calPar(k); return `<h4>${esc(FICHAS[k].t)}</h4><div class="f-pars">${FICHA_PAR[k].map(p => `<label class="f-parf"><span>${esc(p.t)} <i>${esc(p.u)}</i></span><input type="number" inputmode="decimal" step="any" data-pf="${k}" data-pk="${p.k}" value="${P[p.k] === null || P[p.k] === undefined ? '' : P[p.k]}" placeholder="sin meta"></label>`).join('')}</div>`; }).join('')}
     <div class="acciones"><button type="button" class="btn pri" id="parGuardar">${ico('check')} Guardar parámetros</button><button type="button" class="btn ter" id="parDef">Volver a los valores de partida</button></div>`, 'alta');
   const aplicar = async g => {
     try { if (g) localStorage.setItem(CAL_PAR_KEY, JSON.stringify(g)); else localStorage.removeItem(CAL_PAR_KEY); } catch (_) {}
@@ -438,41 +600,38 @@ function abrirParCal() {
 function calUbicar(b, sk) { const r = calFila(b, sk); if (filaCon(r) && !r.lat) { const f = calFix(); if (f) Object.assign(r, f, {t: Date.now()}); } }
 function calRapAdd(sk) {
   const b = calB, sec = calSec(b, sk), inp = document.querySelector(`#tabCalidad input[data-rap="${sk}"]`), v = inp ? calNum(inp.value) : null, c = sec.grupos[0].campos[0], rows = b.est[sk] || (b.est[sk] = []);
+  if (calBloq(b)) { toast('Las muestras se agregan dentro del lote.', {tipo: 'mal'}); return; }
   if (v === null || v < 0) { toast('Anote los metros vacíos de la muestra (0 si no hay).'); if (inp) inp.focus(); return; }
   const largo = calNum(b.cab.largo) || 100; if (v > largo) { toast(`Una muestra de ${nf.format(largo)} m no puede tener más de ${nf.format(largo)} m vacíos.`, {tipo: 'mal'}); return; }
   if (rows.length >= (sec.max || 40)) return;
   rows.push(Object.assign({v: {[c.k]: String(v)}, t: Date.now()}, calFix() || {})); calGuardarBor(); pintarFormCal();
   const n = document.querySelector(`#tabCalidad input[data-rap="${sk}"]`); if (n && !n.disabled) n.focus({preventScroll: true});
 }
+const calGuardarFil = () => { try { localStorage.setItem('casur_calidad_fil', JSON.stringify(calFil)); } catch (_) {} };
 function enlazarCal(el) {
   el.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.id === 'calNueva') return nuevaEvalCal();
-    if (t.id === 'calSeguir') { calVista = 'form'; return renderCalidad(); }
+    if (t.dataset.vista) { calTabV = t.dataset.vista; return pintarListaCal(); }
+    if (t.id === 'calAqui') return abrirCalLote(t.dataset.cod);
+    if (t.id === 'calMapa') return mostrarTab('mapa');
+    if (t.id === 'calSeguir') { calVista = 'form'; renderCalidad(); el.scrollTop = 0; return; }
+    if (t.id === 'calDescBor') return descartarEvalCal();
     if (t.id === 'calXl') return excelCalidad();
     if (t.id === 'calZip' || t.dataset.calexp) return zipCalidad();
     if (t.id === 'calPar') return abrirParCal();
     if (t.dataset.seg) { const [id, k] = t.dataset.seg.split('|'); return seguimientoCal(id, k); }
-    if (t.dataset.lab !== undefined && t.closest('.cal-fil')) { calFil.labor = t.dataset.lab; try { localStorage.setItem('casur_calidad_fil', JSON.stringify(calFil)); } catch (_) {} return pintarListaCal(); }
     if (t.classList.contains('cal-fila')) return abrirEvalCal(t.dataset.id);
-    const b = calB; if (!b) return;
-    if (t.id === 'calGpsLote') { b.cod = GPS.lote; if (b.fmt) calPrellenar(b); calGuardarBor(); return pintarFormCal(); }
-    if (t.closest('#calLabor')) return elegirTipoCal(t.dataset.v, '');
-    if (t.closest('#calSub')) return elegirTipoCal(b.tipo, t.dataset.v);
-    if (t.id === 'calCambiar') {
-      b._def = b._def || [];
-      if (calBorHay(b) && !await preguntar('¿Cambiar la labor?', 'Se borran las mediciones anotadas para la labor anterior.', 'Cambiar', 'Cancelar')) return;
-      Object.assign(b, {tipo: '', fmt: '', labor: '', sub: '', puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: []}); calGuardarBor(); return pintarFormCal();
-    }
-    if (t.id === 'calPtGuardar') { if (guardarPuntoCal()) { pintarFormCal(); const h = el.querySelector('.cal-act'); if (h) h.scrollIntoView({block: 'start'}); toast(`Punto ${b.puntos.length} guardado.`, {tipo: 'bien'}); } return; }
+    if (t.dataset.gpson) { if (typeof iniciarGps === 'function') iniciarGps(false); return; }
+    const b = calB; if (!b || calVista !== 'form') return;
+    if (t.id === 'calAtras') { calSalirPaso(); calGuardarBor(); calVista = 'lista'; calTabV = 'pend'; renderCalidad(); el.scrollTop = 0; return; }
+    if (t.dataset.nav) return calMover(Number(t.dataset.nav));
+    if (t.dataset.paso !== undefined) { calSalirPaso(); return calIrPaso(Number(t.dataset.paso)); }
+    if (t.id === 'calPill') { calSalirPaso(); return calIrPaso(99); }
+    if (t.id === 'calPtGuardar') { if (guardarPuntoCal()) { pintarFormCal(); const h = el.querySelector('.cal-act'); if (h) h.scrollIntoView({block: 'center'}); toast(`Punto ${b.puntos.length} guardado.`, {tipo: 'bien'}); } return; }
     if (t.dataset.quitar !== undefined) { if (await preguntar(`¿Quitar el punto ${Number(t.dataset.quitar) + 1}?`, '', 'Quitar', 'Cancelar')) { b.puntos.splice(Number(t.dataset.quitar), 1); calGuardarBor(); pintarFormCal(); } return; }
     if (t.id === 'calFin') return terminarEvalCal();
     if (t.id === 'calDesc') return descartarEvalCal();
-    if (t.dataset.ir !== undefined) { // otra estación: la que se deja queda con su GPS
-      const sk = t.dataset.sec; calUbicar(b, sk); b.cur[sk] = Number(t.dataset.ir); calGuardarBor(); pintarFormCal();
-      const c = el.querySelector(`.f-card[data-sec="${sk}"]`); if (c) { c.scrollIntoView({block: 'start'}); el.scrollTop = Math.max(0, el.scrollTop - 64); }
-      return;
-    }
+    if (t.dataset.ir !== undefined) return calIrEst(t.dataset.sec, Number(t.dataset.ir)); // otra estación: la que se deja queda con su GPS
     if (t.dataset.limpiar) { const sk = t.dataset.limpiar, sec = calSec(b, sk), i = b.cur[sk] || 0;
       if (await preguntar(`¿Borrar los datos de la ${sec.uno.toLowerCase()} ${i + 1}?`, '', 'Borrar', 'Cancelar')) { b.est[sk][i] = {v: {}}; calGuardarBor(); pintarFormCal(); } return; }
     if (t.dataset.todo) { const sec = calSec(b, t.dataset.todo); sec.campos.forEach(c => { b.cab[c.k] = sec.todo; }); calGuardarBor(); return pintarFormCal(); }
@@ -482,7 +641,9 @@ function enlazarCal(el) {
       if (await preguntar(`¿Quitar la ${sec.uno.toLowerCase()} ${i + 1}?`, `Tiene ${b.est[sk][i].v[c.k]} ${c.u} vacíos.`, 'Quitar', 'Cancelar')) { b.est[sk].splice(i, 1); calGuardarBor(); pintarFormCal(); } return; }
     const op = t.closest('.f-op');
     if (op) { // opción de una ficha: tocar la elegida la quita
-      const s = op.dataset.s, k = op.dataset.f, dest = s === 'c' ? b.cab : calFila(b, s.slice(2), true).v, v = dest[k] === t.dataset.v ? '' : t.dataset.v;
+      const s = op.dataset.s, k = op.dataset.f;
+      if (s !== 'c' && calBloq(b) && !filaCon(calFila(b, s.slice(2)))) return;
+      const dest = s === 'c' ? b.cab : calFila(b, s.slice(2), true).v, v = dest[k] === t.dataset.v ? '' : t.dataset.v;
       if (v) dest[k] = v; else delete dest[k];
       if (s === 'c') b._def = (b._def || []).filter(x => x !== k); else calMarcarFila(el, b, s.slice(2));
       op.querySelectorAll('button').forEach(x => { const on = x.dataset.v === v; x.classList.toggle('activo', on); x.setAttribute('aria-pressed', on); });
@@ -503,7 +664,9 @@ function enlazarCal(el) {
   el.addEventListener('input', e => {
     const t = e.target, b = calB; if (!b) return;
     if (t.dataset.f) { // campo de una ficha: va directo al borrador
-      const s = t.dataset.s, k = t.dataset.f, c = calCampoDef(b, s, k), dest = s === 'c' ? b.cab : calFila(b, s.slice(2), true).v, v = c && c.tipo === 'lote' ? t.value.trim().toUpperCase() : t.value;
+      const s = t.dataset.s, k = t.dataset.f, c = calCampoDef(b, s, k);
+      if (s !== 'c' && calBloq(b) && !filaCon(calFila(b, s.slice(2)))) { t.value = ''; return; }
+      const dest = s === 'c' ? b.cab : calFila(b, s.slice(2), true).v, v = c && c.tipo === 'lote' ? t.value.trim().toUpperCase() : t.value;
       if (v === '') delete dest[k]; else dest[k] = v;
       if (s === 'c') b._def = (b._def || []).filter(x => x !== k); else calMarcarFila(el, b, s.slice(2));
       const ok = c ? fOk(c, v, fichaPar(calCtx(b) || b)) : null, cont = t.closest('.f-c');
@@ -517,21 +680,26 @@ function enlazarCal(el) {
       const cv = cont.querySelector('.cal-conv'); if (cv) cv.textContent = calNum(t.value) === null ? '' : `= ${nf.format(calRed(calValor(vd, t.value)))} ${vd.uc}`;
       pintarResCal();
     } else if (t.id === 'calEval') b.evaluador = t.value;
-    else if (t.id === 'calContr') b.contratista = t.value;
+    else if (t.id === 'calContr') { b.contratista = t.value; pintarPasosCal(); }
     else if (t.id === 'calInf') b.informado = t.value;
     else if (t.id === 'calObs') b.obs = t.value;
     else if (t.id === 'calFecha') { b.fecha = t.value; pintarResCal(); }
-    else if (t.id === 'calLote') {
-      b.cod = t.value.trim().toUpperCase(); const l = LOTES[codKey(b.cod)], i = $('calLoteInfo');
-      if (i) i.textContent = l ? calLoteInfo(l) : b.cod ? 'No encontré ese lote.' : 'Escriba el código o use el lote donde está.';
-    } else return;
+    else return;
     calGuardarBorLuego();
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.rap) { e.preventDefault(); calRapAdd(e.target.dataset.rap); } });
+  /* Intro: en la muestra rápida agrega; en los demás campos pasa al siguiente (o cierra el teclado en el último). */
+  el.addEventListener('keydown', e => {
+    const t = e.target; if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT') return;
+    if (t.dataset.rap) { e.preventDefault(); return calRapAdd(t.dataset.rap); }
+    if (!t.closest('.q-cuerpo') || t.type === 'file') return;
+    e.preventDefault();
+    const xs = [...el.querySelectorAll('.q-cuerpo input:not([disabled]):not([type=file]), .q-cuerpo textarea')], n = xs[xs.indexOf(t) + 1];
+    if (n) n.focus(); else t.blur();
+  });
   el.addEventListener('change', async e => {
     const t = e.target;
-    if (t.id === 'calDias') { calFil.dias = Number(t.value); try { localStorage.setItem('casur_calidad_fil', JSON.stringify(calFil)); } catch (_) {} return pintarListaCal(); }
-    if (t.id === 'calLote' && calB && calB.fmt && LOTES[codKey(calB.cod)]) { calPrellenar(calB); calGuardarBor(); return pintarFormCal(); } // el lote trae su área y su último corte
+    if (t.id === 'calDias') { calFil.dias = Number(t.value); calGuardarFil(); return pintarListaCal(); }
+    if (t.id === 'calFilLab') { calFil.labor = t.value; calGuardarFil(); return pintarListaCal(); }
     if (t.dataset.foto !== undefined && t.files && t.files[0] && calB) {
       const i = Number(t.dataset.foto), guardada = calB.modo === 'edita' ? (calTodas().find(x => x.id === calB.id) || {}).fotos || [] : [];
       try {
@@ -543,6 +711,13 @@ function enlazarCal(el) {
     }
   });
 }
+/* Marca de «completo» de cada paso, sin redibujar el formulario. */
+function pintarPasosCal() {
+  const b = calB; if (!b) return;
+  calPasos(b).forEach((p, n) => { const bt = document.querySelector(`#tabCalidad .q-pasos button[data-paso="${n}"]`); if (!bt) return; const inf = calPasoInfo(b, p), i = bt.querySelector('i');
+    if (bt.classList.contains('ok') !== inf.ok) { bt.classList.toggle('ok', inf.ok); i.innerHTML = inf.ok ? ico('check') : String(n + 1); }
+    const s = bt.querySelector('[data-pn]'); if (s) s.textContent = inf.n; });
+}
 /* La estación que recibe su primer dato toma la ubicación GPS y su número queda marcado. */
 function calMarcarFila(el, b, sk) {
   const r = calFila(b, sk), i = b.cur[sk] || 0; if (!r) return;
@@ -552,6 +727,7 @@ function calMarcarFila(el, b, sk) {
 }
 
 /* ── Detalle de una evaluación guardada ── */
+const calFueraHtml = e => e.fuera ? `<p class="nota est-medio">${ico('alert')} Hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.</p>` : '';
 const fValTxt = (c, x, cab) => !calHay(x) ? (c.auto && cab && c.auto(cab) ? nf4(c.auto(cab)) + ' (calculado)' : '') : c.tipo === 'fecha' ? fechaCorta(x) : c.tipo ? String(x) : calNum(x) === null ? String(x) : `${nf.format(calNum(x))}${c.u ? ' ' + c.u : ''}`;
 function fCamposHtml(sec, cab) {
   if (sec.todo) {
@@ -586,7 +762,7 @@ function abrirFichaCal(e) {
   const F = FICHAS[e.fmt], R = fichaRes(e), P = fichaPar(e), segs = fichaSegs(e), cab = e.cab || {};
   abrirHoja(`${F.t} · lote ${e.cod}`, `
     <div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${R.ok} de ${R.tot} mediciones dentro de los parámetros</span>` : '<span>Sin mediciones con parámetro.</span>'}</div>
-    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv(F.resp, e.contratista)}${kv('Fiscal de calidad', e.evaluador)}${kv('Zona', e.zona)}${kv('Formato', F.cod)}${kv('Resultados informados a', e.informado)}</div>
+    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv(F.resp, e.contratista)}${kv('Fiscal de calidad', e.evaluador)}${kv('Zona', e.zona)}${kv('Formato', F.cod)}${kv('Resultados informados a', e.informado)}</div>${calFueraHtml(e)}
     <h4>Resultados</h4>${fIndsHtml(R.ind) || '<p class="vacio">Sin resultados.</p>'}
     ${e.fmt === 'fert' ? fertSalidasHtml(e) : ''}
     ${segs.length ? `<h4>Seguimientos</h4><div class="cos-lista">${segs.map(x => `<button type="button" class="cos-fila" data-segk="${x.s.k}"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>${esc(x.s.t)}</b><small>${x.hecho ? `Anotado el ${esc(fechaCorta(x.hecho.fecha))} · toque para corregir` : `Toca el ${esc(fechaCorta(x.toca))} · toque para anotarlo`}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : ''}
@@ -605,7 +781,7 @@ function abrirEvalCal(id) {
   const celda = (v, x) => { const c = calCumple(v, x); return c === null ? '<td>—</td>' : `<td class="${c ? 'ok' : 'no'}">${esc(v.tipo === 'num' ? nf.format(calNum(x)) : x)}</td>`; };
   abrirHoja(`${calNom(e)} · lote ${e.cod}`, `
     <div class="nota est-${calCls(e.res)} cal-res"><b>${e.res}: ${nf0.format(e.pct)} % de cumplimiento</b><span>${e.ok} de ${e.tot} mediciones dentro de la meta</span></div>
-    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv('Contratista, frente o cuadrilla', e.contratista)}${kv('Evaluador', e.evaluador)}${kv('Puntos de muestreo', String((e.puntos || []).length))}${kv('Zona', e.zona)}${kv('Resultados informados a', e.informado)}</div>
+    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv('Contratista, frente o cuadrilla', e.contratista)}${kv('Evaluador', e.evaluador)}${kv('Puntos de muestreo', String((e.puntos || []).length))}${kv('Zona', e.zona)}${kv('Resultados informados a', e.informado)}</div>${calFueraHtml(e)}
     <h4>Resultado por variable</h4>
     <div class="cal-vars">${pv.map(x => `<div class="${x.n ? (x.ok === x.n ? 'ok' : x.ok / x.n >= .75 ? 'medio' : 'no') : ''}"><span>${esc(x.v.t)}<small>Meta ${esc(metaTxt(x.v))}</small></span><b>${x.n ? esc(x.val) : '—'}<small>${x.n ? `${x.ok} de ${x.n} cumplen` : 'sin dato'}</small></b></div>`).join('')}</div>
     ${porPunto.length && (e.puntos || []).length ? `<h4>Puntos</h4><div class="tabla-cal"><table><thead><tr><th>Punto</th>${porPunto.map(v => `<th>${esc(v.t)}<small>${esc(v.u)}</small></th>`).join('')}</tr></thead><tbody>${e.puntos.map((p, i) => `<tr><th>${i + 1}${p.lat ? ' ' + ico('pin') : ''}</th>${porPunto.map(v => celda(v, p.v[v.k])).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
@@ -614,14 +790,43 @@ function abrirEvalCal(id) {
     ${calAccionesHtml(e)}`);
   calAccionesEnlazar(e);
 }
-/* Tarjeta del lote: últimas evaluaciones, seguimientos que tocan y botón para evaluar. */
+/* ── Calidad en la tarjeta del lote ──
+   La tira lleva a la hoja de Calidad del lote: desde ahí se evalúa (con el teléfono dentro del lote),
+   se anotan los seguimientos y se ven las evaluaciones anteriores. */
 function calidadLoteHtml(l) {
   if (!calidadOk()) return '';
-  const todas = calTodas().filter(e => e.cod === l.cod), es = todas.slice().sort(calOrden).slice(0, 3), pend = calPendientes(todas).filter(p => p.x.estado !== 'espera');
-  return `<h4>${ico('calidad')} Control de calidad</h4>
-    ${pend.length ? `<div class="cos-lista cal-lote">${pend.map(({e, x}) => `<button type="button" class="cos-fila" onclick="seguimientoCal('${esc(e.id)}','${x.s.k}')"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>${esc(x.s.t)}</b><small>${esc(calNom(e))} del ${esc(fechaCortaDM(e.fecha))}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : ''}
-    ${es.length ? `<div class="cos-lista cal-lote">${es.map(e => `<button type="button" class="cos-fila" onclick="abrirEvalCal('${esc(e.id)}')">${calPctChip(e.pct, e.res)}<span class="cos-nom"><b>${esc(calNom(e))}</b><small>${esc(fechaCorta(e.fecha))}${e.contratista ? ' · ' + esc(e.contratista) : ''}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : '<p class="pie">Sin evaluaciones de calidad en este teléfono.</p>'}
-    <button type="button" class="btn sec ancho" onclick="nuevaEvalCal('${esc(l.cod)}')">${ico('plus')} Evaluar calidad</button>`;
+  const todas = calTodas().filter(e => e.cod === l.cod), ult = todas.slice().sort(calOrden)[0], pend = calPendientes(todas).filter(p => p.x.estado !== 'espera').length, bor = calB === null ? calLeerBor() : calB;
+  const sub = bor && codKey(bor.cod) === l.cod ? calBorTit(bor) : pend ? `${pend} seguimiento${pend === 1 ? '' : 's'} por anotar` : ult ? `Última: ${calNom(ult)}${ult.pct === null || ult.pct === undefined ? '' : ' · ' + nf0.format(ult.pct) + ' %'}` : 'Evaluar una labor en este lote';
+  return `<button type="button" class="q-tira" id="calTira" onclick="abrirCalLote('${esc(l.cod)}')">${ico('calidad')}<b>Calidad</b>${calPildora(calGeo(l.cod), l.cod)}<small>${esc(sub)}</small>${ico('chevRight')}</button>`;
+}
+let _clSub = '';
+function abrirCalLote(cod) {
+  const l = LOTES[codKey(cod || '')]; if (!calidadOk() || !l) return;
+  if (calB === null) calB = calLeerBor();
+  _clSub = ''; abrirHoja(`Calidad · lote ${l.cod}`, `<div id="clCaja" data-cod="${esc(l.cod)}"></div>`, 'alta'); pintarCalLote();
+}
+function pintarCalLote() {
+  const caja = $('clCaja'), l = caja ? LOTES[codKey(caja.dataset.cod)] : null; if (!l) return;
+  const g = calGeo(l.cod), bor = calB, adm = typeof adminOk === 'function' && adminOk(), puede = g.ok || adm, T = _clSub ? calTipoDef(_clSub) : null;
+  const todas = calTodas().filter(e => e.cod === l.cod).sort(calOrden), pend = calPendientes(todas), sug = l.cos && l.cos.tipo === 'Mecánico' ? 'cosecha|mecanica' : 'cosecha|manual';
+  caja.dataset.k = g.est + '|' + g.largo;
+  caja.innerHTML = `
+    <div class="q-geo est-${g.cls}">${ico(g.ok ? 'pin' : 'lock')}<span><b>${esc(g.largo)}</b>${g.ok ? 'Puede evaluar: cada estación queda con su ubicación.' : 'Las evaluaciones se hacen dentro del lote: así cada estación queda con su ubicación.'}${adm && !g.ok ? ' Como administrador puede probar desde aquí.' : ''}</span>${g.est === 'apagado' ? '<button type="button" class="btn sec" data-gpson="1">Activar GPS</button>' : ''}</div>
+    ${bor ? `<h4>En curso</h4><div class="q-curso">${ico('rotate')}<span><b>${esc(calBorTit(bor))}</b><small>${esc(calBorSub(bor))}</small></span><button type="button" class="btn pri" id="clSeguir">Continuar</button></div><p class="pie">Termine o descarte la evaluación en curso para empezar otra.</p>`
+      : T ? `<h4>${esc(T.t)}: elija el tipo</h4><div class="q-labs q-subs">${T.subs.map(x => `<button type="button" data-tipo="${T.k}" data-sub="${x.join('|')}" class="${puede ? '' : 'off'}${x.join('|') === sug ? ' sug' : ''}"><span>${esc(calSub(x[0], x[1]).t)}</span></button>`).join('')}</div><button type="button" class="enlace" data-volver="1">Elegir otra labor</button>`
+      : `<h4>Evaluar una labor</h4><div class="q-labs">${CAL_TIPOS.map(x => `<button type="button" data-tipo="${x.k}" class="${puede ? '' : 'off'}">${ico(x.ico)}<span>${esc(x.t)}</span></button>`).join('')}</div>`}
+    ${pend.length ? `<h4>Seguimientos de este lote</h4><div class="cos-lista cal-segs">${pend.map(p => calSegFila(p, false)).join('')}</div>` : ''}
+    <h4>Evaluaciones de este lote${todas.length ? ` (${todas.length})` : ''}</h4>
+    ${todas.length ? `<div class="cos-lista">${todas.slice(0, 8).map(e => calEvalFila(e, false)).join('')}</div>${todas.length > 8 ? '<p class="pie">Las anteriores están en la pestaña Calidad.</p>' : ''}` : '<p class="vacio">Sin evaluaciones de calidad en este teléfono.</p>'}`;
+  caja.onclick = e => {
+    const t = e.target.closest('button'); if (!t || hojaRecien(e)) return;
+    if (t.dataset.gpson) { if (typeof iniciarGps === 'function') iniciarGps(false); return void setTimeout(pintarCalLote, 400); }
+    if (t.id === 'clSeguir') { calVista = 'form'; return irCalidad(); }
+    if (t.dataset.volver) { _clSub = ''; return pintarCalLote(); }
+    if (t.dataset.tipo) { const X = calTipoDef(t.dataset.tipo); if (X.subs && !t.dataset.sub) { _clSub = X.k; return pintarCalLote(); } return iniciarEvalCal(l.cod, X.k, t.dataset.sub || ''); }
+    if (t.dataset.seg) { const [id, k] = t.dataset.seg.split('|'); return seguimientoCal(id, k); }
+    if (t.dataset.id) return abrirEvalCal(t.dataset.id);
+  };
 }
 /* Las fotos de Calidad solo viven en este teléfono: el ZIP las saca junto con el Excel (fotos/fecha_lote_labor_id_n.jpg). */
 const calFotosUsadas = () => new Set(calTodas().concat(calLeerBor() || []).flatMap(e => e.fotos || []).filter(Boolean));
