@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226J';
+const APP_VERSION = 'V041226K';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -16,7 +16,7 @@ const HIST_URL = './data/produccion_historica_lote.json';
 const DATA_CACHE = 'casur-data-v1';
 /* Registro de teléfonos (Supabase): solo para que el administrador vea cuántos usan la app.
    Cada teléfono manda un aviso anónimo al abrir y cada 2 minutos con la app a la vista. La clave publicable
-   solo permite llamar a las funciones latido() y panel_dispositivos() (ver docs/supabase_dispositivos.sql). */
+   solo permite llamar a las funciones de los scripts de docs/supabase_*.sql (latido, panel, programa, errores y avisos); las tablas están cerradas. */
 const NUBE = {url: 'https://wgagfaoownpcmudgqtic.supabase.co', key: 'sb_publishable_f_WWMzBxr4tSFeQ_kRj7Dw_-NNJeKnx'};
 const nubeLista = () => !!(NUBE.url && NUBE.key);
 async function nubeRpc(fn, args, ms = 12000) {
@@ -49,7 +49,7 @@ async function latido(apertura = false) {
     if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
     if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
-    enviarErrores();
+    enviarErrores(); avisosRevisar();
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Errores en campo: se anotan en el teléfono (sin datos de lotes ni textos del técnico) y se mandan con el aviso de uso
@@ -80,6 +80,46 @@ async function enviarErrores() {
     try { localStorage.setItem(ERR_KEY, JSON.stringify(resto)); } catch (_) {}
   } catch (e) { if (/app_errores|function|PGRST202|404/i.test(e.message)) _errSinV9 = true; } // base de datos aún sin la v9: no se insiste
   finally { _errEnvio = false; }
+}
+/* ── Avisos del administrador (docs/supabase_v10_avisos.sql): llegan con el aviso de uso, cada 2 minutos con la app abierta,
+   y quedan a la vista hasta que el técnico toca «Leído». Se guardan en el teléfono para poder releerlos en Ajustes.
+   Cada uno: {id, t: texto, c: fecha de envío, l: cuándo se leyó (0 = sin leer), e: 1 si la nube ya sabe que se leyó}. ── */
+const AVISOS_KEY = 'casur_avisos';
+let _avSinV10 = false, _avOcupado = false;
+const avisosGuardados = () => { try { const x = JSON.parse(localStorage.getItem(AVISOS_KEY) || '[]'); return Array.isArray(x) ? x.filter(a => a && a.id !== undefined) : []; } catch (_) { return []; } };
+const avisosGuardar = xs => { try { localStorage.setItem(AVISOS_KEY, JSON.stringify(xs.filter(a => !a.l).concat(xs.filter(a => a.l).slice(-30)))); } catch (_) {} };
+const avisosSinLeer = () => avisosGuardados().filter(a => !a.l).sort((a, b) => String(a.c).localeCompare(String(b.c)));
+function avisoCuando(c) { const d = new Date(c); return isNaN(d) ? '' : d.toLocaleString('es-NI', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); }
+async function avisosRevisar() {
+  if (_avSinV10 || _avOcupado || !nubeLista() || !navigator.onLine) return;
+  _avOcupado = true;
+  try {
+    // Lo que se marcó leído sin internet se avisa primero, para que la nube no lo devuelva como pendiente.
+    const pend = avisosGuardados().filter(a => a.l && !a.e).map(a => a.id);
+    if (pend.length) { await nubeRpc('avisos_leido', {p_id: idDispositivo(), p_avisos: pend}, 8000); avisosGuardar(avisosGuardados().map(a => pend.includes(a.id) ? Object.assign(a, {e: 1}) : a)); }
+    const rs = await nubeRpc('avisos_leer', {p_id: idDispositivo()}, 8000) || [], ids = new Set(rs.map(r => r.id));
+    const xs = avisosGuardados().filter(a => a.l || ids.has(a.id)); // un aviso que el administrador quitó deja de mostrarse
+    let nuevos = 0;
+    rs.forEach(r => { if (!xs.some(a => a.id === r.id)) { xs.push({id: r.id, t: String(r.texto || '').slice(0, 500), c: r.creado, l: 0, e: 0}); nuevos++; } });
+    avisosGuardar(xs); pintarAviso(); if (nuevos) vibrar(250);
+  } catch (e) { if (/avisos_le|function|PGRST202|404/i.test(e.message)) _avSinV10 = true; } // base de datos aún sin la v10: no se insiste
+  finally { _avOcupado = false; }
+}
+/* La tarjeta del aviso sin leer más antiguo, arriba de la pantalla y por encima de todo lo demás. */
+function pintarAviso() {
+  const pend = avisosSinLeer(); let el = $('avisoAdm');
+  if (!pend.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('section'); el.id = 'avisoAdm'; el.className = 'aviso-adm'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Aviso del administrador'); document.body.appendChild(el); }
+  const a = pend[0];
+  if (el.dataset.id === String(a.id) && el.dataset.n === String(pend.length)) return; // el mismo aviso: no se redibuja mientras se lee
+  el.dataset.id = a.id; el.dataset.n = pend.length;
+  el.innerHTML = `<div class="aviso-cab">${ico('megafono')}<b>Aviso del administrador</b><small>${esc(avisoCuando(a.c))}${pend.length > 1 ? ` · 1 de ${pend.length}` : ''}</small></div><p>${esc(a.t)}</p><button type="button" class="btn pri ancho" id="avisoLeido">${ico('check')} Leído</button>`;
+  $('avisoLeido').onclick = () => avisoLeido(a.id);
+}
+function avisoLeido(id) {
+  avisosGuardar(avisosGuardados().map(a => a.id === id ? Object.assign(a, {l: Date.now()}) : a)); pintarAviso();
+  if (nubeLista() && navigator.onLine) nubeRpc('avisos_leido', {p_id: idDispositivo(), p_avisos: [id]}, 8000)
+    .then(() => avisosGuardar(avisosGuardados().map(a => a.id === id ? Object.assign(a, {e: 1}) : a))).catch(() => {}); // sin internet se avisa en la próxima revisión
 }
 /* ── Acceso suspendido por el administrador: se borra la copia de los datos de este teléfono y se muestra el aviso.
    Queda marcado para que, aun sin internet, la app no vuelva a abrir; al desbloquearlo se recupera sola. ── */
@@ -170,6 +210,7 @@ function pedirRegistro() {
 let _latidosOn = false;
 function iniciarLatidos() {
   if (!nubeLista() || _latidosOn) return; _latidosOn = true;
+  pintarAviso(); // un aviso sin leer sigue a la vista aunque se abra la app sin internet
   latido(true); clearInterval(_latidoT); _latidoT = setInterval(() => latido(false), 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(false); });
 }
@@ -219,7 +260,7 @@ function haversineM(lon1, lat1, lon2, lat2) {
 /* ── Iconos de línea propios (mismo trazo en todos los teléfonos; reemplazan a los emojis) ── */
 const ICONOS = {
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  chevUp: '<path d="M6 15l6-6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 10h9a4 4 0 0 1 0 8H9a3 3 0 0 1-3-3v-5z"/><path d="M19 14h2M8 18v2M14 18v2M6 20h10"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
+  chevUp: '<path d="M6 15l6-6 6 6"/>', flag: '<path d="M5 21V4m0 1h11l-2 4 2 4H5"/>', megafono: '<path d="M4 10v4h3l8 4V6l-8 4H4z"/><path d="M7 14l1 5h2.5"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 10h9a4 4 0 0 1 0 8H9a3 3 0 0 1-3-3v-5z"/><path d="M19 14h2M8 18v2M14 18v2M6 20h10"/>', chevDown: '<path d="M6 9l6 6 6-6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>',
   nav: '<path d="M20.5 3.5 3.5 10.6l7 2.9 2.9 7z"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>', starFill: '<path fill="currentColor" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',

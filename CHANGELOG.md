@@ -1,5 +1,20 @@
 # Cambios
 
+## V041226K · 05-dic-2026 · Avisos del administrador a los teléfonos
+- Panel de Usuarios: botón nuevo «Enviar aviso a los teléfonos». El aviso es de texto (hasta 300 letras) y va a quien se elija:
+  - «En línea ahora»: los teléfonos con la app abierta en los últimos 5 minutos.
+  - «Todos»: todos los teléfonos registrados.
+  - Un solo teléfono, con el botón «Enviar aviso» de su fila.
+  - «Solo este teléfono (prueba)», para ver cómo llega.
+  - Los teléfonos suspendidos no reciben avisos.
+- En el teléfono del técnico el aviso aparece en una tarjeta arriba de la pantalla, por encima de lo que esté haciendo, y se queda hasta que toca «Leído». Si hay varios, se leen uno por uno. El técnico no puede responder.
+- Llega con el aviso de uso: en menos de 2 minutos si la app está abierta; si está cerrada, al abrirla con internet. No suena con la app cerrada.
+- El panel muestra los avisos de los últimos 30 días, con cuántos teléfonos lo leyeron y a quién le falta. Cada aviso se puede quitar: quien no lo había leído deja de verlo.
+- «Leído» funciona sin internet: se avisa a la nube en la siguiente conexión.
+- Ajustes → Estado de la app → «Avisos recibidos» guarda los últimos 30 avisos leídos.
+- Script nuevo docs/supabase_v10_avisos.sql. Sin él la app funciona igual: el panel dice que falta y los teléfonos no preguntan por avisos.
+- Pruebas nuevas: envío, llegada, «Leído» sin conexión, quitar un aviso y la app sin el script.
+
 ## V041226J · 05-dic-2026 · Control de calidad con las fichas de campo de CASUR
 - Calidad trae las seis fichas de los formatos CS-CLA para digitar directo en el teléfono. Conservan la lógica del formato de papel, con un diseño pensado para el campo:
   - Siembra (for-004) y Resiembra: yemas, esquejes, yemas dañadas por causa y tapado a 0, 5 y 10 m, estación por estación. La app calcula yemas viables por metro, % de daño y cumplimiento del tapado.

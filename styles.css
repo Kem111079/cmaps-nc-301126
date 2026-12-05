@@ -1056,3 +1056,18 @@ em.chip.inter{font-style:normal;font-size:.72em;padding:1px 6px;margin-left:4px;
 .im-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.im-cols select{min-width:0;width:100%}
 .tabla.compacta.envuelve td:first-child{white-space:normal;overflow-wrap:break-word;min-width:6.5em}
 .av-semanas td:first-child small{color:var(--texto2);font-weight:600;white-space:nowrap}
+/* Aviso del administrador: tarjeta arriba de la pantalla, por encima de las hojas, hasta que se marca leído */
+.aviso-adm{position:fixed;z-index:2400;top:calc(8px + var(--sat));left:10px;right:10px;max-width:520px;margin:0 auto;background:var(--sup);color:var(--texto);border:2px solid var(--pri);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;animation:aviso .22s cubic-bezier(.2,.8,.2,1)}
+.aviso-cab{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:var(--pri)}
+.aviso-cab .ico{flex:none;width:22px;height:22px}
+.aviso-cab b{font-size:calc(15px * var(--esc))}
+.aviso-cab small{margin-left:auto;font-size:calc(12.5px * var(--esc));color:var(--texto2);font-weight:600}
+.aviso-adm p{margin:0;font-size:calc(17px * var(--esc));line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow-y:auto}
+.panel-av .fila-us{align-items:flex-start}.panel-av .fila-us i{margin-top:6px}
+.panel-av .fila-us span b{white-space:pre-wrap;overflow-wrap:anywhere}
+#avForm textarea{min-height:110px}
+#avPara button:disabled{opacity:.45}
+/* Botones de cada teléfono en el panel: en pantallas angostas el texto baja de línea en vez de salirse */
+.fila-us .us-acc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.fila-us .us-acc .us-bloq{min-width:0;white-space:normal;line-height:1.15;padding:4px 6px;text-align:left}
+.fila-us .us-acc .us-bloq span{flex:0 1 auto}

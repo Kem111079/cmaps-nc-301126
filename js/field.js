@@ -1087,8 +1087,63 @@ async function abrirPanelUsuarios(clave) {
     $('hojaBody').innerHTML = `<div class="nota est-mal">${ico('alert')} No se pudo consultar: ${esc(navigator.onLine ? e.message : 'sin internet')}.</div><button type="button" class="btn sec ancho" onclick="abrirPanelUsuarios()">${ico('rotate')} Reintentar</button>`; return;
   }
   try { localStorage.setItem(CLAVE_PANEL, clave); } catch (_) {}
-  const [hist, errs] = await Promise.all([nubeRpc('panel_aperturas', {p_clave: clave}).then(x => x || []).catch(() => []), nubeRpc('panel_errores', {p_clave: clave, p_dias: 7}).catch(() => null)]);
-  pintarPanelUsuarios(filas || [], hist, errs);
+  const [hist, errs, avisos] = await Promise.all([nubeRpc('panel_aperturas', {p_clave: clave}).then(x => x || []).catch(() => []), nubeRpc('panel_errores', {p_clave: clave, p_dias: 7}).catch(() => null), nubeRpc('panel_avisos', {p_clave: clave}).then(x => x || []).catch(() => null)]);
+  pintarPanelUsuarios(filas || [], hist, errs, avisos);
+}
+/* ── Avisos del administrador a los teléfonos (docs/supabase_v10_avisos.sql) ── */
+const AVISO_MAX = 300;
+/* Avisos enviados en los últimos 30 días, con cuántos teléfonos los leyeron. null = falta el script v10 en Supabase. */
+function htmlAvisosPanel(avisos) {
+  if (avisos === null) return `<h4>Avisos enviados</h4><p class="pie">Para enviar avisos a los teléfonos, ejecute el script <b>docs/supabase_v10_avisos.sql</b> en Supabase.</p>`;
+  if (!avisos.length) return '';
+  const hace = d => { const ms = Date.now() - new Date(d).getTime(); return ms < 3600000 ? `hace ${Math.max(1, Math.round(ms / 60000))} min` : ms < 864e5 ? `hace ${Math.round(ms / 3600000)} h` : `hace ${Math.round(ms / 864e5)} d`; };
+  return `<h4>Avisos enviados (30 días)</h4><div class="lista-lotes panel-err panel-av">${avisos.slice(0, 10).map(a => { const n = Number(a.destinatarios) || 0, l = Number(a.leidos) || 0, todos = n > 0 && l >= n;
+    return `<div class="fila-us${todos ? ' on' : ''}"><i aria-hidden="true"></i><span><b>${esc(String(a.texto || ''))}</b><small>${hace(a.creado)} · leído por ${nf0.format(l)} de ${nf0.format(n)}${!todos && a.faltan ? ` · falta: ${esc(a.faltan)}` : ''}</small></span><button type="button" class="us-bloq" data-avq="${esc(a.id)}" aria-label="Quitar este aviso">${ico('trash')}</button></div>`; }).join('')}</div>
+    ${avisos.length > 10 ? `<p class="pie">Y ${avisos.length - 10} más.</p>` : ''}`;
+}
+/* Escribir un aviso: a un teléfono (idUno), a los que están en línea o a todos. Los suspendidos y este teléfono no entran en los grupos. */
+function abrirAvisoAdmin(idUno = '') {
+  const ahora = Date.now(), validos = (_panelFilas || []).filter(f => !f.bloqueado && f.id !== idDispositivo());
+  const enLinea = validos.filter(f => ahora - new Date(f.ultima).getTime() < EN_LINEA_MS), uno = idUno ? (_panelFilas || []).find(f => f.id === idUno) : null;
+  const yo = (_panelFilas || []).find(f => f.id === idDispositivo()), grupos = {uno: uno ? [uno] : [], linea: enLinea, todos: validos, yo: yo ? [yo] : []};
+  let para = uno ? 'uno' : enLinea.length ? 'linea' : 'todos';
+  abrirHoja('Enviar aviso', `<form id="avForm" autocomplete="off">
+    <div class="campo"><span>Para</span><div class="chips-fil" id="avPara">
+      ${uno ? `<button type="button" data-p="uno">Solo ${esc(uno.tecnico || 'este teléfono')}</button>` : ''}
+      <button type="button" data-p="linea" ${enLinea.length ? '' : 'disabled'}>En línea ahora (${nf0.format(enLinea.length)})</button>
+      <button type="button" data-p="todos" ${validos.length ? '' : 'disabled'}>Todos (${nf0.format(validos.length)})</button>
+      ${yo && !uno ? '<button type="button" data-p="yo">Solo este teléfono (prueba)</button>' : ''}</div></div>
+    <label class="campo">Aviso<textarea id="avTexto" rows="4" maxlength="${AVISO_MAX}" placeholder="Ej.: Reunión hoy a las 2 p. m. en el ingenio."></textarea></label>
+    <p class="pie" id="avPie"></p>
+    <p class="campo-error" id="avErr" hidden></p>
+    <div class="acciones"><button type="submit" class="btn pri" id="avEnviar">${ico('megafono')} Enviar aviso</button><button type="button" class="btn ter" id="avCancelar">Cancelar</button></div></form>`, 'alta');
+  const pintar = () => { document.querySelectorAll('#avPara button').forEach(b => b.classList.toggle('activo', b.dataset.p === para));
+    const n = grupos[para].length, falta = AVISO_MAX - $('avTexto').value.length;
+    $('avPie').textContent = `${para === 'yo' ? 'Para ver cómo llega: aparece en este teléfono en menos de 2 minutos.' : para === 'linea' ? 'Lo ven en menos de 2 minutos, con la app abierta.' : 'Quien tenga la app abierta lo ve en menos de 2 minutos; los demás, al abrirla con internet.'} El aviso queda en su pantalla hasta que toquen «Leído». No pueden responder. Quedan ${falta} letras.`;
+    $('avEnviar').disabled = !n; };
+  document.querySelectorAll('#avPara button').forEach(b => { b.onclick = () => { para = b.dataset.p; pintar(); }; });
+  $('avTexto').oninput = pintar; $('avCancelar').onclick = () => abrirPanelUsuarios(); pintar();
+  setTimeout(() => { const t = $('avTexto'); if (t) t.focus(); }, 300);
+  $('avForm').addEventListener('submit', async e => {
+    e.preventDefault(); const texto = $('avTexto').value.trim(), ids = grupos[para].map(f => f.id), err = $('avErr');
+    if (!texto) { err.hidden = false; err.textContent = 'Escriba el aviso.'; return; }
+    if (!ids.length) return;
+    let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+    $('avEnviar').disabled = true;
+    try { const n = await nubeRpc('admin_aviso_enviar', {p_clave: clave, p_ids: ids, p_texto: texto}); toast(`Aviso enviado a ${nf0.format(n)} teléfono${n === 1 ? '' : 's'}.`, {tipo: 'bien'}); abrirPanelUsuarios(); }
+    catch (x) { $('avEnviar').disabled = false; err.hidden = false; err.textContent = 'No se pudo enviar: ' + (navigator.onLine ? x.message : 'sin internet') + (/admin_aviso|function|PGRST202/i.test(x.message) ? ' (falta ejecutar el script v10 en Supabase)' : '') + '.'; }
+  });
+}
+async function quitarAvisoAdmin(id) {
+  if (!await preguntar('¿Quitar este aviso?', 'Los teléfonos que todavía no lo leyeron dejan de verlo. Quien ya lo leyó lo conserva en sus avisos recibidos.', 'Quitar', 'Cancelar')) return;
+  let clave = ''; try { clave = localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) {}
+  try { await nubeRpc('admin_aviso_borrar', {p_clave: clave, p_aviso: Number(id)}); toast('Aviso quitado.', {tipo: 'bien'}); abrirPanelUsuarios(); }
+  catch (e) { toast('No se pudo: ' + e.message, {tipo: 'mal', ms: 8000}); }
+}
+/* Avisos que este teléfono recibió (los últimos 30 leídos y los que falten por leer), desde Ajustes. */
+function abrirAvisosRecibidos() {
+  const xs = avisosGuardados().sort((a, b) => String(b.c).localeCompare(String(a.c)));
+  abrirHoja('Avisos recibidos', xs.length ? `<div class="lista-lotes panel-err panel-av">${xs.map(a => `<div class="fila-us${a.l ? '' : ' on'}"><i aria-hidden="true"></i><span><b>${esc(a.t)}</b><small>${esc(avisoCuando(a.c))}${a.l ? '' : ' · sin leer'}</small></span></div>`).join('')}</div>` : '<p class="vacio">No ha recibido avisos del administrador.</p>');
 }
 /* Errores de la app en los teléfonos (últimos 7 días). null = falta el script v9 en Supabase. */
 function htmlErroresPanel(errs) {
@@ -1220,7 +1275,7 @@ function pedirClavePanel(error = '') {
   setTimeout(() => { const i = $('panClave'); if (i) i.focus(); }, 250);
   $('panForm').addEventListener('submit', e => { e.preventDefault(); const v = $('panClave').value.trim(); if (v) abrirPanelUsuarios(v); });
 }
-function pintarPanelUsuarios(filas, hist = [], errs = []) {
+function pintarPanelUsuarios(filas, hist = [], errs = [], avisos = []) {
   _panelFilas = filas;
   const ahora = Date.now(), t = f => new Date(f.ultima).getTime(), hoy = hoyLocal().getTime();
   const online = filas.filter(f => ahora - t(f) < EN_LINEA_MS), inst = filas.filter(f => f.instalada);
@@ -1234,14 +1289,18 @@ function pintarPanelUsuarios(filas, hist = [], errs = []) {
     <div class="cifras c4">${cifra('En línea ahora', nf0.format(online.length), online.length ? 'c-est' : '')}${cifra('Con la app instalada', nf0.format(inst.length))}${cifra('Activos hoy', nf0.format(dia.length))}${cifra('Últimos 7 días', nf0.format(sem.length), '', `<small class="kpi-d">${nf0.format(filas.length)} en total</small>`)}</div>
     <p class="pie">${nuevos.length ? `<b>${nuevos.length} nuevo${nuevos.length === 1 ? '' : 's'} hoy</b> · ` : ''}${sinNom.length ? `${sinNom.length} sin nombre · ` : ''}${bloq.length ? `${bloq.length} suspendido${bloq.length === 1 ? '' : 's'} · ` : ''}En línea = app abierta en los últimos 5 min. Versiones: ${Object.entries(porVer).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([v, n]) => `${esc(v)} (${n})`).join(' · ') || '—'}</p>
     <div class="acciones"><button type="button" class="btn sec" onclick="abrirPanelUsuarios()">${ico('rotate')} Actualizar</button><button type="button" class="btn ter" id="panXl">${ico('download')} Excel</button></div>
+    ${avisos === null ? '' : `<div class="acciones"><button type="button" class="btn pri ancho" id="panAviso">${ico('megafono')} Enviar aviso a los teléfonos</button></div>`}
+    ${htmlAvisosPanel(avisos)}
     ${histHtml}
     ${htmlErroresPanel(errs)}
     <h4>Teléfonos</h4>
-    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}${f.cosecha ? ' <small class="chip monte">Cosecha</small>' : ''}${f.calidad ? ' <small class="chip est-info">Calidad</small>' : ''}${f.coordinador ? ' <small class="chip est-medio">Coordinador</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc" data-id="${esc(f.id)}"><button type="button" class="us-bloq" data-acc="alcance">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq${f.cosecha ? ' us-on' : ''}" aria-pressed="${!!f.cosecha}" data-acc="cosecha">${ico('truck')}<span>${f.cosecha ? 'Quitar Cosecha' : 'Dar Cosecha'}</span></button><button type="button" class="us-bloq${f.calidad ? ' us-on' : ''}" aria-pressed="${!!f.calidad}" data-acc="calidad">${ico('calidad')}<span>${f.calidad ? 'Quitar Calidad' : 'Dar Calidad'}</span></button><button type="button" class="us-bloq${f.coordinador ? ' us-on' : ''}" aria-pressed="${!!f.coordinador}" data-acc="coordinador">${ico('edit')}<span>${f.coordinador ? 'Quitar Coordinador' : 'Dar Coordinador'}</span></button><button type="button" class="us-bloq" data-acc="bloquear">${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" data-acc="borrar">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
+    <div class="lista-lotes panel-us">${filas.map(f => { const on = ahora - t(f) < EN_LINEA_MS, nuevo = new Date(f.primera).getTime() >= hoy; return `<div class="fila-us${on ? ' on' : ''}${f.bloqueado ? ' bloq' : ''}"><i aria-hidden="true"></i><span><b>${esc(f.tecnico || 'Sin nombre')}${f.id === idDispositivo() ? ' <small class="chip est-bien">este teléfono</small>' : ''}${nuevo ? ' <small class="chip est-info">nuevo</small>' : ''}${f.bloqueado ? ' <small class="chip est-mal">suspendido</small>' : ''}${f.cosecha ? ' <small class="chip monte">Cosecha</small>' : ''}${f.calidad ? ' <small class="chip est-info">Calidad</small>' : ''}${f.coordinador ? ' <small class="chip est-medio">Coordinador</small>' : ''}</b><small>${f.cargo ? esc(f.cargo) + ' · ' : ''}${esc(f.plataforma || '')}${f.instalada ? ' · instalada' : ' · navegador'} · ${esc(f.version || '')} · ${f.aperturas} apertura${f.aperturas === 1 ? '' : 's'}</small>${normAlcance(f.alcance) ? `<small class="us-alc">${ico('map')} Ve solo: ${esc(textoAlcance(normAlcance(f.alcance)))}</small>` : ''}</span><em>${on ? 'en línea' : hace(ahora - t(f))}</em>${f.id === idDispositivo() ? '' : `<div class="us-acc" data-id="${esc(f.id)}">${avisos === null || f.bloqueado ? '' : `<button type="button" class="us-bloq" data-acc="aviso">${ico('megafono')}<span>Enviar aviso</span></button>`}<button type="button" class="us-bloq" data-acc="alcance">${ico('map')}<span>Qué ve</span></button><button type="button" class="us-bloq${f.cosecha ? ' us-on' : ''}" aria-pressed="${!!f.cosecha}" data-acc="cosecha">${ico('truck')}<span>${f.cosecha ? 'Quitar Cosecha' : 'Dar Cosecha'}</span></button><button type="button" class="us-bloq${f.calidad ? ' us-on' : ''}" aria-pressed="${!!f.calidad}" data-acc="calidad">${ico('calidad')}<span>${f.calidad ? 'Quitar Calidad' : 'Dar Calidad'}</span></button><button type="button" class="us-bloq${f.coordinador ? ' us-on' : ''}" aria-pressed="${!!f.coordinador}" data-acc="coordinador">${ico('edit')}<span>${f.coordinador ? 'Quitar Coordinador' : 'Dar Coordinador'}</span></button><button type="button" class="us-bloq" data-acc="bloquear">${ico(f.bloqueado ? 'unlock' : 'lock')}<span>${f.bloqueado ? 'Devolver acceso' : 'Suspender'}</span></button><button type="button" class="us-bloq" data-acc="borrar">${ico('trash')}<span>Quitar</span></button></div>`}</div>`; }).join('') || '<p class="vacio">Todavía ningún teléfono ha reportado.</p>'}</div>`;
   $('hojaBody').querySelectorAll('.us-acc[data-id] button[data-acc]').forEach(b => b.addEventListener('click', () => {
     const id = b.parentElement.dataset.id, f = filas.find(x => x.id === id); if (!f) return;
-    ({alcance: () => editarAlcance(id), cosecha: () => permisoCosecha(id, !f.cosecha), calidad: () => permisoCalidad(id, !f.calidad), coordinador: () => permisoCoordinador(id, !f.coordinador), bloquear: () => bloquearTelefono(id, !f.bloqueado), borrar: () => borrarTelefono(id)})[b.dataset.acc]();
+    ({aviso: () => abrirAvisoAdmin(id), alcance: () => editarAlcance(id), cosecha: () => permisoCosecha(id, !f.cosecha), calidad: () => permisoCalidad(id, !f.calidad), coordinador: () => permisoCoordinador(id, !f.coordinador), bloquear: () => bloquearTelefono(id, !f.bloqueado), borrar: () => borrarTelefono(id)})[b.dataset.acc]();
   }));
+  if ($('panAviso')) $('panAviso').onclick = () => abrirAvisoAdmin();
+  $('hojaBody').querySelectorAll('[data-avq]').forEach(b => { b.onclick = () => quitarAvisoAdmin(b.dataset.avq); });
   $('panXl').onclick = () => {
     const hoja = {nombre: 'Usuarios', titulo: 'Usuarios de CASUR Maps', sub: subXlsx(`${filas.length} teléfonos · ${online.length} en línea`),
       cols: [{t: 'Técnico', w: 24}, {t: 'Cargo o zona', w: 20}, {t: 'Equipo', w: 14}, {t: 'Instalada', w: 10}, {t: 'Versión', w: 11}, {t: 'Escenario', w: 11}, {t: 'Aperturas', w: 10, f: 'int'}, {t: 'Primera vez', w: 17, f: 'fh'}, {t: 'Última vez', w: 17, f: 'fh'}, {t: 'Estado', w: 12}, {t: 'Puede ver', w: 30}, {t: 'Módulo Cosecha', w: 12}, {t: 'Módulo Calidad', w: 12}, {t: 'Coordinador de cosecha', w: 12}],
@@ -1277,6 +1336,7 @@ function renderAjustes() {
         ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}
       </div>
       <div class="acciones"><button type="button" class="btn pri" onclick="actualizarApp()">${ico('download')} Buscar actualización</button><button type="button" class="btn ter" onclick="abrirNovedades()">${ico('star')} Novedades</button></div>
+      ${avisosGuardados().length ? `<div class="acciones"><button type="button" class="btn ter" onclick="abrirAvisosRecibidos()">${ico('megafono')} Avisos recibidos (${avisosGuardados().length})</button></div>` : ''}
       ${instalarEvt ? '<div class="acciones"><button type="button" class="btn sec" onclick="instalarApp()">' + ico('download') + ' Instalar en este teléfono</button></div>' : ''}`],
     pref: ['edit', 'Mis preferencias', `<label class="campo">Su nombre (aparece en hallazgos y visitas)<input id="ajTec" type="text" value="${esc(S.tecnico)}" placeholder="Nombre y apellido"></label>
       <label class="campo">Escenario de producción${sel('ajEsc', [['opt', 'Optimista (principal)'], ['est', 'Estimado']], esOpt() ? 'opt' : 'est')}</label>
@@ -1575,6 +1635,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Avisos del administrador', 'El administrador puede enviar un aviso a un teléfono, a los que están en línea o a todos. Aparece arriba de la pantalla, con la app abierta, y queda ahí hasta tocar «Leído». Los avisos leídos se pueden volver a ver en Ajustes → Estado de la app → Avisos recibidos.'],
   ['Control de calidad con las fichas de CASUR', 'Calidad ahora trae las seis fichas de campo para digitar en el teléfono: siembra, resiembra, riego por gravedad, herbicida, fertilización mecanizada y despoblación. Se llena estación por estación, con GPS, y la app hace los cálculos (yemas por metro, lámina, aforo del vertedero, dosis, despoblación). Avisa cuando toca volver al lote por germinación, efectividad o calicatas. El Excel sale con un reporte ejecutivo y una hoja de datos base.'],
   ['Reportes de cosecha más exactos', 'Cambiar la meta o la capacidad de un frente ya no cambia los días que pasaron: rige desde la fecha que elija. «Terminado» usa la fecha de la última báscula. Un frente que terminó sus lotes no aparece con programado y báscula 0. Los tiempos perdidos en un día sin corte cuentan lo que se dejó de cortar. Al importar la báscula, la app propone terminar los lotes que el frente ya dejó.'],
   ['Más liviana y más rápida', 'Los polígonos pesan la mitad y, cuando se publican datos nuevos, el teléfono baja solo los archivos que cambiaron. La vista Zafra completa abre mucho más rápido. El administrador ve en Usuarios los errores que la app tuvo en los teléfonos.'],
