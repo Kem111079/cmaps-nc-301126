@@ -809,30 +809,32 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li>Todas aparecen en <span class="ui">Calidad → Pendientes → En curso</span>, y la de cada lote en su hoja de Calidad, con <span class="ui">Continuar</span> y <span class="ui">Descartar</span>.</li>
   </ul>
   <h3>Copia de seguridad y aviso al abrir</h3>
-  <p>Además de guardarse en el teléfono, cada evaluación en curso se copia en una segunda memoria de la app. Al abrir la app, si la copia es más nueva, manda la copia. Si hay evaluaciones sin terminar, un aviso lo dice con el botón <span class="ui">Continuar</span>.</p>
-  <div class="nota aviso"><b class="t">Franja roja: «El teléfono no tiene espacio…»</b>Si la memoria del teléfono se llena, la app no lo calla: muestra una franja roja fija arriba del formulario. Lo anotado sigue en la copia de seguridad y se recupera al abrir. Libere espacio antes de seguir: exporte Excel y fotos (ZIP) y elimine evaluaciones o registros viejos de la Bitácora.</div>
+  <p>Además de guardarse en el teléfono, cada evaluación en curso se copia en una segunda memoria de la app. Al abrir la app, si la copia es más nueva, manda la copia. Si hay evaluaciones sin terminar, un aviso lo dice con el botón <span class="ui">Continuar</span>. Ese aviso espera a que se cierre cualquier otro aviso de inicio (por ejemplo «App actualizada»), para no taparlo.</p>
+  <div class="nota aviso"><b class="t">Franja roja: «El teléfono no tiene espacio…»</b>Si la memoria del teléfono se llena, la app no lo calla: muestra una franja roja fija arriba del formulario. Lo anotado sigue en la copia de seguridad y se recupera al abrir. Libere espacio antes de seguir: vacíe la papelera de Calidad o borre registros viejos de la Bitácora (exporte antes lo que necesite). Mientras falte espacio, una evaluación o una corrección que no cabe (o cuya versión anterior no cabe en la papelera) no se guarda: sigue en curso, con un aviso, y no se pierde nada. Y como lo quitado ya no cabe en la papelera, <span class="ui">Eliminar</span>, <span class="ui">Descartar</span> y <span class="ui">Quitar el seguimiento</span> ofrecen hacerlo definitivamente (eso sí libera espacio).</div>
   <ul>
     <li><b>Muestras sin «Agregar».</b> En despoblación, la muestra que se escribe y no se agrega queda guardada. Al terminar, la app pregunta si la agrega (dentro del lote); fuera del lote avisa que no entra, porque quedaría sin ubicación.</li>
-    <li><b>Calculadoras de riego.</b> Las lecturas del vertedero y del área regada quedan guardadas por estación aunque se cierre la calculadora sin tocar <span class="ui">Usar</span>.</li>
+    <li><b>Muestras corregidas sin «Guardar».</b> Si toca una muestra, escribe el valor nuevo y no toca <span class="ui">Guardar</span>, al terminar la app pregunta si guarda la corrección.</li>
+    <li><b>Calculadoras de riego.</b> Las lecturas del vertedero y del área regada quedan guardadas por estación aunque se cierre la calculadora sin tocar <span class="ui">Usar</span>. <span class="ui">Usar</span> respeta la cerca: fuera del lote no empieza una estación nueva, y dentro la ubica.</li>
+    <li><b>Dos ventanas de la app.</b> Si la app está abierta dos veces (la instalada y una pestaña del navegador), las evaluaciones en curso de una no borran las de la otra.</li>
     <li><b>Cerca cerrada.</b> Si escribe en una estación nueva estando fuera del lote, la app avisa (no borra en silencio lo escrito).</li>
     <li><b>Todo «Bueno».</b> Los botones <span class="ui">Todo «Bueno»</span> y <span class="ui">Todo «Sí»</span> solo llenan lo vacío; lo marcado con otra respuesta se deja como estaba.</li>
   </ul>
   <h3>Deshacer</h3>
-  <p>El aviso de abajo trae <span class="ui">Deshacer</span> por unos segundos después de: quitar un punto, una muestra o un producto; borrar los datos de una estación; usar Todo «Bueno»; descartar una evaluación en curso; eliminar una evaluación; quitar un seguimiento.</p>
+  <p>El aviso de abajo trae <span class="ui">Deshacer</span> por unos segundos después de: quitar un punto, una muestra o un producto; borrar los datos de una estación; usar Todo «Bueno»; descartar una evaluación en curso; eliminar una evaluación; quitar un seguimiento. Deshacer devuelve solo lo que se quitó o se borró, a su lugar: lo que se escribió después se conserva.</p>
   <h3>Papelera de Calidad</h3>
   <p>Está al final del <span class="ui">Historial</span> cuando tiene algo. Guarda 30 días, con sus fotos:</p>
   <div class="tabla"><table>
     <thead><tr><th>Qué llega</th><th>Cuándo</th><th>Al restaurar</th></tr></thead>
     <tbody>
-      <tr><td>Evaluación eliminada</td><td>Eliminar en el detalle</td><td>Vuelve al historial</td></tr>
-      <tr><td>Evaluación en curso descartada</td><td>Descartar, si tenía algo anotado</td><td>Vuelve a En curso (si su lote no tiene otra)</td></tr>
+      <tr><td>Evaluación eliminada</td><td>Eliminar en el detalle</td><td>Vuelve al historial. Si ya volvió otra versión suya, se cambian: esa pasa a la papelera</td></tr>
+      <tr><td>Evaluación en curso descartada</td><td>Descartar, si tenía algo anotado</td><td>Vuelve a En curso, si su lote no tiene otra en curso (y, si era una corrección, si su evaluación sigue en el historial)</td></tr>
       <tr><td>Seguimiento quitado</td><td>Quitar este seguimiento</td><td>Vuelve a su evaluación (si ella sigue en el historial)</td></tr>
-      <tr><td>Versión anterior</td><td>Al guardar una corrección</td><td>La evaluación vuelve a como estaba; la corregida pasa a la papelera</td></tr>
+      <tr><td>Versión anterior</td><td>Al guardar una corrección</td><td>La evaluación vuelve a esa versión, con los seguimientos de hoy; la de hoy pasa a la papelera y el registro lo anota. Si venía de corregir un seguimiento, vuelve solo ese seguimiento</td></tr>
     </tbody>
   </table></div>
   <p>Cada elemento tiene <span class="ui">Restaurar</span> y <span class="ui">Borrar</span> (definitivo). <span class="ui">Vaciar la papelera</span> borra todo. Pasados 30 días cada elemento se borra solo, con las fotos que ya no usa ninguna evaluación.</p>
   <h3>Corregir fuera del lote</h3>
-  <p>Las evaluaciones se hacen dentro del lote para que cada estación tenga sus coordenadas. Pero una equivocación se puede notar después, ya fuera. Por eso lo ya anotado se corrige en cualquier lugar; lo único que no se puede es cambiar las coordenadas.</p>
+  <p>Las evaluaciones se hacen dentro del lote para que cada estación tenga sus coordenadas. Pero una equivocación se puede notar después, ya fuera. Por eso lo ya anotado se corrige en cualquier lugar; lo único que no se puede es cambiar las coordenadas. Las estaciones de fichas viejas, guardadas sin coordenadas, también se corrigen fuera del lote y siguen sin coordenadas.</p>
   <div class="tabla"><table>
     <thead><tr><th>Qué</th><th>Dentro del lote</th><th>Fuera del lote</th></tr></thead>
     <tbody>
@@ -856,9 +858,9 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li><b>Cuándo:</b> fecha y hora.</li>
     <li><b>Quién:</b> el técnico del teléfono.</li>
     <li><b>Dónde:</b> dentro del lote, en el borde o fuera (con la distancia), o si el GPS estaba apagado o sin señal.</li>
-    <li><b>Qué cambió:</b> cada dato, antes → después (por ejemplo «Estación 3 · Yemas: 150 → 120»). Si se quitó una muestra, la cantidad de muestras.</li>
+    <li><b>Qué cambió:</b> cada dato, antes → después (por ejemplo «Estación 3 · Yemas: 150 → 120»). Si se quitó una muestra o un punto, cuál, con su valor, y la cantidad que queda. Cada muestra o punto se compara con el suyo aunque cambie de número, por ejemplo «Muestra 3 (ahora 2)».</li>
   </ul>
-  <p>El registro se ve al final del detalle y sale en el Excel: en el Reporte, como tabla, y en los Datos base, una fila por corrección. La versión anterior queda en la papelera 30 días: si la corrección fue un error, se restaura.</p>
+  <p>El registro se ve al final del detalle y sale en el Excel: en el Reporte, como tabla, y en los Datos base, una fila por corrección. La versión anterior queda en la papelera 30 días: si la corrección fue un error, se restaura, y la vuelta también queda en el registro.</p>
   <div class="ejemplo">
     <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Una muestra mal digitada, corregida desde la oficina</div>
     <div class="ej-cuerpo">
@@ -947,9 +949,9 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <dt>¿Puedo corregir las coordenadas de una estación?</dt><dd>No. Las coordenadas se toman dentro del lote con la primera medición de cada estación, punto o muestra, y no cambian ni al corregir ni al borrar sus datos. Si una estación quedó en un lugar equivocado, bórrela con sus datos y anote otra estando en el lote.</dd>
     <dt>Se cerró la app (o se apagó el teléfono) a media evaluación.</dt><dd>Vuelva a abrirla: el aviso «Tiene una evaluación de Calidad sin terminar» trae Continuar. También está en Calidad → Pendientes → En curso. Lo anotado se guarda al escribir y en una copia de seguridad.</dd>
     <dt>Borré o descarté algo por error.</dt><dd>Toque Deshacer en el aviso de abajo, si todavía se ve. Si no, abra Calidad → Historial → Papelera de Calidad y toque Restaurar (30 días).</dd>
-    <dt>Apareció una franja roja: «El teléfono no tiene espacio…».</dt><dd>La memoria del teléfono se llenó. Lo anotado está en la copia de seguridad. Exporte Excel y fotos (ZIP), elimine evaluaciones viejas o registros de la Bitácora, y siga.</dd>
+    <dt>Apareció una franja roja: «El teléfono no tiene espacio…».</dt><dd>La memoria del teléfono se llenó. Lo anotado está en la copia de seguridad. Exporte Excel y fotos (ZIP), vacíe la papelera de Calidad o borre registros viejos de la Bitácora, y siga. Si al terminar dice «No hay espacio en el teléfono para guardar…», la evaluación sigue en curso: libere espacio y vuelva a tocar «Terminar y guardar».</dd>
     <dt>El producto de herbicida que apliqué no está en la lista.</dt><dd>Escriba el nombre completo tal como se usa en campo (por ejemplo «Halofor 75 WG»). Las sugerencias son solo una ayuda: se acepta cualquier nombre, y desde entonces ese nombre también se sugiere en el teléfono.</dd>
-    <dt>Dice «En el lote … hay una evaluación sin terminar».</dt><dd>Cada lote tiene como mucho una evaluación en curso, y la app abrió esa. Termínela o descártela para empezar otra en ese lote. En otros lotes puede empezar sin problema.</dd>
+    <dt>Dice «En el lote … está en curso una evaluación (…): se abrió».</dt><dd>Cada lote tiene como mucho una evaluación en curso (nueva, corrección o seguimiento), y la app abrió esa. El aviso dice cuál es. Termínela o descártela para empezar otra cosa en ese lote. En otros lotes puede empezar sin problema. Si toca justo lo que ya estaba en curso (por ejemplo, el mismo seguimiento), se abre sin aviso.</dd>
     <dt>No me aparece un seguimiento.</dt><dd>La lista muestra cada seguimiento desde 7 días antes de que toque y hasta 30 días después de vencido. Fuera de ese rango, ábralo desde el detalle de la evaluación.</dd>
     <dt>No aparece el seguimiento a 30 días del herbicida.</dt><dd>Solo se pide si se aplicó asulox. Corrija la evaluación y responda «Sí» en «¿Se aplicó asulox?», o anote el producto Asulox con su dosis.</dd>
     <dt>¿Necesito internet?</dt><dd>No. La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado. El GPS no usa internet. Este manual también: ábralo una vez con señal (Calidad → Resumen → Manual de uso) y queda guardado en el teléfono; el PDF se descarga aparte.</dd>

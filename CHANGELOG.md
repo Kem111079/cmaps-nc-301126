@@ -4,20 +4,27 @@
 - **Fiscal de calidad**: el campo empieza vacío, con el ejemplo «Nombre Fiscal Calidad» en gris; ya no se llena con el nombre del teléfono. Es obligatorio para guardar (en cosecha y otras labores, «Evaluador»).
 - **Herbicida → Dosis**: las sugerencias de nombres son solo la lista completa de productos (Pendimentalina 50 EC, Atrazina 90 WG…) y los que ya se escribieron en el teléfono. Ya no salen los nombres cortos de la versión anterior (Pentamin, Ametrina…), que estaban repetidos.
 - **Lo anotado no se pierde**:
-  - Una evaluación en curso por lote: se puede salir de una, empezar otra en otro lote y volver a cualquiera desde Calidad → Pendientes («Continuar»). Al empezar en un lote que ya tiene una en curso, se abre esa.
+  - Una evaluación en curso por lote: se puede salir de una, empezar otra en otro lote y volver a cualquiera desde Calidad → Pendientes («Continuar»). Al empezar en un lote que ya tiene una en curso, se abre esa y el aviso dice cuál es; si es justo la que se tocó (el mismo seguimiento o la misma corrección), se abre sin aviso.
   - Todo se guarda al escribir y al salir de la app, y además en una copia de seguridad (IndexedDB): si la memoria del teléfono se llena, la app avisa con una franja fija y al abrir de nuevo recupera lo último de la copia.
-  - Al abrir la app, si hay evaluaciones sin terminar, aparece «Continuar».
+  - Al abrir la app, si hay evaluaciones sin terminar, aparece «Continuar» (después de los otros avisos de inicio, como «App actualizada», sin taparlos).
   - Despoblación: la muestra escrita sin tocar «Agregar» queda guardada; al terminar, la app pregunta si la agrega (dentro del lote) o avisa que fuera del lote no entra.
-  - Las lecturas de las calculadoras de riego (vertedero y área regada) quedan guardadas por estación.
+  - Las lecturas de las calculadoras de riego (vertedero y área regada) quedan guardadas por estación. «Usar» respeta la cerca: fuera del lote no empieza una estación nueva, y dentro la ubica.
+  - Despoblación: si se corrige una muestra y no se toca «Guardar», al terminar la app pregunta si guarda la corrección.
+  - Con la app abierta en dos ventanas (la instalada y una pestaña del navegador), las evaluaciones en curso de una ya no borran las de la otra.
   - Con la cerca del lote cerrada ya no se borra en silencio lo que se escribe en una estación nueva: la app avisa.
   - «Todo Bueno» / «Todo Sí» solo llena lo que está vacío; lo ya marcado con otra respuesta se deja como estaba.
-  - **Deshacer** al quitar un punto, una muestra o un producto, al borrar los datos de una estación, al usar «Todo Bueno», al descartar, al eliminar una evaluación o al quitar un seguimiento.
+  - **Deshacer** al quitar un punto, una muestra o un producto, al borrar los datos de una estación, al usar «Todo Bueno», al descartar (también desde la hoja del lote, que vuelve a mostrar la evaluación en curso), al eliminar una evaluación o al quitar un seguimiento. Devuelve solo lo quitado, a su lugar: lo que se escribió después se conserva.
   - **Papelera de Calidad** (Calidad → Historial): lo eliminado, lo descartado y la versión anterior de cada corrección quedan 30 días, con sus fotos, y se pueden restaurar. Después se borran solos.
+    - Restaurar nunca borra nada: si la evaluación ya está en el historial en otra versión, se cambian y la de hoy pasa a la papelera; la vuelta queda en el registro de correcciones. La versión de un seguimiento corregido devuelve solo ese seguimiento.
+    - Una corrección descartada no vuelve si su evaluación está eliminada o si ese lote ya tiene otra en curso.
+  - Con la memoria llena, una evaluación o corrección que no cabe (o cuya versión anterior no cabe en la papelera) no se guarda: sigue en curso, con un aviso claro. «Eliminar», «Descartar» y «Quitar el seguimiento» ofrecen hacerlo definitivamente, porque eso sí libera espacio.
 - **Corregir fuera del lote**:
   - Lo ya anotado se corrige en cualquier lugar: los valores de las estaciones ubicadas, los puntos de las listas (ícono de lápiz) y las muestras de despoblación (tocar la muestra). Agregar una estación, un punto o una muestra nueva sigue siendo solo dentro del lote.
   - Las coordenadas no cambian nunca: se toman dentro del lote al anotar la primera medición; «Borrar los datos» de una estación conserva su ubicación; una estación sin ubicación no la toma fuera del lote.
   - Las fotos tomadas fuera del lote se guardan sin coordenadas.
-  - **Registro de correcciones**: al guardar una corrección (de la evaluación o de un seguimiento) queda quién la hizo, cuándo, si fue dentro, en el borde o fuera del lote (con la distancia) y cada dato que cambió, antes → después. Se ve en el detalle y sale en el Reporte y en los Datos base del Excel. La versión anterior queda en la papelera.
+  - Las estaciones de fichas viejas, guardadas sin coordenadas, se corrigen fuera del lote aunque se vacíe la casilla un momento.
+  - Corregir un seguimiento hecho por el administrador como prueba no abre la cerca a otros usuarios.
+  - **Registro de correcciones**: al guardar una corrección (de la evaluación o de un seguimiento) queda quién la hizo, cuándo, si fue dentro, en el borde o fuera del lote (con la distancia) y cada dato que cambió, antes → después. Cada muestra o punto se compara con el suyo aunque otro se haya quitado («Muestra 3 (ahora 2)»), y lo quitado queda con su valor. Se ve en el detalle y sale en el Reporte (con «Antes» y «Después» completos) y en los Datos base del Excel. La versión anterior queda en la papelera.
 
 ## V041226Q · 08-dic-2026 · Herbicida: productos y dosis editables, errores de otras apps y manual
 - **Herbicida → Dosis**: los productos ya no son una lista fija. Cada producto tiene su nombre, su dosis y su unidad (L/ha, kg/ha, mL/ha o g/ha), y se pueden agregar, cambiar de nombre o quitar según lo que se aplicó ese día en campo.

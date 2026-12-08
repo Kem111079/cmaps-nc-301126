@@ -87,10 +87,10 @@ function rpCifras(filas, cs) {
   filas.push({h: 17, c: cs.map(c => xc(c.d || '', s(c, {sz: 8.5, col: XC.gris, v: 't'}), c.span))}, {h: 10, c: []});
 }
 const rpSeccion = (filas, t, nota) => { filas.push({h: 8, c: []}, {h: 21, c: [xc(t, {b: 1, sz: 12.5, col: XC.azul, bd: 'B', bdc: XC.azul, v: 'b'}, nota ? 4 : RP_N)].concat(nota ? [xc(nota, {i: 1, sz: 8.5, col: XC.gris, bd: 'B', bdc: XC.azul, h: 'r', v: 'b'}, RP_N - 4)] : [])}); };
-/* Tabla: heads [{t, span, h}] y filas de celdas [{v, span, s}] con cebra. */
+/* Tabla: heads [{t, span, h}] y filas de celdas [{v, span, s}] con cebra. alto: número o función (fila, i) → alto en puntos. */
 function rpTabla(filas, heads, rows, alto) {
   filas.push({h: 27, c: heads.map(h => xc(h.t, rpTh(h.h ? {h: h.h} : null), h.span))});
-  rows.forEach((r, i) => filas.push({h: alto || 17, c: r.map((c, k) => xc(c.v, Object.assign(rpTd(i, {h: heads[k] && heads[k].h ? heads[k].h : 'c'}), c.s || {}), c.span || (heads[k] || {}).span))}));
+  rows.forEach((r, i) => filas.push({h: typeof alto === 'function' ? alto(r, i) : alto || 17, c: r.map((c, k) => xc(c.v, Object.assign(rpTd(i, {h: heads[k] && heads[k].h ? heads[k].h : 'c'}), c.s || {}), c.span || (heads[k] || {}).span))}));
 }
 /* Pares «rótulo: valor», dos por fila. */
 function rpPares(filas, pares) {
@@ -222,9 +222,13 @@ function calInformeEval(e) {
   if (corrs.length) {
     const segT = k => ((F || {segs: []}).segs.find(s => s.k === k) || {t: 'Seguimiento'}).t, c9 = (v, x) => ({v, s: Object.assign({sz: 9, wrap: 1}, x || {})});
     rpSeccion(filas, 'Registro de correcciones', `${corrs.length} correcci${corrs.length === 1 ? 'ón' : 'ones'} · la ubicación de las estaciones no se corrige`);
-    rpTabla(filas, [{t: 'Fecha y hora', span: 2, h: 'l'}, {t: 'Corrigió', span: 2, h: 'l'}, {t: 'Dónde', span: 2, h: 'l'}, {t: 'Dato', span: 3, h: 'l'}, {t: 'Antes'}, {t: 'Después'}],
+    // Antes y después con el mismo ancho que el dato; el alto de cada fila crece con el texto más largo (nada queda cortado).
+    const cabs = [{t: 'Fecha y hora', h: 'l'}, {t: 'Corrigió', span: 2, h: 'l'}, {t: 'Dónde', span: 2, h: 'l'}, {t: 'Dato', span: 2, h: 'l'}, {t: 'Antes', span: 2, h: 'l'}, {t: 'Después', span: 2, h: 'l'}];
+    let col = 0; const anchos = cabs.map(h => { const w = RP_COLS.slice(col, col + (h.span || 1)).reduce((x, y) => x + y, 0); col += h.span || 1; return w; });
+    const alto = r => Math.min(400, Math.max(17, Math.max(...r.map((c, k) => String(c.v || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / (anchos[k] * 1.05))), 0))) * 12 + 5));
+    rpTabla(filas, cabs,
       corrs.flatMap(x => (x.cambios || []).map((c, i) => [c9(i ? '' : calCorrFecha(x.t)), c9(i ? '' : x.por || ''), c9(i ? '' : calCorrDonde(x)), c9((x.seg ? segT(x.seg) + ' · ' : '') + c.q), c9(c.de), c9(c.a, {b: 1})])
-        .concat(x.n > (x.cambios || []).length ? [[c9(''), c9(''), c9(''), c9(`… y ${x.n - x.cambios.length} cambios más`, {i: 1}), c9(''), c9('')]] : [])), 24);
+        .concat(x.n > (x.cambios || []).length ? [[c9(''), c9(''), c9(''), c9(`… y ${x.n - x.cambios.length} cambios más`, {i: 1}), c9(''), c9('')]] : [])), alto);
   }
   const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
   if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }

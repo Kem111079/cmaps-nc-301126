@@ -88,7 +88,12 @@ function calGuardarTodas(a) {
   try { localStorage.setItem(CAL_DATOS, JSON.stringify(a)); _calMemo = a.slice(); _calUlt = null; return true; }
   catch (e) { calOlvidar(); toast('No se pudo guardar en el teléfono: ' + e.message, {tipo: 'mal'}); return false; }
 }
-window.addEventListener('storage', ev => { if (ev.key === CAL_DATOS || ev.key === null) calOlvidar(); });
+window.addEventListener('storage', ev => {
+  if (ev.key === CAL_DATOS || ev.key === null) calOlvidar();
+  if ((ev.key === CAL_BORS || ev.key === null) && _calBors) { // otra ventana de la app cambió las evaluaciones en curso
+    calBorFusionar(); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); if ($('clCaja')) pintarCalLote();
+  }
+});
 const calOrden = (a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0);
 /* La última evaluación calificada de cada lote (la que colorea el mapa): una sin calificar no lo pinta de rojo. */
 function calUltimaDe(cod) {
@@ -107,7 +112,7 @@ const calHay = x => x !== '' && x !== null && x !== undefined;
    abierta en el formulario. Todo lo anotado se guarda en el teléfono al escribir (con una pausa de 0,4 s), al tocar y al
    salir de la app, y además en una copia de seguridad (IndexedDB): si la memoria de localStorage se llena o se borra,
    al abrir la app se recupera la copia más nueva. Lo que se descarta pasa a la papelera de Calidad (30 días). */
-let _calBors = null, _calBorId = null, _calBorErr = false, _calBorT0 = 0;
+let _calBors = null, _calBorId = null, _calBorErr = false, _calBorT0 = 0, _calBorLS = new Set();
 function calBorNorm(b) { // un borrador de la versión anterior no trae los campos de las fichas ni el paso
   if (!b || typeof b !== 'object' || !b.id) return null;
   if (b.modo !== 'seg' && !b.fmt && !(b.labor && b.sub)) return null; // sin labor elegida (versión anterior): ahora se empieza desde el lote
@@ -117,6 +122,7 @@ function calBorMapa() {
   if (_calBors) return _calBors;
   let m = {};
   try { const x = JSON.parse(localStorage.getItem(CAL_BORS) || 'null'); if (x && x.m && typeof x.m === 'object') { m = x.m; _calBorT0 = x.t || 0; } } catch (_) {}
+  _calBorLS = new Set(Object.keys(m));
   try { const v = JSON.parse(localStorage.getItem(CAL_BOR) || 'null'); if (v && typeof v === 'object' && v.id && !m[v.id]) m[v.id] = v; } catch (_) {} // el borrador único de versiones anteriores
   _calBors = {};
   Object.values(m).forEach(b => { const n = calBorNorm(b); if (n) _calBors[n.id] = n; });
@@ -125,10 +131,25 @@ function calBorMapa() {
 /* Todas las evaluaciones en curso, la más reciente primero (la abierta, con lo último que se escribió). */
 const calBorLista = () => { const m = calBorMapa(); if (calB && calB.id) m[calB.id] = calB; return Object.values(m).sort((a, b) => (b.mod || b.creado || 0) - (a.mod || a.creado || 0)); };
 const calBorDe = cod => calBorLista().find(b => codKey(b.cod || '') === codKey(cod || '')) || null;
+/* Otra ventana de la app (la app instalada y una pestaña del navegador) también escribe las evaluaciones en curso.
+   Antes de escribir, y cuando la otra escribe, se toma lo suyo: las que empezó o siguió allá se agregan y las que terminó
+   o descartó allá se quitan. La abierta aquí no se toca. Así ninguna borra lo de la otra. */
+function calBorFusionar() {
+  const m = _calBors; if (!m) return;
+  let x = null; try { x = JSON.parse(localStorage.getItem(CAL_BORS) || 'null'); } catch (_) {}
+  const ls = x && x.m && typeof x.m === 'object' ? x.m : {}, abierta = calB ? calB.id : null;
+  Object.entries(ls).forEach(([id, b]) => {
+    const mia = m[id];
+    if (mia ? id !== abierta && (b.mod || 0) > (mia.mod || 0) : !_calBorLS.has(id)) { const n = calBorNorm(b); if (n) m[id] = n; } // la empezó o la siguió la otra (si no está y ya estaba, se quitó aquí)
+  });
+  Object.keys(m).forEach(id => { if (!(id in ls) && _calBorLS.has(id) && id !== abierta) delete m[id]; }); // la terminó o la descartó la otra
+  _calBorLS = new Set(Object.keys(ls));
+}
 function calBorEscribir() {
+  calBorFusionar();
   const m = calBorMapa(), t = Date.now();
-  try { localStorage.setItem(CAL_BORS, JSON.stringify({t, m})); localStorage.removeItem(CAL_BOR); _calBorT0 = t; if (_calBorErr) { _calBorErr = false; calAvisoMemoria(); } }
-  catch (e) { if (!_calBorErr) { _calBorErr = true; calAvisoMemoria(); toast('El teléfono no tiene espacio para guardar la evaluación en curso: queda en la copia de seguridad. Libere espacio (exporte y borre registros viejos) antes de seguir.', {tipo: 'mal'}); } }
+  try { localStorage.setItem(CAL_BORS, JSON.stringify({t, m})); localStorage.removeItem(CAL_BOR); _calBorT0 = t; _calBorLS = new Set(Object.keys(m)); if (_calBorErr) { _calBorErr = false; calAvisoMemoria(); } }
+  catch (e) { if (!_calBorErr) { _calBorErr = true; calAvisoMemoria(); toast('El teléfono no tiene espacio para guardar la evaluación en curso: queda en la copia de seguridad. Libere espacio (vacíe la papelera de Calidad o borre registros viejos de la Bitácora) antes de seguir.', {tipo: 'mal'}); } }
   if (typeof kvSet === 'function') kvSet(CAL_BORS, {t, m}); // copia de seguridad: la más nueva de las dos manda al abrir la app
 }
 /* Guarda la evaluación abierta. Con calB en null, la que estaba abierta se quita (se guardó, se descartó o se cerró sin datos). */
@@ -432,7 +453,11 @@ const fChkHtml = (c, val) => { const v = calHay(val) ? String(val) : ''; return 
 const calAccTxt = r => r && r.acc !== undefined && r.acc !== null && r.acc !== '' ? ` · ±${r.acc} m` : '';
 const calGpsTxt = (r, lk, fuera) => r && r.lat ? `${ico('pin')} Ubicada${calAccTxt(r)}` : lk ? `${ico('lock')} Fuera del lote` : fuera ? 'Sin ubicación: se ubica dentro del lote' : calFix() ? `${ico('pin')} Se ubica al anotar` : 'Sin GPS';
 /* Una fila se puede anotar o corregir fuera del lote si ya tiene datos o ya quedó ubicada (aunque se hayan borrado sus datos). */
-const calFilaAbierta = r => !!r && (!!r.lat || filaCon(r));
+const calFilaAbierta = r => !!r && (!!r.lat || !!r._ant || filaCon(r)); // _ant: ya estaba anotada al abrir la corrección
+/* Al abrir una corrección: las estaciones ya anotadas quedan marcadas (_ant) para corregirlas fuera del lote aunque se vacíen
+   un momento; la marca no se guarda en la evaluación. */
+const calMarcarAnt = est => { Object.values(est || {}).forEach(rs => (rs || []).forEach(r => { if (r && filaCon(r)) r._ant = 1; })); return est; };
+const calSinAnt = rs => (rs || []).map(r => { const x = Object.assign({v: {}}, r || {}); delete x._ant; return x; });
 /* La ubicación de una fila solo se toma dentro del lote (o en la prueba del administrador) y nunca se cambia. */
 function calUbicarFila(b, r) { if (!r || r.lat || !filaCon(r) || calBloq(b)) return; const f = calFix(); if (f) Object.assign(r, f, {t: Date.now(), ge: calGeoDe(b).est}); }
 /* Qué falta para poder anotar, según lo que diga el GPS. */
@@ -597,7 +622,7 @@ function pintarFormCal() {
     <header class="q-cab"><div class="q-top"><button type="button" class="q-atras" id="calAtras" aria-label="Volver a Calidad. La evaluación queda en curso">${ico('chevLeft')}</button>
       <div class="q-tit"><b>${esc(seg ? calSegDef(b).t : calNom(b))}</b><span>Lote ${esc(b.cod)}${l ? ' · ' + esc(l.hac) : ''}${b.modo === 'edita' ? ' · corrección' : ''}</span></div>${calPildora(calGeoDe(b), '*')}</div>
       <nav class="q-pasos" aria-label="Pasos de la evaluación">${ps.map((x, n) => { const inf = calPasoInfo(b, x); return `<button type="button" data-paso="${n}" class="${n === i ? 'activo' : ''}${inf.ok ? ' ok' : ''}"${n === i ? ' aria-current="step"' : ''}><i>${inf.ok ? ico('check') : n + 1}</i><span>${esc(x.t)}</span>${inf.n ? `<small data-pn="${x.k}">${inf.n}</small>` : ''}</button>`; }).join('')}</nav></header>
-    <div class="q-cuerpo"><p class="nota est-mal q-memoria"${_calBorErr ? '' : ' hidden'}>${ico('alert')} <span><b>El teléfono no tiene espacio para guardar esta evaluación.</b> Lo anotado queda en la copia de seguridad, pero libere espacio (exporte y elimine evaluaciones o registros viejos de la Bitácora) antes de seguir.</span></p><datalist id="calLotes">${p.secs.some(x => (x.campos || []).some(c => c.tipo === 'lote')) ? Object.values(LOTES).filter(x => x.nPoly).map(x => `<option value="${esc(x.cod)}">${esc(x.hac)}</option>`).join('') : ''}</datalist>${cuerpo}</div>
+    <div class="q-cuerpo"><p class="nota est-mal q-memoria"${_calBorErr ? '' : ' hidden'}>${ico('alert')} <span><b>El teléfono no tiene espacio para guardar esta evaluación.</b> Lo anotado queda en la copia de seguridad, pero libere espacio antes de seguir: vacíe la papelera de Calidad o borre registros viejos de la Bitácora (exporte antes lo que necesite).</span></p><datalist id="calLotes">${p.secs.some(x => (x.campos || []).some(c => c.tipo === 'lote')) ? Object.values(LOTES).filter(x => x.nPoly).map(x => `<option value="${esc(x.cod)}">${esc(x.hac)}</option>`).join('') : ''}</datalist>${cuerpo}</div>
     <footer class="q-pie">${i > 0 || cur > 0 ? `<button type="button" class="btn ter q-ant" data-nav="-1" aria-label="Anterior">${ico('chevLeft')}</button>` : ''}
       <button type="button" class="q-pill" id="calPill" aria-label="Ver el resultado"></button>
       ${p.tipo === 'cierre' ? `<button type="button" class="btn pri" id="calFin">${ico('check')} ${seg ? 'Guardar seguimiento' : 'Terminar y guardar'}</button>` : `<button type="button" class="btn pri q-sig" data-nav="1"><span>${esc(sig)}</span>${ico('chevRight')}</button>`}</footer></div>`;
@@ -701,6 +726,31 @@ function calEtiquetas(secs) { // clave del dato → nombre que se ve en la ficha
     else (s.grupos || []).forEach(g => g.campos.forEach(c => { m[s.k + ':' + c.k] = {t: (g.pre ? g.pre + ' · ' : '') + c.t, c, sec: s}; })); });
   return m;
 }
+/* Empareja las filas de antes y de ahora (muestras o puntos) para comparar cada una con la suya: quitar una no cambia las demás.
+   Se emparejan por la hora en que se tomaron (t, no cambia al corregir); las filas sin hora (versiones viejas) se emparejan por
+   valores iguales y, entre ellas, por orden. Devuelve [[i, j], …]: i en antes, j en ahora; null si no tiene pareja. */
+function calEmparejar(xa, xn, val) {
+  const pares = [], porT = new Map(), usadas = new Set(), sa = [], sn = [];
+  xn.forEach((r, j) => { if (r.t && !porT.has(r.t)) porT.set(r.t, j); });
+  xa.forEach((r, i) => { const j = r.t ? porT.get(r.t) : undefined;
+    if (j !== undefined && !usadas.has(j)) { usadas.add(j); pares.push([i, j]); } else if (r.t) pares.push([i, null]); else sa.push(i); });
+  xn.forEach((r, j) => { if (!usadas.has(j)) { if (r.t) pares.push([null, j]); else sn.push(j); } });
+  // Sin hora: subsecuencia común más larga por valor; entre las iguales, las que cambiaron se emparejan por orden.
+  const A = sa.map(i => val(xa[i])), B = sn.map(j => val(xn[j])), L = A.map(() => new Array(B.length + 1).fill(0)).concat([new Array(B.length + 1).fill(0)]);
+  for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, ga = [], gb = [];
+  const vaciar = () => { for (let k = 0; k < Math.max(ga.length, gb.length); k++) pares.push([k < ga.length ? sa[ga[k]] : null, k < gb.length ? sn[gb[k]] : null]); ga = []; gb = []; };
+  while (i < A.length || j < B.length) {
+    if (i < A.length && j < B.length && A[i] === B[j]) { vaciar(); pares.push([sa[i], sn[j]]); i++; j++; }
+    else if (j >= B.length || (i < A.length && L[i + 1][j] >= L[i][j + 1])) ga.push(i++);
+    else gb.push(j++);
+  }
+  vaciar();
+  const pos = ([a, b]) => b !== null ? b : a - 0.5; // en el orden de ahora; las quitadas, donde estaban
+  return pares.sort((x, y) => pos(x) - pos(y));
+}
+/* «Muestra 3», o «Muestra 3 (ahora 2)» si al quitar otra cambió su número. */
+const calNumero = (uno, i, j) => i === null ? `${uno} ${j + 1}` : j === null || i === j ? `${uno} ${i + 1}` : `${uno} ${i + 1} (ahora ${j + 1})`;
 /* Diferencias entre dos versiones: [{q: 'Estación 3 · Yemas', de: '150', a: '120'}]. secs: secciones de la ficha o del seguimiento. */
 function calDiferencias(a, n, secs, labor) {
   const out = [], lab = calEtiquetas(secs), dif = (q, x, y) => { const s1 = calTxtV(x), s2 = calTxtV(y); if (s1 !== s2) out.push({q, de: s1 || '(vacío)', a: s2 || '(vacío)'}); };
@@ -716,9 +766,10 @@ function calDiferencias(a, n, secs, labor) {
   const ea = a.est || {}, en = n.est || {};
   [...new Set(Object.keys(ea).concat(Object.keys(en)))].forEach(sk => {
     const ra = ea[sk] || [], rn = en[sk] || [], sec = (secs || []).find(s => s.k === sk), uno = sec ? sec.uno : 'Fila';
-    if (sec && sec.modo === 'rapido') { // muestras rápidas: si se quitó una, se informa la cantidad (no se corre la numeración de todas)
-      const c = sec.grupos[0].campos[0], xa = ra.filter(filaCon).map(r => r.v[c.k]), xn = rn.filter(filaCon).map(r => r.v[c.k]);
-      if (xa.length !== xn.length) dif(`Cantidad de ${calVarios(uno)}`, String(xa.length), String(xn.length)); else xa.forEach((x, i) => dif(`${uno} ${i + 1} · ${c.t}`, x, xn[i]));
+    if (sec && sec.modo === 'rapido') { // muestras rápidas: cada una se empareja con la suya, aunque se haya quitado otra
+      const c = sec.grupos[0].campos[0], fa = ra.filter(filaCon), fn = rn.filter(filaCon), val = r => calTxtV(r.v[c.k]);
+      if (fa.length !== fn.length) dif(`Cantidad de ${calVarios(uno)}`, String(fa.length), String(fn.length));
+      calEmparejar(fa, fn, val).forEach(([i, j]) => dif(`${calNumero(uno, i, j)} · ${c.t}`, i === null ? '(no estaba)' : val(fa[i]), j === null ? '(se quitó)' : val(fn[j])));
       return;
     }
     for (let i = 0; i < Math.max(ra.length, rn.length); i++) {
@@ -727,16 +778,23 @@ function calDiferencias(a, n, secs, labor) {
     }
   });
   if (labor) { // listas: puntos y datos de toda la evaluación
-    const s = calSub(labor[0], labor[1]), nom = k => ((s ? s.vars : []).find(v => v.k === k) || {t: k}).t, pa = a.puntos || [], pn = n.puntos || [];
-    for (let i = 0; i < Math.max(pa.length, pn.length); i++) { const va = (pa[i] || {}).v, vn = (pn[i] || {}).v;
-      if (!va || !vn) { dif(`Punto ${i + 1}`, va ? 'con datos' : '', vn ? 'con datos' : ''); continue; }
-      [...new Set(Object.keys(va).concat(Object.keys(vn)))].forEach(k => dif(`Punto ${i + 1} · ${nom(k)}`, va[k], vn[k])); }
+    const s = calSub(labor[0], labor[1]), nom = k => ((s ? s.vars : []).find(v => v.k === k) || {t: k}).t, pa = (a.puntos || []).filter(Boolean), pn = (n.puntos || []).filter(Boolean);
+    const vals = p => Object.entries(p.v || {}).map(([k, x]) => `${nom(k)} ${calTxtV(x)}`).join(' · ') || 'sin datos';
+    if (pa.length !== pn.length) dif('Cantidad de puntos', String(pa.length), String(pn.length));
+    calEmparejar(pa, pn, p => JSON.stringify(p.v || {})).forEach(([i, j]) => {
+      if (i === null || j === null) return dif(calNumero('Punto', i, j), i === null ? '(no estaba)' : vals(pa[i]), j === null ? '(se quitó)' : vals(pn[j]));
+      const va = pa[i].v || {}, vn = pn[j].v || {};
+      [...new Set(Object.keys(va).concat(Object.keys(vn)))].forEach(k => dif(`${calNumero('Punto', i, j)} · ${nom(k)}`, va[k], vn[k]));
+    });
     const ua = a.unaVez || {}, un = n.unaVez || {}; [...new Set(Object.keys(ua).concat(Object.keys(un)))].forEach(k => dif(nom(k), ua[k], un[k]));
   }
   const fa = (a.fotos || []).filter(Boolean), fn = (n.fotos || []).filter(Boolean);
   if (JSON.stringify(fa) !== JSON.stringify(fn)) out.push({q: 'Fotos', de: `${fa.length} foto${fa.length === 1 ? '' : 's'}`, a: `${fn.length} foto${fn.length === 1 ? '' : 's'}${fa.length && fn.length ? ' (cambiadas)' : ''}`});
   return out;
 }
+/* La memoria no alcanza (para guardar, o para dejar la versión anterior en la papelera): no se guarda y sigue en curso, nada se pierde. */
+const calSinEspacio = que => toast(`No hay espacio en el teléfono para guardar ${que}: no se guardó, pero sigue en curso y no se perdió nada. Vacíe la papelera de Calidad o borre registros viejos de la Bitácora y vuelva a tocar «Terminar y guardar».`, {tipo: 'mal'});
+const calPapelQuitar = x => { if (x) calPapelGuardar(calPapel().filter(y => y.pid !== x.pid)); };
 /* Nota de la corrección: quién, cuándo, dónde y qué cambió (hasta 80 cambios, con el total). */
 function calNotaCorr(b, cambios, seg) {
   const g = calGeoDe(b), x = {t: Date.now(), por: String((typeof S !== 'undefined' && S.tecnico) || '').trim() || 'Este teléfono', geo: g.est, n: cambios.length, cambios: cambios.slice(0, 80)};
@@ -768,16 +826,17 @@ async function terminarEvalCal() {
     if (fecha < p.fecha) { toast(`La fecha del seguimiento no puede ser anterior a la de la evaluación (${fechaCorta(p.fecha)}).`, {tipo: 'mal'}); return calIrPaso(0); }
     const v = calSegVentana(p, b.k, fecha);
     if (v && v.fuera && !await preguntar('¿Guardar fuera de la ventana?', `El instructivo pide «${calSegDef(b).t}» entre el ${fechaCorta(v.desde)} y el ${fechaCorta(v.hasta)}. La fecha anotada es el ${fechaCorta(fecha)} (${v.dias} días después de la evaluación): queda marcado.`, 'Guardar así', 'Revisar la fecha')) return calIrPaso(0);
-    Object.values(b.est).forEach(rs => { for (let i = 0; i < rs.length; i++) if (!rs[i]) rs[i] = {v: {}}; });
+    const estH = Object.fromEntries(Object.entries(b.est).map(([k, rs]) => [k, calSinAnt(rs)]));
     const h0 = (p.seg || {})[b.k], previa = h0 ? calClon(p) : null; // corregir un seguimiento ya anotado: queda registrado
-    const h = Object.assign({fecha, evaluador: (b.evaluador || '').trim(), informado: (b.informado || '').trim(), cab: b.cab, est: b.est, obs: (b.obs || '').trim(), dias: v ? v.dias : null, guardado: Date.now()},
+    const h = Object.assign({fecha, evaluador: (b.evaluador || '').trim(), informado: (b.informado || '').trim(), cab: b.cab, est: estH, obs: (b.obs || '').trim(), dias: v ? v.dias : null, guardado: Date.now()},
       v && v.fuera ? {fueraVentana: true} : {}, b.libre || (h0 && h0.fuera) ? {fuera: true} : {});
     const cambios = h0 ? calDiferencias(h0, h, calSegDef(b).secs) : [];
+    const prev = previa && cambios.length ? calAPapelera('version', previa, {cod: p.cod, k: b.k, txt: `${calNom(p)} · antes de corregir «${calSegDef(b).t}»`}) : null;
+    if (previa && cambios.length && !prev) return calSinEspacio(`la corrección de «${calSegDef(b).t}» con su versión anterior`);
     p.seg = Object.assign({}, p.seg, {[b.k]: h});
     if (cambios.length) p.correcciones = (p.correcciones || []).concat([calNotaCorr(b, cambios, b.k)]);
     calCalificar(p); p.guardado = Date.now();
-    if (!calGuardarTodas(todas)) return;
-    if (previa && cambios.length) calAPapelera('version', previa, {cod: p.cod, txt: `${calNom(p)} · antes de corregir «${calSegDef(b).t}»`});
+    if (!calGuardarTodas(todas)) { calPapelQuitar(prev); return calSinEspacio(`«${calSegDef(b).t}»`); }
     return calTrasGuardar(p, `${calSegDef(b).t} ${h0 ? (cambios.length ? `corregida (${cambios.length} cambio${cambios.length === 1 ? '' : 's'})` : 'guardada sin cambios') : 'guardada'} · lote ${p.cod}: ${calResCorto(p)}.`);
   }
   const l = LOTES[codKey(b.cod)], F = FICHAS[b.fmt], s = calSub(b.labor, b.sub);
@@ -789,6 +848,7 @@ async function terminarEvalCal() {
     else if (!await preguntar('El punto que está anotando no se puede guardar', `${calGeo(b.cod).largo} Un punto solo se guarda dentro del lote, con su ubicación.`, 'Descartarlo y guardar', 'Seguir midiendo')) return;
   }
   const antes = b.modo === 'edita' ? calTodas().find(x => x.id === b.id) : null;
+  if (b.modo === 'edita' && !antes) { toast('La evaluación que está corrigiendo ya no está en el historial: restáurela desde la papelera de Calidad o descarte esta corrección.', {tipo: 'mal'}); return; }
   const comun = {id: b.id, cod: l.cod, hac: l.hac, zona: l.zona || '', fecha: b.fecha || fechaLocalTxt(new Date()), contratista: (b.contratista || '').trim(), evaluador: (b.evaluador || '').trim(), informado: (b.informado || '').trim(),
     obs: (b.obs || '').trim(), fotos: b.fotos.filter(Boolean), creado: b.creado, guardado: Date.now()};
   if (b.libre || b.fuera) comun.fuera = true;
@@ -797,7 +857,7 @@ async function terminarEvalCal() {
   if (F) {
     // Las estaciones conservan su número (los seguimientos se emparejan por número): no se compactan; solo se quitan las vacías del final.
     const est = {};
-    Object.entries(b.est).forEach(([k, rs]) => { const xs = (rs || []).map(r => r || {v: {}}); while (xs.length && !filaCon(xs[xs.length - 1])) xs.pop(); est[k] = xs; });
+    Object.entries(b.est).forEach(([k, rs]) => { const xs = calSinAnt(rs); while (xs.length && !filaCon(xs[xs.length - 1])) xs.pop(); est[k] = xs; });
     const conPar = !!(antes && antes.par);
     e = Object.assign(comun, {fmt: b.fmt, cab: Object.fromEntries(Object.entries(b.cab).filter(([, x]) => calHay(x))), est, seg: antes ? antes.seg || {} : {}, par: conPar ? antes.par : calPar(b.fmt), parSin: conPar ? antes.parSin !== false : !calParConf()},
       b.fmt === 'herbicida' ? {herbViejo: antes ? calHerbViejoDe(antes) : !!b.herbViejo} : {}); // herbViejo: formato anterior (caña de 1 surco)
@@ -831,14 +891,25 @@ async function terminarEvalCal() {
   // Corrección: lo que cambió queda registrado y la versión anterior (con sus fotos) pasa a la papelera.
   const cambios = antes ? calDiferencias(antes, e, F ? F.secs : [], F ? null : [b.labor, b.sub]) : [];
   if (cambios.length) e.correcciones = (antes.correcciones || []).concat([calNotaCorr(b, cambios)]);
+  const prev = antes && cambios.length ? calAPapelera('version', antes, {cod: e.cod, txt: `${calNom(antes)} · antes de la corrección`}) : null;
+  if (antes && cambios.length && !prev) return calSinEspacio('la corrección con su versión anterior');
   const todas = calTodas().filter(x => x.id !== e.id); todas.push(e);
-  if (!calGuardarTodas(todas)) return;
-  if (antes && cambios.length) calAPapelera('version', antes, {cod: e.cod, txt: `${calNom(antes)} · antes de la corrección`});
+  if (!calGuardarTodas(todas)) { calPapelQuitar(prev); return calSinEspacio(antes ? 'la corrección' : 'la evaluación'); }
   calTrasGuardar(e, antes ? `Corrección guardada · lote ${e.cod}: ${cambios.length ? `${cambios.length} cambio${cambios.length === 1 ? '' : 's'}` : 'sin cambios'} · ${calResCorto(e)}.` : ''); // primero se cierra la evaluación, así una foto que termine tarde ya no se pega a ella
   if (antes && !cambios.length) await calFotosSueltas(antes.fotos);
 }
 /* Muestras rápidas escritas sin tocar «Agregar»: antes de guardar se agregan (dentro del lote) o se avisa que quedan fuera. */
 async function calRapPendientes(b) {
+  const er = b.eRap, sr = er && calSec(b, er.sk), rr = er && (b.est[er.sk] || [])[er.i];
+  if (sr && rr && er.v !== undefined) { // corrección de una muestra ya agregada (se puede en cualquier lugar)
+    const c = sr.grupos[0].campos[0], v = calNum(er.v), uno = sr.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === er.sk);
+    if (v !== null && String(v) !== String(rr.v[c.k])) {
+      if (!await preguntar(`¿Guardar la corrección de la ${uno} ${er.i + 1}?`, `Escribió ${v} ${c.u} (antes ${rr.v[c.k]}) sin tocar «Guardar».`, 'Guardarla y seguir', 'Revisar')) { calIrPaso(paso); return false; }
+      const err = calRapErr(b, v); if (err) { toast(err, {tipo: 'mal'}); calIrPaso(paso); return false; }
+      rr.v[c.k] = String(v);
+    }
+    delete b.eRap; calGuardarBor();
+  }
   for (const [sk, v] of Object.entries(b.rapPend || {})) {
     const sec = calSec(b, sk), txt = String(v || '').trim(); if (!sec || !txt) continue;
     const n = (b.est[sk] || []).length + 1, c = sec.grupos[0].campos[0], uno = sec.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === sk);
@@ -855,75 +926,107 @@ async function descartarEvalCal(id) {
   const edita = b.modo === 'edita', seg = b.modo === 'seg', ya = seg && !!((calPadre(b) || {}).seg || {})[b.k], con = calBorConDatos(b);
   const enPapel = con ? ' Lo anotado queda 30 días en la papelera de Calidad.' : '';
   if (!await preguntar(ya ? '¿Descartar los cambios del seguimiento?' : seg ? '¿Descartar el seguimiento en curso?' : edita ? '¿Descartar la corrección?' : '¿Descartar la evaluación en curso?', (edita ? 'La evaluación queda como estaba guardada.' : ya ? 'El seguimiento queda como estaba guardado.' : con ? '' : 'No tiene nada anotado.') + enPapel, 'Descartar', 'Cancelar')) return;
-  const x = con ? calAPapelera('bor', b, {cod: b.cod, txt: `${calBorTit(b)} · ${calBorSub(b)}`}) : null; if (con && !x) return;
+  const x = con ? calAPapelera('bor', b, {cod: b.cod, txt: `${calBorTit(b)} · ${calBorSub(b)}`}) : null;
+  const que = edita ? 'la corrección' : seg ? (ya ? 'los cambios del seguimiento' : 'el seguimiento') : 'la evaluación en curso';
+  // La memoria está llena y no cabe en la papelera: se puede descartar definitivamente (así se libera espacio).
+  if (con && !x && !await preguntar('No cabe en la papelera', `El teléfono no tiene espacio para dejar lo anotado en la papelera de Calidad. ¿Descartar ${que} definitivamente? No se podrá recuperar.`, 'Descartar definitivamente', 'Cancelar')) return;
   if (calB && calB.id === b.id) { calB = null; _calBorId = b.id; calGuardarBor(); } else { delete calBorMapa()[b.id]; calBorEscribir(); }
-  if (!con) await calFotosSueltas(b.fotos);
+  if (!x) await calFotosSueltas(b.fotos);
   calVista = 'lista'; calTabV = ''; renderCalidad();
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
   if ($('clCaja')) pintarCalLote();
   if (x) toast(`${edita ? 'Corrección descartada' : seg ? 'Seguimiento descartado' : 'Evaluación descartada'}: quedó en la papelera de Calidad.`, {accion: 'Deshacer', alAccion: () => calPapelRestaurar(x.pid, true)});
+  else if (con) toast(`${edita ? 'Corrección descartada' : seg ? 'Seguimiento descartado' : 'Evaluación descartada'} definitivamente.`, {tipo: 'bien'});
 }
 /* Quitar un seguimiento ya guardado (se anotó por error): la evaluación se recalifica sin él y vuelve a quedar pendiente. */
 async function quitarSegCal() {
   const b = calB; if (!b || b.modo !== 'seg') return;
   const todas = calTodas(), p = todas.find(x => x.id === b.de), t = (calSegDef(b) || {t: 'el seguimiento'}).t; if (!p || !(p.seg || {})[b.k]) return;
   if (!await preguntar(`¿Quitar «${t}»?`, 'La evaluación se vuelve a calificar sin él y volverá a aparecer como pendiente. Lo anotado queda 30 días en la papelera de Calidad.', 'Quitar', 'Cancelar')) return;
-  const x = calAPapelera('seg', p.seg[b.k], {de: p.id, k: b.k, cod: p.cod, txt: `${t} · ${calNom(p)} del ${fechaCortaDM(p.fecha)}`}); if (!x) return;
+  const x = calAPapelera('seg', p.seg[b.k], {de: p.id, k: b.k, cod: p.cod, txt: `${t} · ${calNom(p)} del ${fechaCortaDM(p.fecha)}`});
+  if (!x && !await preguntar('No cabe en la papelera', `El teléfono no tiene espacio para dejar «${t}» en la papelera de Calidad. ¿Quitarlo definitivamente? No se podrá recuperar.`, 'Quitar definitivamente', 'Cancelar')) return;
   const seg = Object.assign({}, p.seg); delete seg[b.k]; p.seg = seg; calCalificar(p); p.guardado = Date.now();
-  if (!calGuardarTodas(todas)) return;
-  calTrasGuardar(p, `${t} quitada · lote ${p.cod}: ${calResCorto(p)}.`, () => calPapelRestaurar(x.pid, true));
+  if (!calGuardarTodas(todas)) { calPapelQuitar(x); return; }
+  calTrasGuardar(p, `${t} quitada${x ? '' : ' definitivamente'} · lote ${p.cod}: ${calResCorto(p)}.`, x ? () => calPapelRestaurar(x.pid, true) : null);
 }
 /* Una por lote: si el lote ya tiene una evaluación en curso (nueva, corrección o seguimiento), se abre esa. */
-function calOcupado(cod) {
+function calOcupado(cod, pide) {
   const b = calBorDe(cod); if (!b) return false;
-  toast(`En el lote ${b.cod} hay ${b.modo === 'edita' ? 'una corrección' : b.modo === 'seg' ? 'un seguimiento' : 'una evaluación'} sin terminar: termínela o descártela para empezar otra en ese lote.`);
+  if (!pide || Object.keys(pide).some(k => b[k] !== pide[k])) { // es otra cosa: se dice cuál se abrió
+    const seg = b.modo === 'seg', d = seg ? calSegDef(b) : null;
+    const que = b.modo === 'edita' ? `una corrección (${calNom(b)})` : seg ? `el seguimiento «${d ? d.t : 'Seguimiento'}»` : `una evaluación (${calNom(b)})`;
+    toast(`En el lote ${b.cod} está en curso ${que}: se abrió. ${seg ? 'Termínelo o descártelo' : 'Termínela o descártela'} para empezar otra cosa en ese lote.`);
+  }
   calAbrirBor(b.id); return true;
 }
 /* Corregir una evaluación guardada: se abre como evaluación en curso. Se corrige en cualquier lugar; las coordenadas no cambian. */
 function corregirEvalCal(id) {
-  const e = calTodas().find(x => x.id === id); if (!e || calOcupado(e.cod)) return;
+  const e = calTodas().find(x => x.id === id); if (!e || calOcupado(e.cod, {modo: 'edita', id})) return;
   const b = Object.assign({puntos: [], unaVez: {}, cab: {}, est: {}, informado: ''}, calClon(e), {modo: 'edita', tipo: e.fmt ? '' : calTipo(e), fmt: e.fmt || '', actual: {}, cur: {}, _def: [], paso: 0, fotos: [(e.fotos || [])[0] || '', (e.fotos || [])[1] || '']});
-  delete b.correcciones; delete b.mod;
+  delete b.correcciones; delete b.mod; calMarcarAnt(b.est);
   calHerbFijar(b); herbProdsAlBorrador(b); // ficha de herbicida sin migrar: rótulos del formato anterior; dosis a la lista
   calNuevoBor(b);
 }
 /* El seguimiento se anota en las mismas estaciones: también dentro del lote. Corregir uno ya anotado se puede en cualquier lugar. */
 async function seguimientoCal(id, k) {
-  const e = calTodas().find(x => x.id === id), F = e && FICHAS[e.fmt], s = F && F.segs.find(x => x.k === k); if (!s || calOcupado(e.cod)) return;
+  const e = calTodas().find(x => x.id === id), F = e && FICHAS[e.fmt], s = F && F.segs.find(x => x.k === k); if (!s || calOcupado(e.cod, {modo: 'seg', de: id, k})) return;
   const h = (e.seg || {})[k], x = h ? null : fichaSegs(e).find(y => y.s.k === k);
   if (x && x.estado === 'espera' && !await preguntar('Todavía no toca', `«${s.t}» toca el ${fechaCorta(x.toca)}; el instructivo lo pide desde el ${fechaCorta(x.desde)}. Si lo anota antes, queda marcado fuera de la ventana.`, 'Anotarlo igual', 'Cancelar')) return;
-  const per = h ? {libre: !!h.fuera} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
-  const b = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador || '' : '', informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calClon(h.est || {}) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0, creado: Date.now()};
+  // Corregir uno ya anotado no pide permiso: lo anotado se corrige en cualquier lugar, pero sin la cerca abierta (como al corregir una evaluación).
+  const per = h ? {} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
+  const b = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador || '' : '', informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calMarcarAnt(calClon(h.est || {})) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0, creado: Date.now()};
   if (per.libre) b.libre = true;
   if (e.fmt === 'herbicida') b.herbViejo = calHerbViejoDe(e); // formato anterior: el daño se cuenta en el mismo surco
   calNuevoBor(b);
 }
 /* ── Papelera: ver, restaurar y borrar ── */
 const CAL_PAPEL_TIT = {eval: 'Evaluación eliminada', seg: 'Seguimiento quitado', bor: 'Evaluación en curso descartada', version: 'Versión anterior'};
+/* Cambiar la evaluación del historial (todas[i]) por otra versión suya que estaba en la papelera (o). Nada se pierde: la de hoy pasa
+   a la papelera y el cambio queda en el registro de correcciones (quién, cuándo, dónde y qué cambió).
+   k: la versión viene de corregir ese seguimiento, así que solo vuelve ese seguimiento. Una versión vieja de la evaluación
+   vuelve con los seguimientos de hoy (esos se corrigen aparte); completa: una evaluación eliminada vuelve completa. */
+function calVolverA(todas, i, o, k, completa) {
+  const hoy = todas[i], F = FICHAS[hoy.fmt];
+  if (calBorLista().some(b => (b.modo === 'edita' && b.id === hoy.id) || b.de === hoy.id)) { toast('Esa evaluación tiene una corrección o un seguimiento en curso: termínelo o descártelo antes.', {tipo: 'mal'}); return null; }
+  let n, cambios, d;
+  if (k) {
+    d = F && F.segs.find(s => s.k === k); n = calClon(hoy); n.seg = Object.assign({}, n.seg);
+    if ((o.seg || {})[k]) n.seg[k] = calClon(o.seg[k]); else delete n.seg[k];
+    cambios = calDiferencias((hoy.seg || {})[k] || {}, n.seg[k] || {}, d ? d.secs : []);
+  } else {
+    n = calClon(o);
+    if (!completa) { if (hoy.seg) n.seg = calClon(hoy.seg); else delete n.seg; }
+    cambios = calDiferencias(hoy, n, F ? F.secs : [], F ? null : [hoy.labor, hoy.sub]);
+  }
+  const vistas = new Set(), regs = (hoy.correcciones || []).concat(o.correcciones || []).filter(c => c && !vistas.has(c.t) && vistas.add(c.t)).sort((a, b) => a.t - b.t);
+  const cuando = e => !e ? '(sin anotar)' : e.guardado || e.creado ? `la del ${calCorrFecha(e.guardado || e.creado)}` : 'la anterior';
+  n.correcciones = regs.concat([calNotaCorr({cod: hoy.cod}, [{q: k && d ? `Versión de «${d.t}»` : 'Versión', de: cuando(k ? (hoy.seg || {})[k] : hoy), a: `${cuando(k ? (o.seg || {})[k] : o)}, restaurada desde la papelera`}].concat(cambios), k || undefined)]);
+  if (F) calCalificar(n); n.guardado = Date.now();
+  if (!calAPapelera('version', hoy, Object.assign({cod: hoy.cod, txt: `${calNom(hoy)} · antes de restaurar otra versión`}, k ? {k} : {}))) return null;
+  todas[i] = n; return n;
+}
 function calPapelRestaurar(pid, deshacer) {
   const a = calPapel(), x = a.find(y => y.pid === pid); if (!x) { toast('Ya no está en la papelera.'); return false; }
   const todas = calTodas(), o = calClon(x.obj), quitar = () => calPapelGuardar(calPapel().filter(y => y.pid !== pid));
-  if (x.tipo === 'eval') {
-    if (todas.some(e => e.id === o.id)) { toast('Esa evaluación ya está en el historial.'); quitar(); return false; }
-    todas.push(o); if (!calGuardarTodas(todas)) return false;
-  } else if (x.tipo === 'version') {
+  if (x.tipo === 'eval' || x.tipo === 'version') {
+    // Si esa evaluación ya está en el historial (otra versión), se cambia: la de hoy pasa a la papelera y el cambio queda en el registro.
     const i = todas.findIndex(e => e.id === o.id);
-    if (i >= 0) { if (calBorLista().some(b => (b.modo === 'edita' && b.id === o.id) || b.de === o.id)) { toast('Esa evaluación tiene una corrección o un seguimiento en curso: termínelo o descártelo antes.', {tipo: 'mal'}); return false; }
-      const hoy = todas[i]; if (!calAPapelera('version', hoy, {cod: hoy.cod, txt: `${calNom(hoy)} · antes de volver a la versión anterior`})) return false; todas[i] = o; }
-    else todas.push(o);
+    if (i < 0) todas.push(o); else if (!calVolverA(todas, i, o, x.tipo === 'version' ? x.k : null, x.tipo === 'eval')) return false;
     if (!calGuardarTodas(todas)) return false;
   } else if (x.tipo === 'seg') {
     const p = todas.find(e => e.id === x.de); if (!p) { toast('Su evaluación ya no está en el historial: restáurela primero desde la papelera.', {tipo: 'mal'}); return false; }
     if ((p.seg || {})[x.k]) { toast('Esa evaluación ya tiene ese seguimiento anotado: quítelo antes para restaurar este.', {tipo: 'mal'}); return false; }
     p.seg = Object.assign({}, p.seg, {[x.k]: o}); calCalificar(p); p.guardado = Date.now(); if (!calGuardarTodas(todas)) return false;
   } else if (x.tipo === 'bor') {
-    const otra = calBorDe(o.cod); if (otra && otra.id !== o.id) { toast(`El lote ${o.cod} ya tiene una evaluación sin terminar: termínela o descártela antes.`, {tipo: 'mal'}); return false; }
+    const otra = calBorDe(o.cod) || calBorVivo(o.id); if (otra) { toast(`El lote ${o.cod} ya tiene ${otra.modo === 'edita' ? 'una corrección' : otra.modo === 'seg' ? 'un seguimiento' : 'una evaluación'} sin terminar: termínela o descártela antes.`, {tipo: 'mal'}); return false; }
     if (o.modo === 'seg' && !todas.some(e => e.id === o.de)) { toast('La evaluación de ese seguimiento ya no está en el historial: restáurela primero.', {tipo: 'mal'}); return false; }
+    if (o.modo === 'edita' && !todas.some(e => e.id === o.id)) { toast('La evaluación de esa corrección ya no está en el historial: restáurela primero.', {tipo: 'mal'}); return false; }
     const n = calBorNorm(o); if (!n) return false; calBorMapa()[n.id] = n; calBorEscribir();
   }
   quitar(); calRepintarCapa(); if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
   if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal();
   if ($('papelCaja')) pintarPapelCal();
+  if ($('clCaja')) pintarCalLote();
   toast(deshacer ? 'Listo: se deshizo.' : `${CAL_PAPEL_TIT[x.tipo] || 'Elemento'} restaurad${x.tipo === 'seg' ? 'o' : 'a'}.`, {tipo: 'bien'});
   return true;
 }
@@ -950,15 +1053,27 @@ async function calAlAbrir() {
   if (!calidadOk()) return;
   const xs = calBorLista(); if (!xs.length || calB) return;
   if (typeof _borradorAviso !== 'undefined' && _borradorAviso) return; // ya hay un aviso de la Bitácora: Calidad lo muestra en «Pendientes»
+  calTrasAvisos(() => {
+  const xs = calBorLista(); if (!xs.length || calB) return; // al cerrarse el otro aviso pudo haber abierto ya la evaluación
   const b = xs[0];
   toast(xs.length === 1 ? `Tiene ${b.modo === 'edita' ? 'una corrección' : b.modo === 'seg' ? 'un seguimiento' : 'una evaluación'} de Calidad sin terminar en el lote ${b.cod}.` : `Tiene ${xs.length} evaluaciones de Calidad sin terminar.`,
     {accion: 'Continuar', fijo: true, clave: 'calBor', alAccion: () => { if (xs.length === 1) calAbrirBor(b.id); else { calTabV = 'pend'; calVista = 'lista'; irCalidad(); } }});
+  });
+}
+/* Muestra un aviso cuando no hay otro a la vista (se ve uno a la vez): así no tapa «App actualizada» ni los demás avisos de inicio. */
+function calTrasAvisos(fn) {
+  const box = $('toasts'), hay = () => !!box && [...box.children].some(t => t.classList.contains('toast') && !t.classList.contains('fijo')); // los de progreso (descargas) no cuentan
+  if (!hay()) return fn();
+  const o = new MutationObserver(() => { if (!hay()) { o.disconnect(); fn(); } }); o.observe(box, {childList: true});
+  setTimeout(() => o.disconnect(), 120000); // si los avisos siguen más de 2 minutos, queda solo en «Pendientes»
 }
 
 /* ── Calculadoras del formulario de riego: aforo con vertedero y área regada ── */
 const _util = {L: 60, dist: ''};
 function abrirUtilCal(util, k, s) {
-  const b = calB, usar = v => { calFila(b, s.slice(2), true).v[k] = String(calRed(v)); calGuardarBor(); cerrarHoja(); pintarFormCal(); };
+  const b = calB, sk = String(s).slice(2), usar = v => {
+    if (calBloq(b) && !calFilaAbierta(calFila(b, sk))) { cerrarHoja(); calAvisoBloq(b); return; } // fuera del lote no se empieza una estación nueva
+    const r = calFila(b, sk, true); r.v[k] = String(calRed(v)); calUbicarFila(b, r); calGuardarBor(); cerrarHoja(); pintarFormCal(); };
   // Las lecturas que se escriben en la calculadora quedan en la evaluación en curso (por estación): si se cierra, no se pierden.
   const clave = `${util}|${s}|${(b.cur || {})[String(s).slice(2)] || 0}|${k}`, mem = (b._util || {})[clave] || {};
   const recordar = () => { const o = {}; document.querySelectorAll('#hojaBody input[id^="u"]').forEach(i => { if (i.value.trim()) o[i.id] = i.value.trim(); }); b._util = Object.assign({}, b._util, {[clave]: o}); calGuardarBorLuego(); };
@@ -1153,13 +1268,16 @@ function calRapGuardar(sk) {
   const antes = rows[i].v[c.k]; rows[i].v[c.k] = String(v); delete b.eRap; calGuardarBor(); pintarFormCal();
   toast(String(antes) === String(v) ? `${sec.uno} ${i + 1} sin cambios.` : `${sec.uno} ${i + 1}: ${antes} → ${v} ${c.u}.`, {tipo: 'bien'});
 }
-/* Deshacer en el formulario: vuelve el borrador a como estaba (si sigue abierto el mismo). */
-function calDeshacerA(foto, msg) {
-  return () => { const b = calBorVivo(foto.id); if (!b) { toast('Esa evaluación ya no está en curso.'); return; }
-    Object.keys(b).forEach(k => { delete b[k]; }); Object.assign(b, calClon(foto));
-    if (b === calB) { calGuardarBor(); if (calVista === 'form' && document.body.dataset.tab === 'calidad') pintarFormCal(); } else calBorEscribir();
-    toast(msg || 'Listo: se deshizo.', {tipo: 'bien'}); };
+/* Deshacer en el formulario: deshace solo esa operación (vuelve el punto, la muestra o el producto a su lugar, o los datos
+   de la estación), sin tocar lo que se escribió o las fotos que llegaron después. */
+function calDeshacerOp(id, fn) {
+  return () => { const b = calBorVivo(id); if (!b) { toast('Esa evaluación ya no está en curso.'); return; }
+    fn(b);
+    if (b === calB) { calGuardarBor(); if (calVista === 'form' && document.body.dataset.tab === 'calidad') { pintarFormCal(); pintarPasosCal(); } } else calBorEscribir();
+    toast('Listo: se deshizo.', {tipo: 'bien'}); };
 }
+/* Vuelve a poner una fila quitada en su lugar (si no volvió ya: misma hora de toma). */
+const calMeter = (xs, i, x) => { if (x.t && xs.some(y => y && y.t === x.t)) return; xs.splice(Math.min(i, xs.length), 0, x); };
 const calGuardarFil = () => { try { localStorage.setItem('casur_calidad_fil', JSON.stringify(calFil)); } catch (_) {} };
 function enlazarCal(el) {
   el.addEventListener('click', async e => {
@@ -1183,45 +1301,48 @@ function enlazarCal(el) {
     if (t.dataset.paso !== undefined) { calSalirPaso(); return calIrPaso(Number(t.dataset.paso)); }
     if (t.id === 'calPill') { calSalirPaso(); return calIrPaso(99); }
     if (t.id === 'calPtGuardar') { if (guardarPuntoCal()) { pintarFormCal(); const h = el.querySelector('.cal-act'); if (h) h.scrollIntoView({block: 'center'}); toast(`Punto ${b.puntos.length} guardado.`, {tipo: 'bien'}); } return; }
-    if (t.dataset.quitar !== undefined) { const i = Number(t.dataset.quitar), foto = calClon(b);
-      if (await preguntar(`¿Quitar el punto ${i + 1}?`, b.puntos[i] && b.puntos[i].lat ? 'Se quitan sus mediciones y su ubicación.' : '', 'Quitar', 'Cancelar')) { b.puntos.splice(i, 1); delete b.ePt; calGuardarBor(); pintarFormCal(); toast(`Punto ${i + 1} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)}); } return; }
-    if (t.dataset.editpt !== undefined) { b.ePt = Number(t.dataset.editpt); calGuardarBor(); pintarFormCal(); const c = el.querySelector('.f-edita'); if (c) c.scrollIntoView({block: 'center'}); return; }
+    if (t.dataset.quitar !== undefined) { const i = Number(t.dataset.quitar);
+      if (await preguntar(`¿Quitar el punto ${i + 1}?`, b.puntos[i] && b.puntos[i].lat ? 'Se quitan sus mediciones y su ubicación.' : '', 'Quitar', 'Cancelar')) { const [x] = b.puntos.splice(i, 1); delete b.ePt; delete b.ePtV; calGuardarBor(); pintarFormCal();
+        if (x) toast(`Punto ${i + 1} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => calMeter(y.puntos, i, x))}); } return; }
+    if (t.dataset.editpt !== undefined) { b.ePt = Number(t.dataset.editpt); b.ePtV = calClon((b.puntos[b.ePt] || {}).v || {}); calGuardarBor(); pintarFormCal(); const c = el.querySelector('.f-edita'); if (c) c.scrollIntoView({block: 'center'}); return; }
     if (t.id === 'calPtListo') { const i = b.ePt, p = b.puntos[i];
-      if (p && !Object.values(p.v || {}).some(calHay)) { const foto = calClon(b);
+      if (p && !Object.values(p.v || {}).some(calHay)) { const x = calClon(Object.assign({}, p, {v: b.ePtV || p.v})); // Deshacer lo devuelve con lo que tenía antes de corregirlo
         if (!await preguntar(`El punto ${i + 1} quedó sin mediciones`, '¿Quitarlo de la evaluación?', 'Quitarlo', 'Seguir corrigiendo')) return;
-        b.puntos.splice(i, 1); delete b.ePt; calGuardarBor(); pintarFormCal(); toast(`Punto ${i + 1} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)}); return; }
-      delete b.ePt; calGuardarBor(); pintarFormCal(); if (p) toast(`Punto ${i + 1} corregido.`, {tipo: 'bien'}); return; }
+        b.puntos.splice(i, 1); delete b.ePt; delete b.ePtV; calGuardarBor(); pintarFormCal(); toast(`Punto ${i + 1} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => calMeter(y.puntos, i, x))}); return; }
+      delete b.ePt; delete b.ePtV; calGuardarBor(); pintarFormCal(); if (p) toast(`Punto ${i + 1} corregido.`, {tipo: 'bien'}); return; }
     if (t.id === 'calFin') return terminarEvalCal();
     if (t.id === 'calDesc') return descartarEvalCal();
     if (t.id === 'calSegQuitar') return quitarSegCal();
     if (t.dataset.ir !== undefined) return calIrEst(t.dataset.sec, Number(t.dataset.ir)); // otra estación: la que se deja queda con su GPS
     if (t.dataset.limpiar) { const sk = t.dataset.limpiar, sec = calSec(b, sk), i = b.cur[sk] || 0;
-      const r = b.est[sk][i] || {}, foto = calClon(b);
+      const r = b.est[sk][i] || {}, antes = calClon(r);
       if (await preguntar(`¿Borrar los datos de la ${sec.uno.toLowerCase()} ${i + 1}?`, r.lat ? 'Su ubicación se conserva: es la que se tomó en el lote.' : '', 'Borrar', 'Cancelar')) {
         // La ubicación es la que se tomó en el lote: borrar los datos no la cambia.
-        b.est[sk][i] = Object.assign({v: {}}, ...['lat', 'lng', 'acc', 't', 'ge'].filter(k => r[k] !== undefined).map(k => ({[k]: r[k]})));
-        calGuardarBor(); pintarFormCal(); toast(`Datos de la ${sec.uno.toLowerCase()} ${i + 1} borrados.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)}); } return; }
+        b.est[sk][i] = Object.assign({v: {}}, ...['lat', 'lng', 'acc', 't', 'ge', '_ant'].filter(k => r[k] !== undefined).map(k => ({[k]: r[k]})));
+        calGuardarBor(); pintarFormCal(); toast(`Datos de la ${sec.uno.toLowerCase()} ${i + 1} borrados.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => { const rs = y.est[sk] || (y.est[sk] = []); rs[i] = Object.assign({}, antes, {v: Object.assign({}, antes.v, (rs[i] || {}).v)}); })}); } return; }
     if (t.dataset.todo) { // solo llena lo que está vacío: lo ya marcado no se pisa
-      const sec = calSec(b, t.dataset.todo), foto = calClon(b), otros = sec.campos.filter(c => calHay(b.cab[c.k]) && b.cab[c.k] !== sec.todo);
-      let n = 0; sec.campos.forEach(c => { if (!calHay(b.cab[c.k])) { b.cab[c.k] = sec.todo; n++; } }); calGuardarBor(); pintarFormCal();
-      if (n || otros.length) toast(`${n} marcado${n === 1 ? '' : 's'} «${sec.todo}»${otros.length ? `; ${otros.length} con otra respuesta se dejaron como estaban` : ''}.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)});
+      const sec = calSec(b, t.dataset.todo), otros = sec.campos.filter(c => calHay(b.cab[c.k]) && b.cab[c.k] !== sec.todo), puestos = [];
+      sec.campos.forEach(c => { if (!calHay(b.cab[c.k])) { b.cab[c.k] = sec.todo; puestos.push(c.k); } }); const n = puestos.length; calGuardarBor(); pintarFormCal();
+      const des = calDeshacerOp(b.id, y => puestos.forEach(k => { if (y.cab[k] === sec.todo) delete y.cab[k]; })); // los que se cambiaron después se dejan
+      if (n || otros.length) toast(`${n} marcado${n === 1 ? '' : 's'} «${sec.todo}»${otros.length ? `; ${otros.length} con otra respuesta se dejaron como estaban` : ''}.`, n ? {accion: 'Deshacer', alAccion: des} : {});
       return; }
     if (t.dataset.util) return abrirUtilCal(t.dataset.util, t.dataset.f, t.dataset.s);
     if (t.dataset.prodadd) { b.cab.prods = herbFilas(b).concat([{n: '', d: '', u: ''}]); calGuardarBor(); pintarFormCal();
       const xs = document.querySelectorAll('#tabCalidad input[data-pk="n"]'); if (xs.length) xs[xs.length - 1].focus(); return; }
     if (t.dataset.prodx !== undefined) { const i = Number(t.dataset.prodx), xs = herbFilas(b).slice(), p = xs[i] || {};
-      const con = (p.n || '').trim() || calHay(p.d), foto = calClon(b);
+      const con = (p.n || '').trim() || calHay(p.d), quitado = calClon(p);
       if (con && !await preguntar(`¿Quitar ${(p.n || '').trim() || `el producto ${i + 1}`}?`, '', 'Quitar', 'Cancelar')) return;
       xs.splice(i, 1); b.cab.prods = xs; calGuardarBor(); pintarFormCal(); pintarPasosCal();
-      if (con) toast(`${(p.n || '').trim() || 'Producto'} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)}); return; }
+      if (con) toast(`${(p.n || '').trim() || 'Producto'} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => { const ps = herbFilas(y).slice(); ps.splice(Math.min(i, ps.length), 0, quitado); y.cab.prods = ps; })}); return; }
     if (t.dataset.rapadd) return calRapAdd(t.dataset.rapadd);
     if (t.dataset.rapsel !== undefined) { const i = Number(t.dataset.rapsel), sk = t.dataset.sec; b.eRap = b.eRap && b.eRap.sk === sk && b.eRap.i === i ? null : {sk, i}; if (!b.eRap) delete b.eRap; calGuardarBor(); pintarFormCal();
       const x = el.querySelector(`input[data-rapedit="${sk}"]`); if (x) { x.focus({preventScroll: true}); x.select(); } return; }
     if (t.dataset.rapsave) return calRapGuardar(t.dataset.rapsave);
     if (t.dataset.rapcancel) { delete b.eRap; calGuardarBor(); return pintarFormCal(); }
-    if (t.dataset.rapx !== undefined) { const sk = t.dataset.sec, i = Number(t.dataset.rapx), sec = calSec(b, sk), c = sec.grupos[0].campos[0], foto = calClon(b); if (!(b.est[sk] || [])[i]) return;
+    if (t.dataset.rapx !== undefined) { const sk = t.dataset.sec, i = Number(t.dataset.rapx), sec = calSec(b, sk), c = sec.grupos[0].campos[0]; if (!(b.est[sk] || [])[i]) return;
       if (await preguntar(`¿Quitar la ${sec.uno.toLowerCase()} ${i + 1}?`, `Tiene ${b.est[sk][i].v[c.k]} ${c.u} vacíos. Las que siguen cambian de número.`, 'Quitar', 'Cancelar')) {
-        b.est[sk].splice(i, 1); delete b.eRap; calGuardarBor(); pintarFormCal(); toast(`${sec.uno} ${i + 1} quitada.`, {accion: 'Deshacer', alAccion: calDeshacerA(foto)}); } return; }
+        const [x] = b.est[sk].splice(i, 1); delete b.eRap; calGuardarBor(); pintarFormCal();
+        toast(`${sec.uno} ${i + 1} quitada.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => calMeter(y.est[sk] || (y.est[sk] = []), i, x))}); } return; }
     const op = t.closest('.f-op');
     if (op) { // opción de una ficha: tocar la elegida la quita
       const s = op.dataset.s, k = op.dataset.f;
@@ -1363,8 +1484,14 @@ function calAccionesEnlazar(e) {
     const bor = calBorLista().find(b => (b.modo === 'edita' && b.id === e.id) || b.de === e.id);
     if (bor) { toast(`Esta evaluación tiene ${bor.modo === 'edita' ? 'una corrección' : 'un seguimiento'} en curso: termínelo o descártelo antes de eliminarla.`, {tipo: 'mal'}); return; }
     if (!await preguntar('¿Eliminar esta evaluación?', `Sale del historial, con sus seguimientos y fotos, y queda ${CAL_PAPEL_DIAS} días en la papelera de Calidad, donde se puede restaurar.`, 'Eliminar', 'Cancelar')) return;
-    const x = calAPapelera('eval', e, {cod: e.cod, txt: `${calNom(e)} del ${fechaCortaDM(e.fecha)} · lote ${e.cod}`}); if (!x) return;
-    if (!calGuardarTodas(calTodas().filter(y => y.id !== e.id))) { calPapelGuardar(calPapel().filter(y => y.pid !== x.pid)); return; }
+    const x = calAPapelera('eval', e, {cod: e.cod, txt: `${calNom(e)} del ${fechaCortaDM(e.fecha)} · lote ${e.cod}`});
+    if (!x) { // la memoria está llena: no cabe en la papelera
+      if (!await preguntar('No cabe en la papelera', 'El teléfono no tiene espacio para dejar la evaluación en la papelera de Calidad. ¿Eliminarla definitivamente, con sus seguimientos y fotos? Si la necesita, descargue antes su Excel.', 'Eliminar definitivamente', 'Cancelar')) return;
+      if (!calGuardarTodas(calTodas().filter(y => y.id !== e.id))) return;
+      await calFotosSueltas(e.fotos); cerrarHoja(); renderCalidad(); calRepintarCapa(); if (typeof selCod !== 'undefined' && selCod) renderCard();
+      return toast('Evaluación eliminada definitivamente.', {tipo: 'bien'});
+    }
+    if (!calGuardarTodas(calTodas().filter(y => y.id !== e.id))) { calPapelQuitar(x); return; }
     cerrarHoja(); renderCalidad(); calRepintarCapa(); if (typeof selCod !== 'undefined' && selCod) renderCard();
     toast('Evaluación eliminada: quedó en la papelera de Calidad.', {accion: 'Deshacer', alAccion: () => calPapelRestaurar(x.pid, true)});
   };
