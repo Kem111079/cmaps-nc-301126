@@ -16,10 +16,11 @@
 - **Excel**: «X de Y parámetros cumplen», parámetros confirmados o sin confirmar, lámina y totales por muestra, total de salidas, efectividad por tipo de maleza, datos de cada seguimiento con su fecha y su fiscal, todos los seguimientos por hacer y la firma del responsable de la labor. El Excel solo no marca como exportado si hay fotos: para eso está el ZIP.
 - Más rápido: las evaluaciones se leen una vez, la hoja del lote no se redibuja con cada lectura del GPS y el ZIP lee solo las fotos que necesita. En pantallas de 320 px el formulario deja más espacio para anotar.
 - Revisión final:
-  - Si otro teléfono confirmó parámetros más nuevos mientras estos esperaban señal, los de internet no se pisan: el teléfono baja esos y avisa al administrador.
-  - Una casilla con solo espacios ya no cuenta como 0, y un número negativo no se toma como dato.
-  - Las fichas de herbicida guardadas antes de la pregunta de asulox conservan su revisión de 30 días y su conteo de caña.
-  - En el resumen por labor, la 1.ª y la 2.ª evaluación de despoblación son filas distintas. En la hoja de datos base, los resultados de un seguimiento llevan la fecha y el fiscal del seguimiento, no los de la evaluación.
+  - Si otro teléfono confirmó parámetros más nuevos mientras estos esperaban señal, los de internet no se pisan: el teléfono baja esos, recalifica con ellos las fichas que había calificado con los que no se subieron y avisa al administrador.
+  - Si se corta la señal justo después de subir los parámetros, el reintento ya no se confunde con un cambio de otro teléfono. Si la clave del panel cambió, la app la vuelve a pedir. Al cerrar la sesión de administrador, los parámetros que no se subieron siguen marcados como pendientes.
+  - Una casilla con solo espacios ya no cuenta como 0, y un número negativo no se toma como dato (también en cosecha y otras labores ya guardadas, que se recalifican una vez). En el Excel, un negativo queda con «No cumple» en vez de perderse.
+  - Las fichas de herbicida guardadas antes de la pregunta de asulox conservan su revisión de 30 días y su conteo de caña de 1 surco; sus casillas lo dicen, para contar el daño en el mismo surco.
+  - En el resumen por labor y en los indicadores clave del Excel, la 1.ª y la 2.ª evaluación de despoblación son filas distintas. En la hoja de datos base, los resultados de un seguimiento llevan la fecha y el fiscal del seguimiento, no los de la evaluación.
 
 ## V041226O · 05-dic-2026 · Leyenda en una sola fila y panel de Usuarios compacto
 - En la leyenda, las capas rápidas van siempre en una sola fila: Zona y TCH con su nombre; Renovación (flecha circular) y Programa de cosecha (calendario) como iconos. Al final, a la derecha, queda el icono de capas, que abre la lista completa.

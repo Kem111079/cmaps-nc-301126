@@ -220,6 +220,8 @@ function calcDespob(e, P) {
 /* ── Definición de las fichas: qué se anota en cada una ── */
 const cSuelo = {k: 'suelo', t: 'Tipo de suelo', tipo: 'opc', ops: ['Liviano', 'Franco', 'Pesado']};
 const cNum = (k, t, u, x) => Object.assign({k, t, u: u || ''}, x || {});
+/* Rótulo de un campo en tablas e informes: las fichas de herbicida del formato anterior contaron la caña en 1 surco. */
+const fTit = (c, e) => (e && e.herbViejo && c.tViejo) || c.tc || c.t;
 const gSiembra = re => [
   {t: 'Yemas y esquejes', campos: [cNum('yemas', 'Yemas totales'), cNum('esq', 'Esquejes')].concat(re ? [cNum('dist', 'Distancia resembrada', 'm')] : [])},
   {t: 'Yemas dañadas, por tipo de daño', pre: 'Dañadas', cls: 'c3', campos: DANOS.map(([k, t]) => cNum(k, t))},
@@ -272,10 +274,11 @@ const FICHAS = {
       {k: 'dos', tipo: 'campos', t: 'Dosis por hectárea', c: 'Dosis', cls: 'c2', alguno: true, campos: H_DOSIS.map(([k, t]) => cNum(k, t, '/ha')).concat([{k: 'dOtros', t: 'Otros productos y su dosis', tipo: 'txt', ancho: true}])},
       {k: 'est', tipo: 'est', t: 'Estaciones de 1 m²', c: 'Estaciones', uno: 'Estación', n: 6, grupos: [
         {t: 'Malezas en 1 m² (cantidad y si está florecida)', cls: 'par', campos: MALEZAS.flatMap(([k, t]) => [cNum(k, t), {k: k + 'F', t: 'Florecida', tc: t + ' florecida', tipo: 'opc', ops: ['Sí', 'No'], mini: true}])},
-        {t: 'Caña', campos: [cNum('cana', 'Tallos de caña en 1 m lineal de 2 surcos (suma)', '', {ayuda: 'Cuente la caña en 1 m lineal de cada uno de los 2 surcos y anote la suma.'})]}]}],
+        {t: 'Caña', campos: [cNum('cana', 'Tallos de caña en 1 m lineal de 2 surcos (suma)', '', {ayuda: 'Cuente la caña en 1 m lineal de cada uno de los 2 surcos y anote la suma.',
+          tViejo: 'Tallos de caña en 1 m lineal (1 surco)', ayudaViejo: 'Ficha del formato anterior: la caña se contó en 1 m lineal de un solo surco.'})]}]}],
     segs: ['s10', 's30'].map((k, i) => ({k, t: `Efectividad a ${i ? 30 : 10} días`, dias: i ? 30 : 10, tol: 3, si: i ? herbAsulox : null, secs: [
       {k: 'est', tipo: 'est', t: 'Estaciones', uno: 'Estación', base: 'est', ref: r => 'al aplicar: ' + MALEZAS.map(([q, t]) => `${t} ${fV(r, q) === null ? '—' : nf0.format(fV(r, q))}`).join(' · ') + (fV(r, 'cana') !== null ? ` · caña ${nf0.format(fV(r, 'cana'))}` : ''),
-        grupos: [{t: 'Malezas que quedaron vivas (0 si no quedó ninguna)', pre: 'Vivas', campos: MALEZAS.map(([q, t]) => cNum(q, t))}, {t: 'Daño al cultivo', campos: [cNum('canaD', 'Tallos de caña dañados (mismos 2 surcos)')]}],
+        grupos: [{t: 'Malezas que quedaron vivas (0 si no quedó ninguna)', pre: 'Vivas', campos: MALEZAS.map(([q, t]) => cNum(q, t))}, {t: 'Daño al cultivo', campos: [cNum('canaD', 'Tallos de caña dañados (mismos 2 surcos)', '', {tViejo: 'Tallos de caña dañados (mismo surco)', ayudaViejo: 'Ficha del formato anterior: cuente el daño en el mismo metro de un solo surco que se contó al aplicar.'})]}],
         deriv: (r, e, i) => { const o = fCrudas(e, 'est')[i], d = fV(r, 'canaD'), c = fV(o, 'cana');
           const ef = herbConteo(r) ? MALEZAS.map(([q, t]) => { const a = fV(o, q) || 0, b = fV(r, q) || 0; return a > 0 ? `${t} ${nf0.format((a - b) / a * 100)} %` : ''; }).filter(Boolean) : [];
           return [d !== null && c !== null && d > c ? `⚠ ${nf0.format(d)} dañados y solo ${nf0.format(c)} tallos contados: revise` : '', ef.length ? 'Efectividad: ' + ef.join(' · ') : ''].filter(Boolean).join(' · '); }}]})),

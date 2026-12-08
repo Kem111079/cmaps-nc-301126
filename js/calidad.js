@@ -282,7 +282,7 @@ function calCampo(v, val, scope, dis) {
   const meta = `<small class="cal-meta">Meta ${esc(metaTxt(v))}</small>`, ok = calOkUi(v, val), est = ok === null ? '' : ok ? ' data-ok="1"' : ' data-ok="0"', d = dis ? ' disabled' : '';
   const ayuda = v.ayuda ? `<span class="ayuda">${esc(v.ayuda)}</span>` : '';
   if (v.tipo === 'num') {
-    const conv = v.conv && calNum(val) !== null ? `= ${nf.format(calRed(calValor(v, val)))} ${v.uc}` : '';
+    const cv = v.conv ? calValor(v, val) : null, conv = cv !== null ? `= ${nf.format(calRed(cv))} ${v.uc}` : ''; // un negativo o un texto no se convierte
     return `<label class="campo cal-v"${est}><span class="cal-t">${esc(v.t)} <span class="u">(${esc(v.u)})</span></span>${meta}<input ${NUM_ATTR} enterkeyhint="next" data-k="${v.k}" data-s="${scope}" value="${val === undefined || val === null ? '' : esc(String(val))}"${d}>${v.conv ? `<span class="cal-conv">${conv}</span>` : ''}${ayuda}</label>`;
   }
   const ops = v.tipo === 'opc' ? v.ops : ['Sí', 'No'];
@@ -324,7 +324,8 @@ const fAncho = c => !!(c.ancho || c.ayuda || c.util || (c.tipo === 'opc' && !c.m
 const fOps = (c, v, at, dis) => `<div class="segmento q-op f-op" role="group" aria-label="${esc(c.t)}" ${at}>${c.ops.map(o => `<button type="button" data-v="${esc(o)}" class="${v === o ? 'activo' : ''}" aria-pressed="${v === o}"${dis ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div>`;
 function fCampoHtml(c, val, s, b, P, dis, sola) {
   const v = calHay(val) ? String(val) : '', at = `data-f="${c.k}" data-s="${s}"`, cls = `campo f-c${sola || fAncho(c) ? ' ancho' : ''}${c.mini ? ' mini' : ''}`, ok = okAttr(fOk(c, v, P)), d = dis ? ' disabled' : '';
-  const u = fU(c, b.cab), lab = `<span class="f-lab">${esc(c.t)}${u ? ` <i>${esc(u)}</i>` : ''}</span>`, ay = c.ayuda ? `<span class="ayuda">${esc(c.ayuda)}</span>` : '';
+  const viejo = !!(b.herbViejo && c.tViejo), ayT = (b.herbViejo && c.ayudaViejo) || c.ayuda;
+  const u = fU(c, b.cab), lab = `<span class="f-lab">${esc(viejo ? c.tViejo : c.t)}${u ? ` <i>${esc(u)}</i>` : ''}</span>`, ay = ayT ? `<span class="ayuda">${esc(ayT)}</span>` : '';
   if (c.tipo === 'opc') return `<div class="${cls}"${ok}>${lab}${fOps(c, v, at, dis)}${ay}</div>`;
   const num = !c.tipo, tipo = c.tipo === 'hora' ? 'time' : c.tipo === 'fecha' ? 'date' : 'text', lista = c.tipo === 'lote' ? 'calLotes' : c.ops ? 'fl_' + c.k : '', auto = c.auto ? c.auto(b.cab) : null;
   const inp = `<input type="${tipo}" ${num ? 'inputmode="decimal" autocomplete="off" data-num="1"' : c.tipo === 'lote' ? 'autocapitalize="characters" autocomplete="off"' : ''} enterkeyhint="next" ${at}${lista ? ` list="${lista}"` : ''}${c.auto ? ` data-auto="1" placeholder="${auto ? esc(nf4(auto)) : ''}"` : ''}${c.tipo === 'fecha' ? ` max="${fechaLocalTxt(new Date())}"` : ''} value="${esc(v)}"${d}>`;
@@ -584,7 +585,9 @@ async function terminarEvalCal() {
     const est = {};
     Object.entries(b.est).forEach(([k, rs]) => { const xs = (rs || []).map(r => r || {v: {}}); while (xs.length && !filaCon(xs[xs.length - 1])) xs.pop(); est[k] = xs; });
     const conPar = !!(antes && antes.par);
-    e = Object.assign(comun, {fmt: b.fmt, cab: Object.fromEntries(Object.entries(b.cab).filter(([, x]) => calHay(x))), est, seg: antes ? antes.seg || {} : {}, par: conPar ? antes.par : calPar(b.fmt), parSin: conPar ? antes.parSin !== false : !calParConf()}, antes && antes.herbViejo ? {herbViejo: true} : {});
+    e = Object.assign(comun, {fmt: b.fmt, cab: Object.fromEntries(Object.entries(b.cab).filter(([, x]) => calHay(x))), est, seg: antes ? antes.seg || {} : {}, par: conPar ? antes.par : calPar(b.fmt), parSin: conPar ? antes.parSin !== false : !calParConf()},
+      b.fmt === 'herbicida' ? {herbViejo: !!(antes ? antes.herbViejo : b.herbViejo)} : {}); // herbViejo: formato anterior (caña de 1 surco)
+    if (!conPar) calParSello(e); else if (antes.parLote) e.parLote = antes.parLote;
     const r = fichaRes(e);
     if (!r.ind.some(x => x.val !== null)) { const pe = calPasos(b).find(x => x.tipo === 'est'); toast(`Anote al menos una medición${pe ? ` en el paso «${pe.t}»` : ''}.`, {tipo: 'mal'}); return; }
     const corta = F.secs.filter(x => x.tipo === 'est').map(x => [x, typeof x.n === 'function' ? x.n(e) : x.n || 1, (est[x.k] || []).filter(filaCon).length]).find(([, sug, hay]) => hay < sug);
@@ -640,6 +643,7 @@ async function seguimientoCal(id, k) {
   const per = h ? {libre: !!h.fuera} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
   calB = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador : S.tecnico || e.evaluador || '', informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calClon(h.est || {}) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0};
   if (per.libre) calB.libre = true;
+  if (e.herbViejo) calB.herbViejo = true; // ficha del formato anterior: el daño se cuenta en el mismo surco
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
 
@@ -691,12 +695,25 @@ function calParValidar(g) {
   }
   return '';
 }
-/* Una ficha se califica con los parámetros vigentes; si no están confirmados queda marcada «sin confirmar». */
-const calRecalificar = e => { e.par = calPar(e.fmt); e.parSin = !calParConf(); calCalificar(e); };
+/* Una ficha se califica con los parámetros vigentes; si no están confirmados queda marcada «sin confirmar».
+   Con parámetros del administrador que todavía no se subieron, la ficha lleva su «lote» (parLote): si internet los
+   rechaza por haber otros más nuevos, esas fichas vuelven a «sin confirmar» y se recalifican con los que se bajen. */
+const calParSello = e => { const m = calParMeta(); e.parSin = !calParConf(); if (m && m.pend && m.lote) e.parLote = m.lote; else delete e.parLote; return e; };
+const calRecalificar = e => { e.par = calPar(e.fmt); calParSello(e); calCalificar(e); };
+let _calParRech = ''; // lote pendiente que internet rechazó en esta sesión
+function calParDescartar(m) {
+  const todas = calTodas(); let n = 0;
+  if (m && m.lote) todas.forEach(e => { if (e.fmt && e.parLote === m.lote) { e.parSin = true; delete e.parLote; n++; } });
+  if (n) calGuardarTodas(todas);
+  _calParRech = (m && m.lote) || '';
+  try { localStorage.setItem(CAL_PAR_META, JSON.stringify({por: 'admin', pend: false})); } catch (_) {}
+}
 function calParGuardar(g, t, pend) {
   // base: la hora de los parámetros de internet que tenía el teléfono al cambiarlos (no se pisan otros más nuevos).
-  const ant = calParMeta(), base = pend ? (ant && ant.pend ? ant.base || null : ant && ant.t || null) : null;
-  try { localStorage.setItem(CAL_PAR_KEY, JSON.stringify(g)); localStorage.setItem(CAL_PAR_META, JSON.stringify({t, por: 'admin', pend: !!pend, base})); }
+  // lote: identifica la tanda de cambios pendientes (del primer cambio sin subir).
+  const ant = calParMeta(), sigue = !!(pend && ant && ant.pend), base = pend ? (sigue ? ant.base || null : ant && ant.t || null) : null;
+  const meta = {t, por: 'admin', pend: !!pend, base}; if (pend) meta.lote = sigue && ant.lote || t;
+  try { localStorage.setItem(CAL_PAR_KEY, JSON.stringify(g)); localStorage.setItem(CAL_PAR_META, JSON.stringify(meta)); }
   catch (_) { toast('No se pudieron guardar los parámetros en el teléfono.', {tipo: 'mal'}); return -1; }
   const todas = calTodas(); let n = 0;
   todas.forEach(e => { if (e.fmt && FICHAS[e.fmt] && e.parSin !== false) { calRecalificar(e); n++; } }); // las calificadas con valores sin confirmar pasan a los confirmados
@@ -714,7 +731,7 @@ async function calParSubirYa() {
   if (!nubeLista() || !navigator.onLine) return 'luego';
   const g = calParGuardados(), enviado = JSON.stringify(g);
   try {
-    const t = await nubeRpc('admin_calidad_param', {p_clave: clave, p_param: g, p_base: m.base || null});
+    const t = await nubeRpc('admin_calidad_param', {p_clave: clave, p_param: g, p_base: m.base || null, p_id: idDispositivo()});
     const a = calParMeta();
     // Si mientras subía se guardó otro cambio, se sube también (con esta subida como base).
     if (a && a.pend && (a.t !== m.t || JSON.stringify(calParGuardados()) !== enviado)) {
@@ -726,33 +743,34 @@ async function calParSubirYa() {
   } catch (e) {
     const s = String((e && e.message) || '');
     if (/PGRST202|could not find the function|does not exist|HTTP 404/i.test(s)) return 'v11';
-    if (/más nuevos/i.test(s)) { try { localStorage.setItem(CAL_PAR_META, JSON.stringify({por: 'admin', pend: false})); } catch (_) {} return 'nueva'; }
-    return /clave incorrecta/i.test(s) ? 'clave' : 'luego';
+    if (/más nuevos/i.test(s)) { calParDescartar(calParMeta() || m); return 'nueva'; }
+    if (/clave incorrecta/i.test(s)) { try { localStorage.removeItem(CLAVE_PANEL); } catch (_) {} return 'clave'; } // como el panel de Usuarios: se vuelve a pedir
+    return 'luego';
   }
 }
 /* Con el aviso de uso (cada 10 minutos como mucho): baja los parámetros confirmados si son más nuevos que los del teléfono,
    o sube los del administrador si quedaron pendientes. */
 let _calParT = 0;
-async function calParNube(forzar = false) {
+async function calParNube(forzar = false, rechazo = false) {
   if (!calidadOk() || !nubeLista() || !navigator.onLine || (!forzar && Date.now() - _calParT < 600000)) return;
   _calParT = Date.now();
-  let m = calParMeta();
-  if (m && m.pend) {
-    if (typeof adminOk === 'function' && adminOk()) { // lo del administrador manda hasta que se sube
-      if (!calParClave()) return;
-      const r = await calParSubir(); if (r !== 'nueva') return;
-      toast('En internet había parámetros de calidad más nuevos, confirmados desde otro teléfono: se usan esos. Revíselos en Parámetros de calidad.', {tipo: 'mal', ms: 9000});
-    } else { // ya no es administrador (bloqueó o venció la sesión): queda lo suyo, pero manda lo que se confirme después
-      try { localStorage.setItem(CAL_PAR_META, JSON.stringify({t: m.t, por: 'admin', pend: false})); } catch (_) {}
-    }
-    m = calParMeta();
+  let m = calParMeta(), rech = rechazo;
+  if (m && m.pend && typeof adminOk === 'function' && adminOk() && calParClave()) { // lo del administrador manda hasta que se sube
+    const r = await calParSubir(); if (r !== 'nueva') return;
+    rech = true; m = calParMeta();
   }
+  // Sin sesión de administrador (o sin la clave) lo pendiente se queda pendiente, hasta que se suba o lo reemplacen
+  // unos confirmados después de los que el teléfono tenía cuando se cambiaron (base).
   let r; try { r = await nubeRpc('calidad_param_leer', {}, 8000); } catch (_) { return; }
   if (JSON.stringify(calParMeta()) !== JSON.stringify(m)) return; // el administrador guardó mientras tanto: lo suyo manda
-  if (!r || !r.t || !r.param || typeof r.param !== 'object' || (m && m.t && new Date(m.t) >= new Date(r.t))) return;
+  const ref = m && (m.pend ? m.base : m.t);
+  if (!r || !r.t || !r.param || typeof r.param !== 'object' || (ref && new Date(ref) >= new Date(r.t))) return;
+  if (m && m.pend) { calParDescartar(m); rech = true; }
   const n = calParGuardar(calParLimpio(r.param), r.t, false); if (n < 0) return;
   calRepintarCapa(); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal();
-  toast(`Llegaron los parámetros de calidad confirmados por el administrador${n > 0 ? `: ${n} ficha${n === 1 ? '' : 's'} recalificada${n === 1 ? '' : 's'}` : ''}.`, {tipo: 'bien'});
+  const nf_ = n > 0 ? `: ${n} ficha${n === 1 ? '' : 's'} recalificada${n === 1 ? '' : 's'}` : '';
+  if (rech) toast(`En internet había parámetros de calidad más nuevos, confirmados desde otro teléfono: se usan esos y no los que este teléfono no había subido${nf_}. Revíselos en Parámetros de calidad.`, {tipo: 'mal', ms: 9000});
+  else toast(`Llegaron los parámetros de calidad confirmados por el administrador${nf_}.`, {tipo: 'bien'});
 }
 function abrirParCal() {
   const adm = typeof adminOk === 'function' && adminOk(), m = calParMeta(), conf = calParConf(), d = adm ? '' : ' disabled';
@@ -771,12 +789,14 @@ function abrirParCal() {
     mal = mal || calParValidar(g); if (mal) { toast(mal, {tipo: 'mal'}); return; }
     const otras = calTodas().filter(e => e.fmt && FICHAS[e.fmt] && e.parSin === false).length;
     if (calParGuardar(g, new Date().toISOString(), true) < 0) return;
+    const lote = (calParMeta() || {}).lote;
     if (otras && await preguntar('¿Recalificar también las fichas ya confirmadas?', `${otras} ficha${otras === 1 ? '' : 's'} de este teléfono se calificaron con parámetros confirmados antes. Las que tenían valores sin confirmar ya se recalificaron.`, 'Recalificar', 'Dejarlas')) {
       const todas = calTodas(); todas.forEach(e => { if (e.fmt && FICHAS[e.fmt]) calRecalificar(e); }); calGuardarTodas(todas);
     }
     calRepintarCapa(); cerrarHoja(); renderCalidad();
-    const r = await calParSubir();
-    if (r === 'nueva') { toast('No se enviaron: en internet hay parámetros más nuevos, confirmados desde otro teléfono. Se bajan esos; revíselos y vuelva a guardar si hace falta.', {tipo: 'mal', ms: 9000}); return calParNube(true); }
+    // Mientras estaba abierta la pregunta, el envío en segundo plano pudo encontrar otros más nuevos y descartar estos.
+    const r = lote && _calParRech === lote ? 'nueva' : await calParSubir();
+    if (r === 'nueva') { toast('No se enviaron: en internet hay parámetros más nuevos, confirmados desde otro teléfono. Se bajan esos; revíselos y vuelva a guardar si hace falta.', {tipo: 'mal', ms: 9000}); return calParNube(true, true); }
     toast(r === 'ok' ? 'Parámetros confirmados y enviados a los teléfonos.' : r === 'v11' ? 'Parámetros guardados en este teléfono (falta ejecutar el script v11 en Supabase para enviarlos).' : r === 'clave' ? 'Parámetros guardados en este teléfono; no se enviaron: vuelva a entrar al panel de Usuarios con la clave.' : 'Parámetros guardados; se enviarán a los teléfonos cuando haya internet.', {tipo: r === 'ok' ? 'bien' : 'medio'});
   };
 }
@@ -930,10 +950,10 @@ function fCamposHtml(sec, cab) {
   const kvs = sec.campos.map(c => kv(c.t, fValTxt(c, cab[c.k], cab))).join('');
   return kvs ? `<h4>${esc(sec.t)}</h4><div class="kvs">${kvs}</div>` : '';
 }
-function fTablaHtml(sec, rows, P, cab) {
-  const cs = sec.grupos.flatMap(g => g.campos.map(c => g.pre ? Object.assign({}, c, {t: `${g.pre} · ${c.t}`}) : c)), idx = (rows || []).map((r, i) => i).filter(i => filaCon(rows[i])); if (!idx.length) return '';
+function fTablaHtml(sec, rows, P, cab, e) {
+  const cs = sec.grupos.flatMap(g => g.campos.map(c => g.pre ? Object.assign({}, c, {t: `${g.pre} · ${c.t}`}, c.tViejo ? {tViejo: `${g.pre} · ${c.tViejo}`} : {}) : c)), idx = (rows || []).map((r, i) => i).filter(i => filaCon(rows[i])); if (!idx.length) return '';
   if (sec.modo === 'rapido') return `<h4>${esc(sec.t)}</h4><div class="f-raps solo">${idx.map(i => `<span><small>${i + 1}</small><b>${esc(nf.format(calNum(rows[i].v[cs[0].k]) || 0))}</b></span>`).join('')}</div>`;
-  return `<h4>${esc(sec.t)}</h4><div class="tabla-cal"><table><thead><tr><th>${esc(sec.uno)}</th>${cs.map(c => `<th>${esc(c.tc || c.t)}${fU(c, cab) || c.um ? `<small>${esc(fU(c, cab) || c.um)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>${idx.map(i => `<tr><th>${i + 1}${rows[i].lat ? ' ' + ico('pin') : ''}</th>${cs.map(c => { const x = rows[i].v[c.k], ok = fOk(c, x, P); return `<td class="${ok === null ? '' : ok ? 'ok' : 'no'}">${calHay(x) ? esc(c.tipo || calNum(x) === null ? String(x) : nf.format(calNum(x))) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<h4>${esc(sec.t)}</h4><div class="tabla-cal"><table><thead><tr><th>${esc(sec.uno)}</th>${cs.map(c => `<th>${esc(fTit(c, e))}${fU(c, cab) || c.um ? `<small>${esc(fU(c, cab) || c.um)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>${idx.map(i => `<tr><th>${i + 1}${rows[i].lat ? ' ' + ico('pin') : ''}</th>${cs.map(c => { const x = rows[i].v[c.k], ok = fOk(c, x, P); return `<td class="${ok === null ? '' : ok ? 'ok' : 'no'}">${calHay(x) ? esc(c.tipo || calNum(x) === null ? String(x) : nf.format(calNum(x))) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 async function calPintarFotos(e) {
   const box = $('calFotos');
@@ -962,9 +982,9 @@ function abrirFichaCal(e) {
     <h4>Resultados</h4>${fIndsHtml(R.ind) || '<p class="vacio">Sin resultados.</p>'}
     ${e.fmt === 'fert' ? fertSalidasHtml(e) : ''}
     ${segs.length ? `<h4>Seguimientos</h4><div class="cos-lista">${segs.map(x => `<button type="button" class="cos-fila" data-segk="${x.s.k}"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>${esc(x.s.t)}</b><small>${x.hecho ? `Anotado el ${esc(fechaCorta(x.hecho.fecha))}${x.hecho.fueraVentana ? ' · fuera de la ventana' : ''} · toque para corregir` : x.estado === 'espera' ? `Toca el ${esc(fechaCorta(x.toca))} · se anota desde el ${esc(fechaCorta(x.desde))}` : `Toca el ${esc(fechaCorta(x.toca))} · toque para anotarlo`}</small></span>${ico('chevRight')}</button>`).join('')}</div>` : ''}
-    ${F.secs.map(s => s.tipo === 'campos' ? fCamposHtml(s, cab) : fTablaHtml(s, (e.est || {})[s.k], P, cab)).join('')}
+    ${F.secs.map(s => s.tipo === 'campos' ? fCamposHtml(s, cab) : fTablaHtml(s, (e.est || {})[s.k], P, cab, e)).join('')}
     ${segs.filter(x => x.hecho).map(x => { const h = x.hecho, pie = [h.evaluador ? 'Fiscal: ' + h.evaluador : '', h.informado ? 'Resultados informados a ' + h.informado : '', h.fueraVentana ? `Anotado fuera de la ventana del instructivo${typeof h.dias === 'number' ? ` (${h.dias} días después)` : ''}` : '', h.fuera ? 'fuera del lote (prueba)' : '', h.obs || ''].filter(Boolean);
-      return x.s.secs.map(s => s.tipo === 'campos' ? fCamposHtml(Object.assign({}, s, {t: `${x.s.t} · ${s.t.toLowerCase()}`}), h.cab || {}) : fTablaHtml(Object.assign({}, s, {t: `${x.s.t} · ${fechaCortaDM(h.fecha)}`}), (h.est || {})[s.k], P, h.cab)).join('') + (pie.length ? `<p class="pie">${esc(pie.join(' · '))}</p>` : ''); }).join('')}
+      return x.s.secs.map(s => s.tipo === 'campos' ? fCamposHtml(Object.assign({}, s, {t: `${x.s.t} · ${s.t.toLowerCase()}`}), h.cab || {}) : fTablaHtml(Object.assign({}, s, {t: `${x.s.t} · ${fechaCortaDM(h.fecha)}`}), (h.est || {})[s.k], P, h.cab, e)).join('') + (pie.length ? `<p class="pie">${esc(pie.join(' · '))}</p>` : ''); }).join('')}
     ${e.obs ? `<h4>Observaciones</h4><p>${esc(e.obs)}</p>` : ''}
     ${(e.fotos || []).length ? `<div class="cal-fotos" id="calFotos"></div>` : ''}
     ${calAccionesHtml(e)}`, 'alta');
@@ -1054,18 +1074,34 @@ async function zipCalidad() {
 }
 
 /* Desde V041226P las fichas se califican por parámetro (no por medición). Las guardadas antes se recalifican una vez,
-   con los parámetros con que se guardaron, y quedan marcadas «sin confirmar» (todavía no había parámetros confirmados). */
+   con los parámetros con que se guardaron, y quedan marcadas «sin confirmar» (todavía no había parámetros confirmados).
+   Cosecha y otras labores también se recalifican: un espacio ya no vale 0 y un número negativo no es una medición.
+   (Regla '3'; la '2' solo la tuvieron teléfonos de prueba: rehacerla no cambia lo ya migrado.) */
+const calSinBlancos = o => { if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && !o[k].trim()) delete o[k]; }); };
+const calSinBlancosEst = est => Object.values(est || {}).forEach(rs => (Array.isArray(rs) ? rs : []).forEach(r => r && calSinBlancos(r.v)));
 function calMigrarRegla() {
   try {
-    if (localStorage.getItem('casur_calidad_regla') === '2') return;
+    const antes = localStorage.getItem('casur_calidad_regla'); if (antes === '3') return;
     const todas = calTodas(); let n = 0;
-    todas.forEach(e => { if (e.fmt && FICHAS[e.fmt]) { if (!e.par) e.par = calPar(e.fmt); if (e.parSin === undefined) e.parSin = !calParConf();
-      if (e.fmt === 'herbicida' && e.herbViejo === undefined) e.herbViejo = true; // formato anterior: caña de 1 surco y seguimiento a 30 días siempre
-      calCalificar(e); n++; } });
+    todas.forEach(e => {
+      calSinBlancos(e.cab); calSinBlancos(e.unaVez); (e.puntos || []).forEach(p => p && calSinBlancos(p.v)); calSinBlancosEst(e.est);
+      Object.values(e.seg || {}).forEach(h => { if (h) { calSinBlancos(h.cab); calSinBlancosEst(h.est); } });
+      if (e.fmt && FICHAS[e.fmt]) {
+        const vieja = e.parSin === undefined; // V041226O no guardaba parSin
+        if (!e.par) e.par = calPar(e.fmt); if (vieja) e.parSin = !calParConf();
+        if (e.fmt === 'herbicida' && e.herbViejo === undefined) e.herbViejo = vieja; // formato anterior: caña de 1 surco y seguimiento a 30 días siempre
+        calCalificar(e); n++;
+      } else if (e.labor && calSub(e.labor, e.sub)) { const r = calificar(e); Object.assign(e, {ok: r.ok, tot: r.tot, pct: r.pct === null ? null : calRed(r.pct), res: r.res}); n++; }
+    });
     if (n && !calGuardarTodas(todas)) return;
-    // Hasta V041226O cualquier teléfono podía ajustar los parámetros: desde ahora solo valen los del administrador.
-    if (!calParMeta() && !(typeof adminOk === 'function' && adminOk())) localStorage.removeItem(CAL_PAR_KEY);
-    localStorage.setItem('casur_calidad_regla', '2');
+    if (antes !== '2') {
+      // Un borrador de herbicida empezado con la versión anterior se anotó con ese formato.
+      const bor = JSON.parse(localStorage.getItem(CAL_BOR) || 'null');
+      if (bor && bor.fmt === 'herbicida' && bor.modo !== 'seg' && bor.modo !== 'edita' && bor.herbViejo === undefined) { bor.herbViejo = true; localStorage.setItem(CAL_BOR, JSON.stringify(bor)); }
+      // Hasta V041226O cualquier teléfono podía ajustar los parámetros: desde ahora solo valen los del administrador.
+      if (!calParMeta() && !(typeof adminOk === 'function' && adminOk())) localStorage.removeItem(CAL_PAR_KEY);
+    }
+    localStorage.setItem('casur_calidad_regla', '3');
   } catch (_) {}
 }
 calMigrarRegla();

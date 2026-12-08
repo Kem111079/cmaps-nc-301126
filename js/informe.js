@@ -133,7 +133,7 @@ function calInformeGeneral(es) {
   grupo('Resumen por responsable de la labor', calGrupos(es, calResp), 'Responsable');
   // Indicadores clave de las fichas: promedio del período y en cuántas evaluaciones el resultado cumplió su parámetro.
   const ind = new Map();
-  es.filter(e => e.fmt && FICHAS[e.fmt]).forEach(e => calIndClave(e).forEach(x => { const k = calTipo(e) + '|' + x.t, g = ind.get(k) || ind.set(k, {lab: (FICHAS[e.fmt] || {}).t, t: x.t, u: x.u, metas: new Set(), vals: [], n: 0, ok: 0}).get(k);
+  es.filter(e => e.fmt && FICHAS[e.fmt]).forEach(e => calIndClave(e).forEach(x => { const k = calClaveLabor(e) + '|' + x.t, g = ind.get(k) || ind.set(k, {lab: calNom(e), t: x.t, u: x.u, metas: new Set(), vals: [], n: 0, ok: 0}).get(k);
     if (!x.txt && typeof x.val === 'number') g.vals.push(x.val); if (x.meta) g.metas.add(x.meta); if (indConPar(x)) { g.n++; if (x.kpi) g.ok++; } }));
   if (ind.size) { rpSeccion(filas, 'Indicadores clave', 'promedio del período y evaluaciones cuyo resultado cumple el parámetro');
     rpTabla(filas, [{t: 'Labor', h: 'l'}, {t: 'Indicador', span: 3, h: 'l'}, {t: 'Promedio', span: 2}, {t: 'Parámetro', span: 2}, {t: 'Evaluaciones', span: 2}, {t: 'Cumplen'}],
@@ -164,14 +164,14 @@ const RP_DERIV = {
   'riego|mue': r => [['Lámina aplicada', 'mm', riegoLamina(r)], ['Agua que llega al lote', '%', riegoEf(r)]],
   'fert|estat': (r, cab) => { const m = fertMuestra(r, cab || {}); return [[`Total neto de la muestra`, (cab || {}).unidad || 'kg', m ? m.total : null], ['Dosis calculada', 'qq/ha', m ? m.qq : null]]; }
 };
-function rpEstaciones(filas, sec, rows, P, titulo, cab, fmt) {
+function rpEstaciones(filas, sec, rows, P, titulo, cab, fmt, e) {
   const cs = sec.grupos.flatMap(g => g.campos.map(c => ({c, g: g.pre || ''}))), idx = (rows || []).map((r, i) => i).filter(i => filaCon(rows[i])); if (!idx.length) return;
   const der = RP_DERIV[fmt + '|' + sec.k], f2 = {fmt: '0.00', b: 1, col: XC.azul};
   rpSeccion(filas, titulo || sec.t, `${idx.length} ${idx.length === 1 ? sec.uno.toLowerCase() : calVarios(sec.uno)}`);
   for (let a = 0; a < idx.length; a += 10) {
     const tramo = idx.slice(a, a + 10), relleno = Array.from({length: 10 - tramo.length}, () => ({v: ''}));
     rpTabla(filas, [{t: sec.uno, h: 'l'}].concat(Array.from({length: 10}, (_, k) => ({t: tramo[k] === undefined ? '' : String(tramo[k] + 1)}))),
-      cs.map(({c, g}) => [{v: `${g ? g + ' · ' : ''}${c.tc || c.t}${fU(c, cab) || c.um ? ` (${fU(c, cab) || c.um})` : ''}`, s: {b: 1, sz: 9, wrap: 1}}].concat(tramo.map(i => { const x = rows[i].v[c.k], ok = c.v ? calCumple(c.v, x) : fOk(c, x, P), num = !c.tipo && calNum(x) !== null; return {v: !calHay(x) ? '' : num ? calNum(x) : String(x), s: ok === false ? {col: XC.mal, b: 1, bg: XC.malF} : {}}; }), relleno))
+      cs.map(({c, g}) => [{v: `${g ? g + ' · ' : ''}${fTit(c, e)}${fU(c, cab) || c.um ? ` (${fU(c, cab) || c.um})` : ''}`, s: {b: 1, sz: 9, wrap: 1}}].concat(tramo.map(i => { const x = rows[i].v[c.k], ok = c.v ? calOkUi(c.v, x) : fOk(c, x, P), num = !c.tipo && calNum(x) !== null; return {v: !calHay(x) ? '' : num ? calNum(x) : String(x), s: ok === false ? {col: XC.mal, b: 1, bg: XC.malF} : {}}; }), relleno))
         .concat(der ? der(rows[tramo[0]], cab).map((d, j) => [{v: `${d[0]} (${d[1]})`, s: {b: 1, sz: 9, col: XC.azul, wrap: 1}}].concat(tramo.map(i => { const y = der(rows[i], cab)[j][2]; return {v: y === null || y === undefined ? '' : calRed(y), s: f2}; }), relleno)) : [])
         .concat(tramo.some(i => rows[i].lat) ? ['lat', 'lng'].map(q => [{v: q === 'lat' ? 'Latitud' : 'Longitud', s: {sz: 8.5, col: XC.gris}}].concat(tramo.map(i => ({v: rows[i][q] || '', s: {sz: 7.5, col: XC.gris, fmt: '0.00000'}})), relleno)) : []), cs.some(({c, g}) => `${g}${c.t}${c.u || c.um || ''}`.length > 30) ? 26 : 17);
   }
@@ -202,9 +202,9 @@ function calInformeEval(e) {
             .concat((() => { const teo = ss.every(s => s.teo !== null) ? fSum(ss.map(s => s.teo)) : null, real = fSum(ss.map(s => s.real)), dif = teo !== null ? real - teo : null, pc = teo ? dif / teo * 100 : null;
               return [[{v: 'Total', s: {b: 1}}, {v: teo === null ? '' : calRed(teo), s: Object.assign({b: 1}, f2)}, {v: calRed(real), s: Object.assign({b: 1}, f2)}, {v: dif === null ? '' : calRed(dif), s: Object.assign({b: 1}, f2)}, {v: pc === null ? '' : calRed(pc), s: {b: 1, fmt: '0.0'}}, {v: ''}]]; })())); } }
     const cab = e.cab || {};
-    F.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, cab) : rpEstaciones(filas, s, (e.est || {})[s.k], P, '', cab, e.fmt));
+    F.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, cab) : rpEstaciones(filas, s, (e.est || {})[s.k], P, '', cab, e.fmt, e));
     fichaSegs(e).forEach(x => { const h = x.hecho; if (!h) return; const t = `${x.s.t} · ${fechaCorta(h.fecha)}${h.evaluador ? ' · ' + h.evaluador : ''}`;
-      x.s.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, h.cab || {}, `${t} · ${s.t.toLowerCase()}`) : rpEstaciones(filas, s, (h.est || {})[s.k], P, t, h.cab || {}, e.fmt));
+      x.s.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, h.cab || {}, `${t} · ${s.t.toLowerCase()}`) : rpEstaciones(filas, s, (h.est || {})[s.k], P, t, h.cab || {}, e.fmt, e));
       const nota = [h.informado ? 'Resultados informados a ' + h.informado + '.' : '', h.fueraVentana ? `Anotado fuera de la ventana del instructivo${typeof h.dias === 'number' ? ` (${h.dias} días después de la evaluación)` : ''}.` : '', h.fuera ? 'Anotado fuera del lote (prueba del administrador).' : '', h.obs || ''].filter(Boolean).join(' ');
       if (nota) filas.push({h: 30, c: [xc(nota, {sz: 9.5, wrap: 1, v: 't', i: 1}, RP_N)]}); });
     const falta = fichaSegs(e).filter(x => !x.hecho);
@@ -242,7 +242,7 @@ function calDatosBase(es) {
       cab0 = base;
       const volcar = (etapa, secs, cab, est) => secs.forEach(s => {
         const dato = (c, x, mue, sec, r) => { if (!calHay(x)) return; const ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null, u = fU(c, cab) || c.um;
-          fila(etapa, sec, mue, c.tc || c.t, num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), u, c.par ? fMeta(P[c.par[0]], P[c.par[1]], u) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r, c.k === 'factor' ? 4 : 0); };
+          fila(etapa, sec, mue, fTit(c, e), num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), u, c.par ? fMeta(P[c.par[0]], P[c.par[1]], u) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r, c.k === 'factor' ? 4 : 0); };
         if (s.tipo === 'campos') s.campos.forEach(c => dato(c, c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? Number(nf4(c.auto(cab))) : '') : cab[c.k], '', s.t));
         else ((est || {})[s.k] || []).forEach((r, i) => { if (filaCon(r)) s.grupos.forEach(g => g.campos.forEach(c => dato(c, r.v[c.k], i + 1, g.t && s.grupos.length > 1 ? `${s.t} · ${g.t}` : s.t, r))); });
       });
@@ -256,7 +256,9 @@ function calDatosBase(es) {
         cab0 = base; });
     } else {
       const s = calSub(e.labor, e.sub); if (!s) return;
-      const med = (mue, v, x, p) => { const c = calCumple(v, x); if (c === null) return; fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, v.tipo === 'num' ? calValor(v, x) : x, v.uc || (v.tipo === 'num' ? v.u : ''), metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
+      // Igual que el formulario: un número negativo o mal escrito queda con «No» (no se pierde la fila).
+      const med = (mue, v, x, p) => { const c = calOkUi(v, x); if (c === null) return; const cv = v.tipo === 'num' ? calValor(v, x) : x;
+        fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, cv !== null ? cv : calNum(x) !== null ? calNum(x) : String(x), v.uc || (v.tipo === 'num' ? v.u : ''), metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
       (e.puntos || []).forEach((p, i) => s.vars.filter(v => !v.unaVez).forEach(v => med(i + 1, v, p.v[v.k], p)));
       s.vars.filter(v => v.unaVez).forEach(v => med('', v, (e.unaVez || {})[v.k], null));
     }
