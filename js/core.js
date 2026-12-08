@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226O';
+const APP_VERSION = 'V041226P';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -50,6 +50,7 @@ async function latido(apertura = false) {
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
     if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
     enviarErrores(); avisosRevisar();
+    if (typeof calParNube === 'function') calParNube(); // parámetros de calidad confirmados (v11)
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Errores en campo: se anotan en el teléfono (sin datos de lotes ni textos del técnico) y se mandan con el aviso de uso

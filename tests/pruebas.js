@@ -270,7 +270,7 @@ async function suite(nav, disp, extra) {
   await p.evaluate(() => { verCosechaVista('semana'); mostrarTab('mapa'); });
   // Control de calidad agrícola
   ok('Calidad oculta sin permiso del administrador', await p.evaluate(() => { mostrarTab('calidad'); return document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.tab === 'mapa' && !temaVisible('calidad'); }));
-  await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); calB = null; }); await espera(300);
+  await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); calOlvidar(); calB = null; }); await espera(300);
   ok('Calidad visible con permiso (6 botones, sin Visita)', await p.evaluate(() => !document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.navn === '6' && !document.querySelector('#nav button[data-tab=visita]')));
   const n7 = await p.evaluate(async () => { localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4)); ajustarNav(); await new Promise(r => setTimeout(r, 200));
     const r = {n: document.body.dataset.navn, usu: !$('navAdmin').hidden, corte: [...document.querySelectorAll('#nav button:not([hidden]) span')].filter(s => s.scrollWidth > s.parentElement.clientWidth + 1).map(s => s.textContent)};
@@ -335,11 +335,13 @@ async function suite(nav, disp, extra) {
   await gpsCal(true); await espera(200);
   ok('Cerca del lote: al volver al lote se puede seguir', await p.evaluate(() => { calIrEst('est', 3); const c = document.querySelector('.f-card[data-sec=est]'); return !c.classList.contains('bloq') && [...c.querySelectorAll('input')].every(i => !i.disabled) && document.querySelector('#tabCalidad .q-form').dataset.bloq === '0'; }));
   await p.click('#tabCalidad .q-pasos button[data-paso="2"]'); await espera(250);
-  ok('Ficha de siembra: el resultado se calcula mientras se digita', await p.evaluate(() => /94 %|93[.,]\d+ %/.test($('calRes').textContent)), await p.evaluate(() => $('calRes').textContent.slice(0, 80)));
+  // Calificación por parámetro: viables 14,4 ≥ 12 ✓, dañadas 4,2 % ≤ 10 ✓, tapado 8 de 9 puntos = 88,9 % < 90 ✗, colocada ✓ → 3 de 4 = 75 % Regular
+  ok('Ficha de siembra: el resultado se calcula mientras se digita, por parámetro', await p.evaluate(() => /Regular: 75 %/.test($('calRes').textContent) && /3 de 4 parámetros cumplen/.test($('calRes').textContent) && /sin confirmar/.test($('calRes').textContent)), await p.evaluate(() => $('calRes').textContent.slice(0, 120)));
   await p.click('#calFin'); await espera(400);
   { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(400); } }
-  const fs1 = await p.evaluate(() => { const e = calTodas().find(x => x.fmt === 'siembra'); return e ? {id: e.id, n: e.est.est.length, ok: e.ok, tot: e.tot, pct: e.pct, res: e.res, par: (e.par || {}).yemasMin, gps: !!e.est.est[0].lat, ind: fichaRes(e).ind.length} : null; });
-  ok('Ficha de siembra: guardada con estaciones, GPS y parámetros', fs1 && fs1.n === 3 && fs1.ok === 15 && fs1.tot === 16 && fs1.pct === 93.75 && fs1.res === 'Bueno' && fs1.par === 12 && fs1.gps && fs1.ind >= 6, JSON.stringify(fs1));
+  const fs1 = await p.evaluate(() => { const e = calTodas().find(x => x.fmt === 'siembra'), R = e && fichaRes(e), tap = R && R.ind.find(x => x.t === 'Cumplimiento del tapado');
+    return e ? {id: e.id, n: e.est.est.length, ok: e.ok, tot: e.tot, pct: e.pct, res: e.res, par: (e.par || {}).yemasMin, sin: e.parSin === true, gps: !!e.est.est[0].lat, ind: R.ind.length, tap: tap ? [tap.ok, tap.n, tap.kpi] : null} : null; });
+  ok('Ficha de siembra: guardada con estaciones, GPS y calificada por parámetro', fs1 && fs1.n === 3 && fs1.ok === 3 && fs1.tot === 4 && fs1.pct === 75 && fs1.res === 'Regular' && fs1.par === 12 && fs1.sin && fs1.gps && fs1.ind >= 6 && JSON.stringify(fs1.tap) === '[8,9,false]', JSON.stringify(fs1));
   const calc = await p.evaluate(() => ({v1: caudalVertedero(60, 2), v2: caudalVertedero(60, 12.5), f2: fertFactorAuto({surco: 1.65, encalle: '2x1', distEval: 100}), fp: fertFactorAuto({surco: 1.4, encalle: 'Caña planta', distEval: 100}), f4: fertFactorAuto({surco: 1.75, encalle: '4x1', distEval: 100}),
     lam: riegoLamina({v: {hi: '06:30', hf: '15:00', afR: 55.2, area: 2.1}}), noche: fHoras('22:00', '04:30'), ef: riegoEf({v: {afD: 68.5, afR: 55.2}})}));
   const cerca = (a, b, t = .006) => typeof a === 'number' && Math.abs(a - b) <= t;
@@ -355,15 +357,45 @@ async function suite(nav, disp, extra) {
   ok('Seguimiento: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso(); await p.click('#calFin'); await espera(400);
   { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(400); } }
-  const sg1 = await p.evaluate(id => { const e = calTodas().find(x => x.id === id), g = fichaRes(e).ind.find(x => /Germinación a 30/.test(x.t)); return {seg: !!(e.seg && e.seg.g30), est: fichaSegs(e)[0].estado, val: g ? g.val : null, n: g ? g.n : 0, ok: g ? g.ok : 0, tot: e.tot, fila: !!document.querySelector(`#tabCalidad [data-seg="${id}|g30"]`)}; }, fs1.id);
-  ok('Seguimiento: guardado en la misma evaluación y calificado', sg1.seg && sg1.est === 'hecho' && sg1.n === 3 && sg1.ok === 3 && cerca(sg1.val, 72.22, .01) && sg1.tot === 19 && !sg1.fila, JSON.stringify(sg1));
-  // Parámetros: cambian la meta de las fichas nuevas; las guardadas conservan los suyos salvo que se pida recalificar
+  const sg1 = await p.evaluate(id => { const e = calTodas().find(x => x.id === id), g = fichaRes(e).ind.find(x => /Germinación a 30/.test(x.t)); return {seg: !!(e.seg && e.seg.g30), est: fichaSegs(e)[0].estado, val: g ? g.val : null, n: g ? g.n : 0, ok: g ? g.ok : 0, tot: e.tot, pct: e.pct, fila: !!document.querySelector(`#tabCalidad [data-seg="${id}|g30"]`)}; }, fs1.id);
+  ok('Seguimiento: guardado en la misma evaluación y calificado', sg1.seg && sg1.est === 'hecho' && sg1.n === 3 && sg1.ok === 3 && cerca(sg1.val, 72.22, .01) && sg1.tot === 5 && sg1.pct === 80 && !sg1.fila, JSON.stringify(sg1));
+  // Parámetros: solo el administrador los cambia; al guardarlos quedan confirmados y las fichas calificadas «sin confirmar» se recalifican
   await p.evaluate(() => abrirParCal()); await espera(900);
-  ok('Parámetros: hoja sin desborde lateral', await desborde('#hojaBody') <= 0);
-  await p.fill('#hojaBody input[data-pf=siembra][data-pk=yemasMin]', '15'); await p.click('#parGuardar'); await espera(400);
+  ok('Parámetros: hoja sin desborde lateral; sin ser administrador solo se leen', await desborde('#hojaBody') <= 0 && await p.evaluate(() => !$('parGuardar') && [...document.querySelectorAll('#hojaBody input[data-pf]')].every(i => i.disabled) && /sin confirmar/.test($('hojaBody').textContent)));
+  await p.evaluate(() => { cerrarHoja(); localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); abrirParCal(); }); await espera(900);
+  await p.fill('#hojaBody input[data-pf=siembra][data-pk=tapMin]', '9'); await p.click('#parGuardar'); await espera(300);
+  const prMal = await p.evaluate(() => ({abierta: !!$('parGuardar'), conf: calParConf()}));
+  ok('Parámetros: un mínimo mayor que el máximo no se guarda', prMal.abierta && !prMal.conf, JSON.stringify(prMal));
+  await p.fill('#hojaBody input[data-pf=siembra][data-pk=tapMin]', '5'); await p.fill('#hojaBody input[data-pf=siembra][data-pk=yemasMin]', '15'); await p.click('#parGuardar'); await espera(600);
   { const c = await p.$('.pregunta [data-r="0"]'); if (c) { await c.click(); await espera(400); } }
-  const pr = await p.evaluate(id => { const e = calTodas().find(x => x.id === id); const r = {nuevo: calPar('siembra').yemasMin, otro: calPar('riego').lamMin, guardado: e.par.yemasMin, tot: e.tot, ok: e.ok}; localStorage.removeItem(CAL_PAR_KEY); r.partida = calPar('siembra').yemasMin; return r; }, fs1.id);
-  ok('Parámetros: se guardan y cada evaluación conserva los suyos', pr.nuevo === 15 && pr.otro === 60 && pr.guardado === 12 && pr.ok === 18 && pr.tot === 19 && pr.partida === 12, JSON.stringify(pr));
+  // viables 14,4 < 15 ✗ → dañadas ✓, tapado ✗, colocada ✓, germinación ✓, viables ✗ → 3 de 5 = 60 % Malo
+  const pr = await p.evaluate(id => { const e = calTodas().find(x => x.id === id), m = calParMeta(); const r = {nuevo: calPar('siembra').yemasMin, otro: calPar('riego').lamMin, guardado: e.par.yemasMin, sin: e.parSin, tot: e.tot, ok: e.ok, res: e.res, conf: calParConf(), pend: !!(m && m.pend)};
+    return r; }, fs1.id);
+  ok('Parámetros: el administrador los confirma y se recalifican las fichas sin confirmar', pr.nuevo === 15 && pr.otro === 60 && pr.guardado === 15 && pr.sin === false && pr.ok === 3 && pr.tot === 5 && pr.res === 'Malo' && pr.conf && pr.pend, JSON.stringify(pr));
+  // Llegan de internet a otro teléfono: solo si son más nuevos que los suyos
+  const prN = await p.evaluate(async () => { const orig = window.nubeRpc, llam = []; localStorage.setItem(CAL_PAR_META, JSON.stringify({t: '2026-01-01T00:00:00Z', por: 'admin', pend: false}));
+    window.nubeRpc = async (fn, a) => { llam.push(fn); return fn === 'calidad_param_leer' ? {param: {siembra: {yemasMin: 13, raro: 'x'}, otra: {}}, t: '2026-02-01T00:00:00Z'} : null; };
+    try { await calParNube(true); const r = {y: calPar('siembra').yemasMin, t: calParMeta().t, llam: llam.join(','), raro: 'raro' in (calParGuardados().siembra || {}), otra: 'otra' in calParGuardados()};
+      await calParNube(true); r.viejo = calPar('siembra').yemasMin === 13; return r; }
+    finally { window.nubeRpc = orig; } });
+  ok('Parámetros: los confirmados llegan por internet y se limpian', prN.y === 13 && prN.t === '2026-02-01T00:00:00Z' && /calidad_param_leer/.test(prN.llam) && !prN.raro && !prN.otra && prN.viejo, JSON.stringify(prN));
+  await p.evaluate(() => { localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta'); cerrarHoja(); });
+  ok('Parámetros: sin confirmar vuelven los valores de partida', await p.evaluate(() => calPar('siembra').yemasMin === 12 && !calParConf()));
+  // Herbicida: a los 30 días solo con asulox; efectividad con las casillas vacías como 0 · Despoblación: la 2.ª evaluación toca a los 150–160 días · Riego: avisos
+  const hz = await p.evaluate(() => { const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return fechaLocalTxt(x); };
+    const h = a => ({fmt: 'herbicida', cod: '1301', fecha: d(12), cab: a, est: {est: [{v: {g: '10', h: '5'}}, {v: {g: '4'}}]}, seg: {}});
+    const sin = fichaSegs(h({asulox: 'No'})).map(x => x.s.k).join(','), con = fichaSegs(h({asulox: 'Sí'})).map(x => x.s.k).join(','), dosis = fichaSegs(h({dAsu: '2'})).map(x => x.s.k).join(',');
+    const e = h({asulox: 'No'}); e.seg.s10 = {fecha: d(2), est: {est: [{v: {g: '1'}}, {v: {g: '0', h: '0'}}]}}; const ef = fichaRes(e).ind.find(x => /Efectividad del herbicida a 10/.test(x.t));
+    const d1 = {fmt: 'despob', id: 'd1', cod: '1301', fecha: d(130), cab: {nEval: '1.ª · 20 días', fCorte: d(152)}}, d2 = {fmt: 'despob', id: 'd2', cod: '1301', fecha: d(1), cab: {nEval: '2.ª · 150–160 días', fCorte: d(152)}};
+    const rDer = FICHAS.riego.secs.find(s => s.k === 'mue').deriv({v: {afD: '50', afR: '60', hi: '06:00', hf: '06:00', area: '2'}});
+    return {sin, con, dosis, ef: ef ? Math.round(ef.val * 10) / 10 : null, p2: calDesp2(d1, [d1]).map(x => x.estado).join(','), p2hecha: calDesp2(d1, [d1, d2]).length, nom: calNom(d1), rDer}; });
+  ok('Herbicida: a los 30 días solo con asulox; efectividad con vacías como 0', hz.sin === 's10' && hz.con === 's10,s30' && hz.dosis === 's10,s30' && hz.ef === 94.7, JSON.stringify(hz));
+  ok('Despoblación: la 2.ª evaluación se pide a los 150–160 días; Riego: avisa recepción mayor y horas iguales', hz.p2 === 'toca' && hz.p2hecha === 0 && hz.nom === 'Despoblación · 1.ª' && /⚠ la recepción es mayor/.test(hz.rDer) && /⚠ la hora final es igual/.test(hz.rDer), JSON.stringify(hz));
+  // Fichas guardadas con la regla anterior (por medición) se recalifican una vez por parámetro
+  const mg = await p.evaluate(() => { const a = calTodas(), e = calClon(a.find(x => x.fmt === 'siembra')); e.id = 'vieja'; e.ok = 15; e.tot = 16; e.pct = 93.75; e.res = 'Bueno'; delete e.parSin; delete e.par; e.seg = {};
+    calGuardarTodas(a.concat([e])); localStorage.removeItem('casur_calidad_regla'); calMigrarRegla(); const v = calTodas().find(x => x.id === 'vieja'), r = {ok: v.ok, tot: v.tot, res: v.res, sin: v.parSin, flag: localStorage.getItem('casur_calidad_regla')};
+    calGuardarTodas(calTodas().filter(x => x.id !== 'vieja')); return r; });
+  ok('Fichas guardadas antes: se recalifican por parámetro y quedan «sin confirmar»', mg.ok === 3 && mg.tot === 4 && mg.res === 'Regular' && mg.sin === true && mg.flag === '2', JSON.stringify(mg));
   // Excel: reporte y datos base
   const xl = await p.evaluate(id => { const es = calTodas(), e = es.find(x => x.id === id), g = calInformeGeneral(es), u = calInformeEval(e), b = calHojaBase(es), txt = h => h.filas.map(f => f.c.map(c => c && c.v !== undefined ? c.v : '').join(' ')).join('\n');
     return {hojas: [g.nombre, u.nombre, b.nombre].join('|'), general: /Resumen por labor/.test(txt(g)) && /Evaluaciones del período/.test(txt(g)), una: /Estaciones/.test(txt(u)) && /Germinación a 30/.test(txt(u)), base: b.filas.length, cols: b.cols.length, filtro: !!b.filtro}; }, fs1.id);

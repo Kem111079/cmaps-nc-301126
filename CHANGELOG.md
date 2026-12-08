@@ -1,5 +1,21 @@
 # Cambios
 
+## V041226P · 08-dic-2026 · Calidad: calificación por parámetro, parámetros del administrador y revisión contra los formatos
+- **Calificación por parámetro**, como piden los instructivos: en cada ficha, cada resultado total (yemas viables por metro, lámina, efectividad, dosis…) se compara con su parámetro y queda «Cumple» o «No cumple». La ficha se califica con el % de parámetros que cumplen: Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %. Las mediciones sueltas («8 de 9 puntos») quedan como detalle.
+  - Las fichas guardadas antes se recalifican una vez con esta regla.
+  - Cosecha y otras labores siguen con el % de mediciones dentro de la meta.
+  - Una evaluación sin ningún parámetro queda «sin calificar»: no cuenta como 0 % en los promedios ni pinta el lote de rojo en el mapa.
+- **Parámetros**: solo el administrador los cambia (Calidad → Resumen → Parámetros de calidad), con revisión de valores (sin negativos, % hasta 100, mínimo ≤ máximo). Al guardarlos quedan confirmados y llegan a los demás teléfonos por internet (script `docs/supabase_v11_calidad_param.sql`).
+  - Mientras nadie los confirme son «valores de partida, sin confirmar», y así lo dicen la hoja de parámetros, el resultado, el detalle y el Excel. Las fichas calificadas con esos valores se recalifican solas cuando llegan los confirmados.
+  - Siembra y resiembra: parámetros nuevos «Yemas por metro lineal (totales)» y «Cumplimiento del tapado» (90 % de los puntos entre el mínimo y el máximo).
+- **Seguimientos**: herbicida a los 10 días siempre y a los 30 solo si se aplicó asulox (pregunta nueva y dosis de Asulox). Calicatas a las 24 h (liviano o franco) o 48 h (pesado). Despoblación: la 2.ª evaluación (150–160 días después del corte) aparece en Pendientes.
+  - La fecha del seguimiento no puede ser anterior a la evaluación; fuera de la ventana del instructivo se pregunta y queda marcado. Antes de que toque, la app avisa.
+  - Cada seguimiento tiene su «Resultados informados a», se puede quitar si se anotó por error y muestra a qué distancia y rumbo está la estación de la evaluación.
+- **Fichas revisadas contra los formatos**: avisos ⚠ en datos imposibles (germinadas o dañadas más que yemas, recepción mayor que despacho, horas iguales, salida más liviana que el saco, caña dañada mayor que la contada), herbicida en el orden del formato (mezcla, protección, dosis y estaciones) con la caña de 2 surcos, fertilización con la unidad de la balanza en sacos y salidas, despoblación con la fecha del último corte o la siembra del lote y aviso fuera de la ventana.
+- **Guardado más seguro**: las estaciones conservan su número al guardar; un punto que no se puede guardar por estar fuera del lote ya no se pierde sin aviso; el borrador se guarda al salir de la app; no se puede eliminar una evaluación con una corrección o un seguimiento en curso; se pregunta antes de guardar sin responsable de la labor.
+- **Excel**: «X de Y parámetros cumplen», parámetros confirmados o sin confirmar, lámina y totales por muestra, total de salidas, efectividad por tipo de maleza, datos de cada seguimiento con su fecha y su fiscal, todos los seguimientos por hacer y la firma del responsable de la labor. El Excel solo no marca como exportado si hay fotos: para eso está el ZIP.
+- Más rápido: las evaluaciones se leen una vez, la hoja del lote no se redibuja con cada lectura del GPS y el ZIP lee solo las fotos que necesita. En pantallas de 320 px el formulario deja más espacio para anotar.
+
 ## V041226O · 05-dic-2026 · Leyenda en una sola fila y panel de Usuarios compacto
 - En la leyenda, las capas rápidas van siempre en una sola fila: Zona y TCH con su nombre; Renovación (flecha circular) y Programa de cosecha (calendario) como iconos. Al final, a la derecha, queda el icono de capas, que abre la lista completa.
   - El icono de capas ya no baja a una segunda fila, que dejaba un espacio vacío grande en teléfonos angostos o con letra grande.
