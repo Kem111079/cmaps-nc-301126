@@ -217,6 +217,15 @@ function calInformeEval(e) {
     rpTabla(filas, heads, calPorVariable(e).filter(x => x.n).map(x => { const est = x.ok === x.n ? 'Cumple' : x.ok / x.n >= .75 ? 'Parcial' : 'No cumple'; return [{v: x.v.t, s: {b: 1, sz: 9.5}}, {v: x.val, s: {b: 1, col: rpCol(est)[0]}}, {v: metaTxt(x.v), s: {sz: 9}}, {v: x.n}, {v: x.ok}, {v: est, s: rpChip(est)}]; }));
     if (porPunto.length && (e.puntos || []).length) rpEstaciones(filas, {k: 'pts', t: 'Puntos de muestreo', uno: 'Punto', grupos: [{campos: porPunto.map(v => ({k: v.k, t: v.t, u: v.u, tipo: v.tipo === 'num' ? undefined : 'opc', v}))}]}, e.puntos, null);
   }
+  // Registro de correcciones: quién, cuándo, dónde y cada dato (antes → después). La ubicación de las estaciones no se corrige.
+  const corrs = e.correcciones || [];
+  if (corrs.length) {
+    const segT = k => ((F || {segs: []}).segs.find(s => s.k === k) || {t: 'Seguimiento'}).t, c9 = (v, x) => ({v, s: Object.assign({sz: 9, wrap: 1}, x || {})});
+    rpSeccion(filas, 'Registro de correcciones', `${corrs.length} correcci${corrs.length === 1 ? 'ón' : 'ones'} · la ubicación de las estaciones no se corrige`);
+    rpTabla(filas, [{t: 'Fecha y hora', span: 2, h: 'l'}, {t: 'Corrigió', span: 2, h: 'l'}, {t: 'Dónde', span: 2, h: 'l'}, {t: 'Dato', span: 3, h: 'l'}, {t: 'Antes'}, {t: 'Después'}],
+      corrs.flatMap(x => (x.cambios || []).map((c, i) => [c9(i ? '' : calCorrFecha(x.t)), c9(i ? '' : x.por || ''), c9(i ? '' : calCorrDonde(x)), c9((x.seg ? segT(x.seg) + ' · ' : '') + c.q), c9(c.de), c9(c.a, {b: 1})])
+        .concat(x.n > (x.cambios || []).length ? [[c9(''), c9(''), c9(''), c9(`… y ${x.n - x.cambios.length} cambios más`, {i: 1}), c9(''), c9('')]] : [])), 24);
+  }
   const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
   if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
   filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
@@ -269,6 +278,8 @@ function calDatosBase(es) {
     if (e.fuera) fila('Evaluación', 'Cierre', '', 'Ubicación', 'Hecha fuera del lote (prueba del administrador)');
     if (e.obs) fila('Evaluación', 'Cierre', '', 'Observaciones', e.obs);
     if (e.informado) fila('Evaluación', 'Cierre', '', 'Resultados informados a', e.informado);
+    (e.correcciones || []).forEach((x, i) => fila('Corrección', 'Registro de correcciones', i + 1, `${calCorrFecha(x.t)} · ${x.por || ''} · ${calCorrDonde(x)}${x.seg ? ' · ' + ((F || {segs: []}).segs.find(s => s.k === x.seg) || {t: 'Seguimiento'}).t : ''}`,
+      (x.cambios || []).map(c => `${c.q}: ${c.de} → ${c.a}`).join(' · ') + (x.n > (x.cambios || []).length ? ` · y ${x.n - x.cambios.length} más` : ''), '', '', '', x.n, ''));
   });
   return out;
 }

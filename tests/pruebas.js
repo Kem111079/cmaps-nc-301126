@@ -270,7 +270,7 @@ async function suite(nav, disp, extra) {
   await p.evaluate(() => { verCosechaVista('semana'); mostrarTab('mapa'); });
   // Control de calidad agrícola
   ok('Calidad oculta sin permiso del administrador', await p.evaluate(() => { mostrarTab('calidad'); return document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.tab === 'mapa' && !temaVisible('calidad'); }));
-  await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); calOlvidar(); calB = null; }); await espera(300);
+  await p.evaluate(() => { aplicarCalidad(true); localStorage.removeItem('casur_calidad_v1'); localStorage.removeItem('casur_calidad_borrador'); localStorage.removeItem('casur_calidad_borradores'); localStorage.removeItem('casur_calidad_papelera'); _calBors = null; _calBorId = null; calOlvidar(); calB = null; }); await espera(300);
   ok('Calidad visible con permiso (6 botones, sin Visita)', await p.evaluate(() => !document.querySelector('#nav button[data-tab=calidad]').hidden && document.body.dataset.navn === '6' && !document.querySelector('#nav button[data-tab=visita]')));
   const n7 = await p.evaluate(async () => { localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4)); ajustarNav(); await new Promise(r => setTimeout(r, 200));
     const r = {n: document.body.dataset.navn, usu: !$('navAdmin').hidden, corte: [...document.querySelectorAll('#nav button:not([hidden]) span')].filter(s => s.scrollWidth > s.parentElement.clientWidth + 1).map(s => s.textContent)};
@@ -299,6 +299,7 @@ async function suite(nav, disp, extra) {
   ok('Fichas: se eligen las seis fichas, cosecha y otras labores', await p.evaluate(() => ['siembra', 'resiembra', 'riego', 'herbicida', 'fert', 'despob', 'cosecha', 'otras'].every(k => document.querySelector(`#clCaja [data-tipo=${k}]:not(.off)`))));
   ok('Hoja de Calidad del lote sin desborde lateral', await desborde('#hojaBody') <= 0);
   await p.click('#clCaja [data-tipo=cosecha]'); await espera(300); await p.click('#clCaja [data-sub="cosecha|manual"]'); await espera(400);
+  const fis0 = await p.evaluate(() => { const i = $('calEval'); return {v: i.value, ph: i.placeholder}; });
   await p.fill('#calContr', 'Frente prueba'); await p.fill('input[data-k=materia][data-s=u]', '2'); await p.click('.cal-op[data-k=quema] button[data-v=Buena]');
   ok('Calidad: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso();
@@ -307,6 +308,9 @@ async function suite(nav, disp, extra) {
   await llenar({perdidas: 3, tocon: 2, despunte: 4}); await p.click('#calPtGuardar'); await espera(300);
   ok('Calidad: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso(); await p.click('#calFin'); await espera(400);
+  const sinFis = await p.evaluate(() => ({n: calTodas().length, paso: calPasos(calB)[calB.paso].k, foco: document.activeElement && document.activeElement.id, toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).join('|')}));
+  ok('Calidad: el evaluador empieza vacío y es obligatorio (no se toma el nombre del teléfono)', fis0.v === '' && fis0.ph === 'Nombre del evaluador' && sinFis.n === 0 && sinFis.paso === 'datos' && sinFis.foco === 'calEval' && /Anote el nombre del evaluador/.test(sinFis.toast), JSON.stringify([fis0, sinFis]));
+  await p.fill('#calEval', 'Evaluador Prueba'); await p.evaluate(() => calIrPaso(99)); await espera(250); await p.click('#calFin'); await espera(400);
   const conf = await p.$('.pregunta [data-r="1"]'); if (conf) { await conf.click(); await espera(400); }
   const ev = await p.evaluate(() => { const a = calTodas(); return a.length === 1 ? {pct: a[0].pct, res: a[0].res, sub: a[0].sub, n: a[0].puntos.length, tot: a[0].tot, gps: a[0].puntos.every(x => x.lat), fuera: !!a[0].fuera} : null; });
   ok('Calidad: evaluación guardada y calificada, con cada punto ubicado', ev && ev.sub === 'manual' && ev.n === 2 && ev.tot === 8 && ev.pct === 75 && ev.res === 'Regular' && ev.gps && !ev.fuera, JSON.stringify(ev));
@@ -318,7 +322,8 @@ async function suite(nav, disp, extra) {
   await p.click('#clCaja [data-tipo=siembra]'); await espera(400);
   ok('Ficha de siembra: pasos Datos, Estaciones y Cierre', await p.evaluate(() => [...document.querySelectorAll('#tabCalidad .q-pasos button span')].map(x => x.textContent).join('|') === 'Datos|Estaciones|Cierre'));
   ok('Ficha de siembra: ningún botón de opción corta su texto', await p.evaluate(() => { const bs = [...document.querySelectorAll('#tabCalidad .q-op button')]; return bs.length >= 5 && bs.every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth); }));
-  await p.fill('#calContr', 'Supervisor prueba'); await p.click('.f-op[data-f=colocada] button[data-v="Sí"]');
+  ok('Ficha de siembra: «Fiscal de calidad» vacío con el ejemplo en gris', await p.evaluate(() => $('calEval').value === '' && $('calEval').placeholder === 'Nombre Fiscal Calidad'));
+  await p.fill('#calEval', 'Fiscal Prueba'); await p.fill('#calContr', 'Supervisor prueba'); await p.click('.f-op[data-f=colocada] button[data-v="Sí"]');
   ok('Ficha de siembra: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso();
   const estS = [[152, 60, 4, 2, 1, 0, 0, 5, 6, 7], [138, 55, 6, 1, 0, 2, 0, 6, 9, 5], [160, 62, 2, 0, 0, 0, 1, 5, 5, 6]], ksS = ['yemas', 'esq', 'dM', 'dE', 'dD', 'dL', 'dS', 't0', 't5', 't10'];
@@ -352,7 +357,7 @@ async function suite(nav, disp, extra) {
   ok('Seguimiento: aparece en la lista cuando toca', sg0.antes === 'espera,espera' && /^toca,espera$/.test(sg0.toca) && sg0.fila, JSON.stringify(sg0));
   await gpsCal(false); await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400);
   ok('Seguimiento: fuera del lote no se anota', await p.evaluate(() => !calB && !document.querySelector('#tabCalidad .q-form')));
-  await gpsCal(true); await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400); await sigPaso();
+  await gpsCal(true); await p.click(`#tabCalidad [data-seg="${fs1.id}|g30"]`); await espera(400); await p.fill('#calEval', 'Fiscal Prueba'); await sigPaso();
   for (const [i, g] of [110, 95, 120].entries()) { await p.fill('.f-card[data-sec=est] input[data-f=germ]', String(g)); await p.fill('.f-card[data-sec=est] input[data-f=hijos]', '4'); if (i < 2) await sigPaso(); }
   ok('Seguimiento: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso(); await p.click('#calFin'); await espera(400);
@@ -412,12 +417,12 @@ async function suite(nav, disp, extra) {
   ok('Errores: los del navegador interno de otra aplicación no se anotan; los de los botones de la app, sí', hp.aj === 'true,true,false,false,false,false,false' && /^fichas\.js:4:2,[\w.]*:1:3$/.test(hp.anot), JSON.stringify(hp));
   await p.evaluate(() => { cerrarHoja(); calB = null; calGuardarBor(); mostrarTab('calidad'); abrirCalLote('1301'); }); await espera(900);
   await p.click('#clCaja [data-tipo=herbicida]'); await espera(500);
-  await p.fill('#calContr', 'Cuadrilla herbicida');
+  await p.fill('#calEval', 'Fiscal Prueba'); await p.fill('#calContr', 'Cuadrilla herbicida');
   const irPasoK = k => p.evaluate(k => calIrPaso(calPasos(calB).findIndex(x => x.k === k)), k).then(() => espera(250));
   await irPasoK('dos');
   const hu0 = await p.evaluate(() => ({t: [...document.querySelectorAll('#tabCalidad .q-pasos button span')].map(x => x.textContent).join('|'), filas: document.querySelectorAll('#tabCalidad .f-prod').length,
     otros: document.querySelectorAll('#tabCalidad .f-mezclas, #tabCalidad [data-f=act]').length, lista: [...document.querySelectorAll('#herbProdsL option')].map(o => o.value), u0: document.querySelector('#tabCalidad select[data-prod="0"]').value}));
-  ok('Herbicida: paso de dosis con una fila de producto y sugerencias de nombres', /\|Dosis\|/.test(hu0.t) && hu0.filas === 1 && hu0.otros === 0 && hu0.lista.includes('Indaziflan 50 SC') && hu0.lista.includes('R-Dureza-Ph-Adhe') && hu0.lista.includes('Pentamin') && hu0.u0 === 'L/ha', JSON.stringify(hu0));
+  ok('Herbicida: paso de dosis con una fila de producto y sugerencias de nombres (solo la lista completa, sin los nombres viejos)', /\|Dosis\|/.test(hu0.t) && hu0.filas === 1 && hu0.otros === 0 && hu0.lista.includes('Indaziflan 50 SC') && hu0.lista.includes('R-Dureza-Ph-Adhe') && !hu0.lista.includes('Pentamin') && !hu0.lista.includes('Ametrina') && hu0.u0 === 'L/ha', JSON.stringify(hu0));
   const prd = (i, k) => `#tabCalidad [data-prod="${i}"][data-pk="${k}"]`, otroProd = async (n, d) => { await p.click('#tabCalidad [data-prodadd]'); await espera(250);
     const i = await p.evaluate(() => document.activeElement && document.activeElement.dataset.pk === 'n' ? Number(document.activeElement.dataset.prod) : -1); if (n !== undefined) await p.fill(prd(i, 'n'), n); if (d !== undefined) await p.fill(prd(i, 'd'), d); return i; };
   await p.fill(prd(0, 'n'), 'Envoke 75 WG'); await p.fill(prd(0, 'd'), '0.03');
@@ -596,6 +601,116 @@ async function suite(nav, disp, extra) {
     ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
+  // Protección de lo anotado: varias evaluaciones en curso (una por lote), copia de seguridad, muestras sin agregar,
+  // papelera de 30 días con Deshacer, y corrección fuera del lote (los valores sí; las coordenadas no) con registro.
+  const AYU = `window.__esp = ms => new Promise(res => setTimeout(res, ms));
+    window.__si = async (n = 6) => { for (let k = 0; k < n; k++) { await __esp(180); const c = document.querySelector('.pregunta [data-r="1"]'); if (!c) return; c.click(); } };
+    window.__des = () => { const b = [...document.querySelectorAll('.toast button')].reverse().find(x => /Deshacer/.test(x.textContent)); if (b) b.click(); return !!b; };
+    window.__escribir = (sel, v) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); };`;
+  await p.evaluate(AYU); await gpsCal(true); await espera(200);
+  const pb1 = await p.evaluate(async () => {
+    const r = {}; cerrarHoja(); calB = null; _calBorId = null; document.querySelectorAll('.toast').forEach(t => t.remove());
+    await iniciarEvalCal('1301', 'despob'); const b1 = calB; r.fis = b1 && b1.evaluador === '';
+    calIrPaso(calPasos(b1).findIndex(x => x.k === 'mue'));
+    __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '5');
+    await __esp(500); r.pend = (b1.rapPend || {}).mue === '5' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b1.id].rapPend.mue === '5';
+    r.gps = b1.est.mue.length === 2 && b1.est.mue.every(x => x.lat && x.ge === 'dentro');
+    $('calAtras').click(); await __esp(100);
+    localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4));
+    const cod2 = Object.keys(LOTES).find(k => k !== '1301' && LOTES[k].nPoly && !calGeo(k).ok); r.cod2 = cod2;
+    const pr = iniciarEvalCal(cod2, 'cosecha', 'cosecha|manual'); await __si(2); await pr; const b2 = calB;
+    r.dos = !!b2 && b2.cod === cod2 && b2.libre === true && b2.id !== b1.id;
+    if (b2) { b2.contratista = 'Frente B'; calGuardarBor(); }
+    calCerrarBor(); localStorage.removeItem('casur_admin_hasta'); calVista = 'lista'; calTabV = 'pend'; renderCalidad();
+    r.lista = document.querySelectorAll('#tabCalidad .q-curso').length;
+    // La app se cierra y se vuelve a abrir
+    _calBors = null; calB = null; _calBorId = null;
+    const L = calBorLista(); r.reabre = L.length === 2 && (L.find(x => x.id === b1.id) || {rapPend: {}}).rapPend.mue === '5';
+    // Una por lote: empezar otra en 1301 abre la que está en curso
+    document.querySelectorAll('.toast').forEach(t => t.remove()); await iniciarEvalCal('1301', 'siembra');
+    r.ocupado = !!calB && calB.id === b1.id && /1301 hay una evaluación sin terminar/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
+    // Memoria llena: queda en la copia de seguridad (IndexedDB), se avisa, y al abrir se recupera lo último
+    const set0 = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'casur_calidad_borradores') throw new DOMException('lleno', 'QuotaExceededError'); return set0.call(this, k, v); };
+    try { calB.obs = 'Anotado con la memoria llena'; calGuardarBor(); pintarFormCal(); r.aviso = !document.querySelector('#tabCalidad .q-memoria').hidden; } finally { Storage.prototype.setItem = set0; }
+    await __esp(400); const id1 = calB.id; _calBors = null; calB = null; _calBorId = null;
+    r.antes = (calBorMapa()[id1] || {}).obs || ''; r.rec = await calBorRecuperar(); r.tras = (calBorMapa()[id1] || {}).obs || '';
+    // Al guardar con la muestra escrita sin «Agregar», la app pregunta y la agrega (dentro del lote)
+    calAbrirBor(id1); calB.evaluador = 'Fiscal Prueba'; calB.contratista = 'Finca prueba'; calGuardarBor();
+    const fin = terminarEvalCal(); await __si(6); await fin;
+    const e = calTodas().find(x => x.id === id1); r.guardada = e ? {n: e.est.mue.length, v3: e.est.mue[2] && e.est.mue[2].v.v, gps: e.est.mue.every(x => x.lat), fis: e.evaluador, bor: calBorLista().length} : null;
+    return r; });
+  ok('Protección: varias evaluaciones en curso (una por lote) que siguen al cerrar la app, con la muestra escrita sin «Agregar»', pb1.fis && pb1.pend && pb1.gps && pb1.dos && pb1.lista === 2 && pb1.reabre && pb1.ocupado, JSON.stringify(pb1));
+  ok('Protección: con la memoria llena avisa y la copia de seguridad recupera lo último al abrir', pb1.aviso && pb1.antes === '' && pb1.rec === 2 && pb1.tras === 'Anotado con la memoria llena', JSON.stringify(pb1));
+  ok('Protección: al guardar pregunta por la muestra sin agregar y la agrega con su ubicación', pb1.guardada && pb1.guardada.n === 3 && pb1.guardada.v3 === '5' && pb1.guardada.gps && pb1.guardada.fis === 'Fiscal Prueba' && pb1.guardada.bor === 1, JSON.stringify(pb1.guardada));
+  ok('Protección: pestaña con evaluaciones en curso sin desborde lateral', await desborde('#tabCalidad') <= 0);
+  // Fuera del lote: corregir valores y quitar/deshacer; la ubicación no cambia; queda el registro y la versión anterior en la papelera
+  await gpsCal(false); await espera(200);
+  const pb2 = await p.evaluate(async () => {
+    const r = {}, id = calTodas().find(x => x.fmt === 'despob').id, e0 = calClon(calTodas().find(x => x.id === id));
+    document.querySelectorAll('.toast').forEach(t => t.remove()); corregirEvalCal(id); const b = calB; r.abre = !!b && b.modo === 'edita' && calBloq(b);
+    calIrPaso(calPasos(b).findIndex(x => x.k === 'mue'));
+    r.addOff = document.querySelector('#tabCalidad input[data-rap="mue"]').disabled;
+    document.querySelector('#tabCalidad [data-rapsel="0"][data-sec="mue"]').click(); await __esp(50);
+    __escribir('#tabCalidad input[data-rapedit="mue"]', '2'); document.querySelector('#tabCalidad [data-rapsave="mue"]').click(); await __esp(50);
+    r.edit = b.est.mue[0].v.v === '2' && b.est.mue[0].lat === e0.est.mue[0].lat && b.est.mue[0].lng === e0.est.mue[0].lng;
+    document.querySelector('#tabCalidad [data-rapsel="1"][data-sec="mue"]').click(); await __esp(50);
+    const q = document.querySelector('#tabCalidad [data-rapx="1"]'); q.click(); await __si(1); await __esp(50);
+    r.quitada = calB.est.mue.length === 2; r.des = __des(); await __esp(50); r.vuelve = calB.est.mue.length === 3 && calB.est.mue[1].v.v === '0';
+    calB.obs = 'Corregido en la oficina'; calGuardarBor();
+    const fin = terminarEvalCal(); await __si(6); await fin;
+    const e = calTodas().find(x => x.id === id), c = (e.correcciones || [])[0] || {};
+    r.corr = {n: (e.correcciones || []).length, geo: c.geo, d: c.d > 0, por: !!c.por, cambios: (c.cambios || []).map(x => `${x.q}: ${x.de} > ${x.a}`).join('; ')};
+    r.coords = e.est.mue.every((x, i) => x.lat === e0.est.mue[i].lat && x.lng === e0.est.mue[i].lng);
+    r.papel = calPapel().filter(x => x.tipo === 'version' && x.obj.id === id).length;
+    abrirEvalCal(id); r.det = /Registro de correcciones/.test($('hojaBody').textContent) && /fuera del lote/.test($('hojaBody').textContent) && /Muestra 1 · Metros vacíos en la muestra: 3 → 2/.test($('hojaBody').textContent); cerrarHoja();
+    // Volver a la versión anterior: regresa el valor de antes y la corregida queda en la papelera
+    calPapelRestaurar(calPapel().find(x => x.tipo === 'version' && x.obj.id === id).pid);
+    const e3 = calTodas().find(x => x.id === id); r.restaura = e3.est.mue[0].v.v === '3' && !e3.correcciones && calPapel().some(x => x.tipo === 'version' && x.obj.id === id && (x.obj.correcciones || []).length === 1);
+    // Eliminar: pasa a la papelera, con Deshacer
+    document.querySelectorAll('.toast').forEach(t => t.remove()); abrirEvalCal(id); $('calBorrar').click(); await __si(1); await __esp(100);
+    r.elim = !calTodas().some(x => x.id === id) && calPapel().some(x => x.tipo === 'eval' && x.obj.id === id);
+    r.elimDes = __des(); await __esp(50); r.elimVuelve = calTodas().some(x => x.id === id) && !calPapel().some(x => x.tipo === 'eval' && x.obj.id === id);
+    // Descartar una evaluación en curso con datos: va a la papelera y se restaura
+    const b2 = calBorLista()[0], pr = descartarEvalCal(b2.id); await __si(1); await pr;
+    r.desc = !calBorLista().some(x => x.id === b2.id) && calPapel().some(x => x.tipo === 'bor' && x.obj.id === b2.id);
+    calPapelRestaurar(calPapel().find(x => x.tipo === 'bor' && x.obj.id === b2.id).pid); r.descVuelve = calBorLista().some(x => x.id === b2.id && x.contratista === 'Frente B');
+    // Papelera: hoja con lo que hay; lo de más de 30 días se borra solo
+    calVista = 'lista'; calTabV = 'eval'; renderCalidad(); r.boton = /Papelera de Calidad \(\d+\)/.test(($('calPapel') || {}).textContent || '');
+    abrirPapelCal(); r.hoja = document.querySelectorAll('#papelCaja .cal-papel-f').length === calPapel().length && calPapel().length > 0;
+    const a = calPapel(); a[a.length - 1].t = Date.now() - 31 * 864e5; calPapelGuardar(a); const n0 = a.length; await calPapelPurgar(); r.purga = calPapel().length === n0 - 1;
+    return r; });
+  ok('Corrección fuera del lote: se corrige y se quita (con Deshacer) una muestra; agregar sigue cerrado', pb2.abre && pb2.addOff && pb2.edit && pb2.quitada && pb2.des && pb2.vuelve, JSON.stringify(pb2));
+  ok('Corrección fuera del lote: queda el registro (quién, cuándo, dónde, antes → después) y las coordenadas no cambian', pb2.corr.n === 1 && pb2.corr.geo === 'fuera' && pb2.corr.d && pb2.corr.por && /Muestra 1 · Metros vacíos en la muestra: 3 > 2/.test(pb2.corr.cambios) && /Observaciones/.test(pb2.corr.cambios) && pb2.coords && pb2.papel === 1 && pb2.det, JSON.stringify(pb2.corr));
+  ok('Papelera: versión anterior, evaluación eliminada y evaluación en curso descartada se restauran; lo de más de 30 días se borra', pb2.restaura && pb2.elim && pb2.elimDes && pb2.elimVuelve && pb2.desc && pb2.descVuelve && pb2.boton && pb2.hoja && pb2.purga, JSON.stringify(pb2));
+  ok('Papelera: hoja sin desborde lateral', await desborde('#hojaBody') <= 0);
+  const pb3 = await p.evaluate(async () => {
+    const r = {}; cerrarHoja();
+    // Lista (cosecha): corregir un punto ya guardado fuera del lote; uno nuevo no se puede
+    const ec = calTodas().find(x => x.labor === 'cosecha'), p0 = calClon(ec.puntos[0]); corregirEvalCal(ec.id); const b = calB;
+    calIrPaso(calPasos(b).findIndex(x => x.k === 'pts')); r.nuevoOff = $('calPtGuardar').disabled;
+    document.querySelector('#tabCalidad [data-editpt="0"]').click(); await __esp(50);
+    __escribir('#tabCalidad .f-edita input[data-k=perdidas]', '0.5'); $('calPtListo').click(); await __esp(50);
+    r.pt = b.puntos[0].v.perdidas === '0.5' && b.puntos[0].lat === p0.lat;
+    const fin = terminarEvalCal(); await __si(4); await fin;
+    const e = calTodas().find(x => x.id === ec.id); r.corr = (e.correcciones || []).length === 1 && /Punto 1 · [^"]*: 1.2 → 0.5|"Punto 1 · [^"]*","de":"1.2","a":"0.5"/.test(JSON.stringify(e.correcciones)) && e.puntos[0].lat === p0.lat;
+    // Estación (siembra): «Borrar los datos» conserva su ubicación y se puede volver a escribir fuera del lote; Deshacer
+    const es = calTodas().find(x => x.fmt === 'siembra'); corregirEvalCal(es.id); const bs = calB; calIrPaso(calPasos(bs).findIndex(x => x.k === 'est')); calIrEst('est', 0);
+    const lat0 = bs.est.est[0].lat; document.querySelector('#tabCalidad [data-limpiar="est"]').click(); await __si(1); await __esp(50);
+    r.limpia = !filaCon(calB.est.est[0]) && calB.est.est[0].lat === lat0 && !document.querySelector('.f-card[data-sec=est]').classList.contains('bloq') && !document.querySelector('.f-card[data-sec=est] input[data-f=yemas]').disabled;
+    r.des = __des(); await __esp(50); r.vuelve = filaCon(calB.est.est[0]) && calB.est.est[0].lat === lat0;
+    // Sin cambios, descartar la corrección no deja nada en la papelera
+    const n0 = calPapel().length, pr = descartarEvalCal(); await __si(1); await pr; r.sinPapel = calPapel().length === n0 && !calB;
+    // «Todo Bueno» solo llena lo vacío
+    const hb = {id: 'calTodo', modo: 'nueva', fmt: 'herbicida', herbViejo: false, cod: '1301', fecha: fechaLocalTxt(new Date()), evaluador: '', contratista: '', informado: '', cab: {[H_MEZCLA[0][0]]: 'Malo'}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], paso: 0, creado: Date.now(), puntos: [], actual: {}, unaVez: {}};
+    calNuevoBor(hb); calIrPaso(calPasos(calB).findIndex(x => x.k === 'mez')); document.querySelector('#tabCalidad [data-todo="mez"]').click(); await __esp(50);
+    r.todo = calB.cab[H_MEZCLA[0][0]] === 'Malo' && H_MEZCLA.slice(1).every(([k]) => calB.cab[k] === 'Bueno') && /se dejaron como estaban/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
+    r.todoDes = __des(); await __esp(50); r.todoVuelve = H_MEZCLA.slice(1).every(([k]) => !calB.cab[k]);
+    calB = null; calGuardarBor(); calVista = 'lista'; renderCalidad();
+    return r; });
+  ok('Corrección fuera del lote: un punto guardado se corrige (no se agrega otro) y queda registrado', pb3.nuevoOff && pb3.pt && pb3.corr, JSON.stringify(pb3));
+  ok('Corrección fuera del lote: «Borrar los datos» conserva la ubicación de la estación y se deshace', pb3.limpia && pb3.des && pb3.vuelve && pb3.sinPapel, JSON.stringify(pb3));
+  ok('«Todo Bueno» no pisa lo ya marcado y se deshace', pb3.todo && pb3.todoDes && pb3.todoVuelve, JSON.stringify(pb3));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
