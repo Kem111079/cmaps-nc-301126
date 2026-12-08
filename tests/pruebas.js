@@ -1008,6 +1008,114 @@ async function suite(nav, disp, extra) {
   ok('Lote ocupado: el aviso dice la fecha de la evaluación', pb7.fecha, JSON.stringify(pb7));
   ok('Memoria llena: el seguimiento sin su evaluación sigue en curso; restaurar una en curso descartada no la saca de la papelera', pb7.huerfLlena && pb7.huerf && pb7.borLlena, JSON.stringify(pb7));
   ok('Memoria llena: la copia de seguridad junta lo de las dos ventanas sin traer lo quitado, y no lo pierde al escribir con espacio', pb7.copia && pb7.copiaOk, JSON.stringify(pb7));
+
+  // Entrega 2: informe técnico en PDF con el mapa de las estaciones (IDW recortado al lote), KML/KMZ y estaciones en el mapa
+  const pb8 = await p.evaluate(async () => {
+    const r = {}; cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    const l = LOTES['1301'], fs0 = l.feats, bb = [Math.min(...fs0.map(f => f.bbox[0])), Math.min(...fs0.map(f => f.bbox[1])), Math.max(...fs0.map(f => f.bbox[2])), Math.max(...fs0.map(f => f.bbox[3]))];
+    const pts = []; for (let j = 1; j < 30 && pts.length < 12; j++) for (let i = 1; i < 30 && pts.length < 12; i++) { const x = bb[0] + (bb[2] - bb[0]) * ((i * 7 + j * 3) % 29) / 29, y = bb[1] + (bb[3] - bb[1]) * ((j * 11 + i * 5) % 29) / 29; if (fs0.some(f => contiene(f, x, y)) && pts.every(q => Math.hypot(q.lng - x, q.lat - y) > (bb[3] - bb[1]) / 12)) pts.push({lat: y, lng: x, acc: 5, t: Date.now()}); }
+    r.pts = pts.length;
+    const hoy = fechaLocalTxt(new Date()), base = {tipo: '', cod: l.cod, hac: l.hac || '', zona: l.zona || '', fecha: hoy, contratista: 'Cuadrilla «Prueba» & Cía', evaluador: 'Fiscal Ñandú', informado: '', obs: 'Observación con (paréntesis) y \\ barra', fotos: [], seg: {}, creado: Date.now(), guardado: Date.now()};
+    const sie = Object.assign({}, base, {id: 'pb8-sie', fmt: 'siembra', cab: {largo: '10'}, est: {est: pts.slice(0, 6).map((g, i) => Object.assign({v: {yemas: String(i === 5 ? 100 : 150), dM: String(i === 5 ? 30 : 2), t0: '6', t5: '6', t10: '6'}}, g)).concat([{v: {yemas: '140'}}])}});
+    const fer = Object.assign({}, base, {id: 'pb8-fer', fmt: 'fert', cab: {plan: '6', unidad: 'kg', distEval: '100', tiempo: '72', sacos: '0', vel: '5', surco: '1.5', encalle: 'Caña planta'}, est: {estat: pts.slice(0, 3).map(g => Object.assign({v: {s1: '3.8', s2: '3.8', s3: '3.8', s4: '3.8'}}, g)), prof: pts.slice(3, 5).map(g => Object.assign({v: {t1a: '14', t1ad: '15', t1b: '14', t1bd: '15'}}, g))}});
+    const sin = Object.assign({}, base, {id: 'pb8-sin', fmt: 'despob', cab: {largo: '100'}, est: {mue: [{v: {v: '4'}}, {v: {v: '8'}}]}});
+    const cos = Object.assign({}, base, {id: 'pb8-cos', tipo: 'cosecha', labor: 'cosecha', sub: 'manual', puntos: pts.slice(0, 2).map(g => Object.assign({v: {perdidas: '1', tocon: '2', despunte: '0'}}, g)), unaVez: {materia: '2', quema: 'Buena'}});
+    [sie, fer, sin].forEach(e => { e.par = calPar(e.fmt); e.parSin = true; calCalificar(e); }); { const q = calificar(cos); Object.assign(cos, {ok: q.ok, tot: q.tot, pct: calRed(q.pct), res: q.res}); }
+    const antes = calTodas(); calGuardarTodas(antes.filter(e => !/^pb8-/.test(e.id)).concat([sie, fer, sin, cos]));
+    // Variables del mapa: cada una con su sección y solo estaciones con dato y ubicación
+    const vS = calMapaVars(sie), yv = vS.find(v => v.k === 'yv'), vF = calMapaVars(fer), vC = calMapaVars(cos);
+    r.vars = yv && yv.filas.length === 6 && yv.sec === 'est' && rgCumple(yv, yv.filas[0].val) === true && vS.find(v => v.k === 'dan').filas.some(f => rgCumple(vS.find(v => v.k === 'dan'), f.val) === false)
+      && vF.find(v => v.k === 'dos').sec === 'estat' && vF.find(v => v.k === 'prof').sec === 'prof' && vF.find(v => v.k === 'prof').filas.length === 2 && calFilasGeo(fer).length === 5
+      && vC[0].k === 'cump' && vC.some(v => v.k === 'perdidas') && !calMapaVars(sin).length && !calFilasGeo(sin).length;
+    r.radio = rgRadio(yv) >= 30 && isFinite(rgRadio(yv)) && rgMapaCanvas(sie, yv).radio === rgRadio(yv) && rgMapaCanvas(cos, vC[0]).radio === undefined;
+    // Texto del PDF: WinAnsi, paréntesis escapados, símbolos sin equivalente cambiados
+    r.cad = pdfCad('Ñandú (1) \\ ≥ 5 — ok') === '(\xd1and\xfa \\(1\\) \\\\ >= 5 \x97 ok)' && pdfLineas('una frase bastante larga que no cabe en tan poco ancho', 80, 10).every(x => pdfAncho(x, 10) <= 80) && pdfLineas('a\nb', 500, 10).length === 2;
+    // Estructura del PDF: cada referencia de la tabla xref apunta a su objeto y las páginas coinciden
+    const valido = u8 => { const t = Array.from(u8, c => String.fromCharCode(c)).join(''); if (!t.startsWith('%PDF-1.4') || !t.trimEnd().endsWith('%%EOF')) return 'cabecera';
+      const sx = +t.match(/startxref\n(\d+)\n%%EOF\s*$/)[1]; if (t.slice(sx, sx + 4) !== 'xref') return 'startxref';
+      const ls = t.slice(sx).split('\n'), n = +ls[1].split(' ')[1]; for (let i = 1; i < n; i++) { const off = +ls[2 + i].slice(0, 10); if (!t.startsWith(`${i} 0 obj`, off)) return 'objeto ' + i; }
+      const nP = (t.match(/\/Type \/Page /g) || []).length, cnt = +t.match(/\/Count (\d+)/)[1]; if (nP !== cnt || !nP) return 'páginas';
+      for (const m of t.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) { const a = m.index + m[0].length; if (t.slice(a + +m[1], a + +m[1] + 10) !== '\nendstream') return 'largo'; }
+      return {t, nP, img: (t.match(/\/DCTDecode/g) || []).length}; };
+    const pS = valido(await pdfEvalCal('pb8-sie', true)), pC = valido(await pdfEvalCal('pb8-cos', true)), pN = valido(await pdfEvalCal('pb8-sin', true)), pF = valido(await pdfEvalCal('pb8-fer', true));
+    r.pdf = [pS, pC, pN, pF].map(x => typeof x === 'string' ? x : x.nP + 'p/' + x.img + 'i').join(',');
+    r.pdfOk = [pS, pC, pN, pF].every(x => typeof x === 'object');
+    r.pdfTxt = r.pdfOk && pS.t.includes('(Informe t\xe9cnico de control de calidad)') && pS.t.includes('(Estaci\xf3n 6)') && pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
+      && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img >= 1 + vS.length && /\(P\xe1gina 1 de \d+\)/.test(pS.t)
+      && pC.t.includes('(Mapa \xb7 Cumplimiento del punto)') && pN.t.includes('no tienen ubicaci\xf3n GPS') && pN.img === 1;
+    // Informe del período (lo filtrado)
+    const filAntes = Object.assign({}, calFil); calFil.labor = ''; calFil.dias = 0;
+    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Evaluaciones del per\xedodo)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    // KML: XML válido, una marca por estación más el lote, color según el parámetro
+    const kml = await kmzEvalCal('pb8-sie', true), doc = new DOMParser().parseFromString(kml, 'application/xml'), pm = [...doc.getElementsByTagName('Placemark')];
+    r.kml = !doc.getElementsByTagName('parsererror').length && pm.length === 7 && pm[0].getElementsByTagName('Polygon').length >= 1
+      && pm.filter(x => /Estación/.test(x.getElementsByTagName('name')[0].textContent)).length === 6 && pm[6].getElementsByTagName('styleUrl')[0].textContent === '#nocumple' && pm[1].getElementsByTagName('styleUrl')[0].textContent === '#cumple'
+      && pm[1].getElementsByTagName('coordinates')[0].textContent === `${pts[0].lng},${pts[0].lat},0` && /Cuadrilla «Prueba» &amp; Cía/.test(kml);
+    const kP = await kmzCalidad(true), dP = new DOMParser().parseFromString(kP, 'application/xml');
+    r.kmlP = !dP.getElementsByTagName('parsererror').length && dP.getElementsByTagName('Folder').length === calFiltradas().filter(e => calFilasGeo(e).length).length && calFiltradas().filter(e => calFilasGeo(e).length).length >= 3 && calFiltradas().some(e => e.id === 'pb8-sin'); // la despoblación de prueba (sin GPS) no lleva carpeta
+    const z = new Uint8Array(await (await kmzDe('', kml)).arrayBuffer()), zt = Array.from(z.slice(0, 60), c => String.fromCharCode(c)).join('');
+    r.kmz = zt.startsWith('PK\x03\x04') && zt.includes('doc.kml');
+    Object.assign(calFil, filAntes);
+    // Botones: en el detalle (KMZ y mapa solo con estaciones ubicadas) y en la lista; descargan con su nombre
+    const bajados = [], dOrig = descargarBlob; window.descargarBlob = (n, b) => bajados.push([n, b.type, b.size]);
+    try {
+      mostrarTab('calidad'); abrirEvalCal('pb8-sie'); await new Promise(x => setTimeout(x, 200));
+      r.botones = !!$('calPdfUna') && !!$('calEstMapa') && !!$('calKmzUna');
+      $('calPdfUna').click(); await new Promise(x => setTimeout(x, 20)); r.espera = $('calPdfUna').disabled && /Generando/.test($('calPdfUna').textContent);
+      for (let k = 0; k < 100 && !bajados.length; k++) await new Promise(x => setTimeout(x, 50));
+      r.boton = !$('calPdfUna').disabled && /Informe PDF/.test($('calPdfUna').textContent);
+      $('calKmzUna').click(); for (let k = 0; k < 100 && bajados.length < 2; k++) await new Promise(x => setTimeout(x, 50));
+      r.bajados = bajados.map(b => b[0] + ':' + b[1]).join('|');
+      r.nombres = /^calidad_siembra_1301_\d{4}-\d\d-\d\d\.pdf$/.test(bajados[0][0]) && bajados[0][1] === 'application/pdf' && /\.kmz$/.test(bajados[1][0]);
+      cerrarHoja(); abrirEvalCal('pb8-sin'); await new Promise(x => setTimeout(x, 200));
+      r.sinGps = !!$('calPdfUna') && !$('calEstMapa') && !$('calKmzUna'); cerrarHoja();
+      calVista = 'lista'; calTabV = 'eval'; renderCalidad(); await new Promise(x => setTimeout(x, 100));
+      r.lista = !!$('calPdf') && !!$('calKmz');
+    } finally { window.descargarBlob = dOrig; }
+    // Estaciones en el mapa de la app: un círculo numerado por estación y la barra con «Cerrar»
+    verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 400));
+    const capa = _rgCapa.getLayers(); r.mapa = capa.length === 6 && !$('estBar').hidden && /Siembra · lote 1301/.test($('estBar').textContent) && document.querySelectorAll('.leaflet-tooltip.est-num').length === 6
+      && map.getBounds().contains([pts[0].lat, pts[0].lng]) && capa.filter(c => c.options.fillColor === 'rgb(192,57,43)').length === 1;
+    $('estBarFin').click(); await new Promise(x => setTimeout(x, 400)); r.cerrar = $('estBar').hidden && !_rgCapa.getLayers().length && !document.querySelectorAll('.leaflet-tooltip.est-num').length;
+    // Revisión: seguimientos en el mapa, peor cincel, duplicados, palabras largas, filas altas, caracteres de control, título, Atrás y medición
+    const sieG = Object.assign({}, sie, {id: 'pb8-sieg', seg: {g30: {fecha: hoy, est: {est: pts.slice(0, 6).map((g, i) => ({v: {germ: String(i === 0 ? 50 : 90)}}))}}}});
+    const vG = calMapaVars(sieG).find(v => v.k === 'g30');
+    const her = Object.assign({}, base, {id: 'pb8-her', fmt: 'herbicida', cab: {}, par: calPar('herbicida'), est: {est: pts.slice(0, 4).map(g => Object.assign({v: {g: '10', h: '0', c: '0', cana: '20'}}, g))},
+      seg: {s10: {fecha: hoy, est: {est: [['1', '0'], ['5', '3'], ['0', '0'], ['2', '0']].map(([g, d]) => ({v: {g, h: '0', c: '0', canaD: d}}))}}}});
+    const vH = calMapaVars(her), s10 = vH.find(v => v.k === 's10'), s10d = vH.find(v => v.k === 's10d');
+    r.segs = !!vG && vG.filas.length === 6 && rgCumple(vG, vG.filas[0].val) === false && rgCumple(vG, vG.filas[1].val) === true
+      && !!s10 && s10.filas.length === 4 && rgCumple(s10, s10.filas[1].val) === false && rgCumple(s10, s10.filas[0].val) === true && !!s10d && rgCumple(s10d, s10d.filas[1].val) === false;
+    const ferP = Object.assign({}, fer, {est: {prof: [Object.assign({v: {t1a: '5', t1b: '25', t2a: '5', t2b: '25'}}, pts[0]), Object.assign({v: {t1a: '12', t1b: '14', t2a: '15', t2b: '13'}}, pts[1])]}}), vP = calMapaVars(ferP).find(v => v.k === 'prof');
+    r.peor = !!vP && rgCumple(vP, vP.filas[0].val) === false && rgCumple(vP, vP.filas[1].val) === true && vP.filas[1].val === 12;
+    const f3 = pts.slice(0, 3).map(q => ({lat: q.lat, lng: q.lng, val: 1}));
+    r.dup = Math.abs(rgRadio({filas: f3.flatMap(q => [q, Object.assign({}, q)])}) - rgRadio({filas: f3})) < 1e-9;
+    r.palabra = pdfLineas('a ' + 'x'.repeat(100), 100, 10).every(x => pdfAncho(x, 10) <= 100) && pdfLineas('Hacienda SanJerónimoDeLasMontañasAltasDelNorte', 80, 8.5, true).every(x => pdfAncho(x, 8.5, true) <= 80) && pdfAncho('í', 1000) === 278;
+    const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
+    calGuardarTodas(calTodas().concat([lar]));
+    const pL = valido(await pdfEvalCal('pb8-larga', true)), ys = typeof pL === 'object' ? [...pL.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
+    r.alta = typeof pL === 'object' && ys.length > 100 && ys.every(y => y > 15 && y < 792) && pL.t.includes('( fin)') === false && /fin\)/.test(pL.t) && pL.t.includes('/Title <FEFF');
+    const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
+      && /<\/description><styleUrl>/.test(kL);
+    verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 300)); const capas0 = capasAbiertas();
+    atrasUnaCapa(); r.atras = capas0 >= 1 && $('estBar').hidden && !_rgCapa.getLayers().length;
+    verEstacionesCal('pb8-sie'); medirIniciar('dist'); r.medir = $('estBar').hidden && !_rgCapa.getLayers().length; medirCerrar();
+    calGuardarTodas(calTodas().filter(e => !/^pb8-/.test(e.id))); document.querySelectorAll('.toast').forEach(t => t.remove());
+    return r; });
+  ok('Informe técnico: variables del mapa por estación, cada una con su sección; sin GPS no hay mapa', pb8.pts >= 6 && pb8.vars, JSON.stringify(pb8));
+  ok('Informe técnico: interpolación con radio de influencia; con menos de 3 estaciones no se interpola', pb8.radio, JSON.stringify(pb8));
+  ok('PDF: texto WinAnsi con acentos, paréntesis y símbolos; las líneas caben en su ancho', pb8.cad, JSON.stringify(pb8));
+  ok('PDF: estructura válida (xref, páginas, largos) en siembra, cosecha, sin GPS y fertilización', pb8.pdfOk, pb8.pdf);
+  ok('PDF: trae encabezado, estaciones con coordenadas, un mapa por variable y número de página', pb8.pdfTxt, JSON.stringify(pb8));
+  ok('PDF del período: resúmenes y lista de evaluaciones', pb8.periodo, JSON.stringify(pb8));
+  ok('KML: válido, el lote y una marca por estación con su color y coordenadas; KMZ es un ZIP con doc.kml', pb8.kml && pb8.kmlP && pb8.kmz, JSON.stringify(pb8));
+  ok('Botones: Informe PDF, Estaciones en el mapa y KMZ (solo con GPS) en el detalle; PDF y KMZ en la lista', pb8.botones && pb8.sinGps && pb8.lista, JSON.stringify(pb8));
+  ok('Botones: muestran «Generando…» y descargan el PDF y el KMZ con su nombre', pb8.espera && pb8.boton && pb8.nombres, JSON.stringify(pb8));
+  ok('Estaciones en el mapa: un círculo numerado por estación, en rojo la que no cumple; «Cerrar» las quita', pb8.mapa && pb8.cerrar, JSON.stringify(pb8));
+  ok('Mapa: germinación y efectividad de herbicida (seguimientos) por estación; fertilización con el cincel más alejado', pb8.segs && pb8.peor, JSON.stringify(pb8));
+  ok('Radio de influencia: dos estaciones con la misma lectura del GPS no lo achican', pb8.dup, JSON.stringify(pb8));
+  ok('PDF: una palabra larga se parte; una fila más alta que la página sigue en la siguiente; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
+  ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
+  ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde

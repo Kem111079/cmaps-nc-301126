@@ -921,7 +921,7 @@ function pintarPanorama() { const b = $('btnPanorama'); if (b) { b.classList.tog
 
 /* ── Medición de distancia y área ── */
 const medir = {modo: null, pts: []};
-function medirIniciar(modo) { medir.modo = modo; medir.pts = []; cerrarCard(); medirPintar(); histPedir(); toast(modo === 'area' ? 'Toque el mapa para marcar el contorno.' : 'Toque el mapa para marcar puntos.'); }
+function medirIniciar(modo) { if (typeof cerrarEstacionesCal === 'function') cerrarEstacionesCal(); medir.modo = modo; medir.pts = []; cerrarCard(); medirPintar(); histPedir(); toast(modo === 'area' ? 'Toque el mapa para marcar el contorno.' : 'Toque el mapa para marcar puntos.'); }
 function medirPunto(ll) { medir.pts.push(L.latLng(ll.lat, ll.lng)); medirPintar(); }
 function medirDeshacer() { medir.pts.pop(); medirPintar(); }
 /* Imagen de la medición para WhatsApp: la figura sobre los lotes que toca, con el resultado grande. */

@@ -142,6 +142,9 @@ body.con-card.card-full .leyenda{display:none}
 /* Medición */
 .medir{position:absolute;z-index:895;left:10px;right:10px;bottom:16px;background:var(--sup);border:2px solid #e6007e;border-radius:var(--r);box-shadow:var(--sombra);padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .medir span{flex:1 1 200px;font-size:calc(16px * var(--esc))}.medir .btn{flex:0 0 auto;min-width:110px}
+.est-bar{border-color:var(--verde)}.est-bar span small{display:block;color:var(--texto2);font-size:calc(13px * var(--esc))}.est-bar i{font-style:normal;font-weight:700}
+.est-si{color:var(--bien)}.est-no{color:var(--mal);font-weight:700}.cal-inf{margin-top:-4px}
+.leaflet-tooltip.est-num{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:800;font-size:12px;padding:0;margin:0}.leaflet-tooltip.est-num::before{display:none}
 
 /* Botones */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:6px 16px;line-height:1.2;border-radius:14px;border:2px solid transparent;font-weight:800;font-size:calc(16px * var(--esc));text-decoration:none;flex:1;text-align:center;text-wrap:balance}
