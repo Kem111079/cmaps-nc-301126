@@ -100,64 +100,83 @@ function rpPares(filas, pares) {
     filas.push({h: largo ? 27 : 17, c: [xc(a[0], lab), xc(a[1], val(a[2]), 4)].concat(b ? [xc(b[0], lab, 3), xc(b[1], val(b[2]), 3)] : [xc('', {bd: 'b'}, 6)])});
   }
 }
-const rpPie = filas => { filas.push({h: 10, c: []}, {h: 26, c: [xc('Calificación: % de mediciones dentro de los parámetros de la gerencia agrícola. Bueno ≥ 90 % · Regular 75–89 % · Malo < 75 %. ' + subXlsx(''), {i: 1, sz: 8.5, col: XC.gris, wrap: 1, v: 't'}, RP_N)]}); };
+// sinConf: el reporte trae fichas calificadas con los valores de partida (cosecha y otras labores tienen metas fijas).
+const rpPie = (filas, sinConf) => { filas.push({h: 10, c: []}, {h: 36, c: [xc('Calificación. Fichas: % de parámetros que cumplen (cada resultado total frente a su parámetro). Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo < 75 %.'
+  + (sinConf ? ' Parámetros: valores de partida de la app, sin confirmar por la gerencia agrícola.' : '') + ' ' + subXlsx(''), {i: 1, sz: 8.5, col: XC.gris, wrap: 1, v: 't'}, RP_N)]}); };
+const calFichaSin = e => !!(e.fmt && FICHAS[e.fmt]) && e.parSin !== false;
 const calResp = e => e.contratista || 'Sin dato';
 const calIndClave = e => e.fmt ? fichaRes(e).ind.filter(x => x.clave && x.val !== null) : [];
 /* Lo que más se desvía en una evaluación. */
 function calDesvio(e) {
-  if (e.fmt) { const x = fichaRes(e).ind.filter(i => i.n && i.ok < i.n).sort((a, b) => a.ok / a.n - b.ok / b.n)[0]; return x ? `${x.t}: ${indVal(x)} · cumplen ${x.ok} de ${x.n} ${x.de || 'mediciones'} (parámetro ${x.meta})` : ''; }
+  if (e.fmt) { const xs = fichaRes(e).ind.filter(i => indConPar(i) && !i.kpi); return xs.map(x => `${x.t}: ${indVal(x)} (parámetro ${x.meta})${x.n > 1 && !x.txt ? ` · ${x.ok} de ${x.n} ${x.de || 'mediciones'} dentro` : ''}`).slice(0, 2).join(' · ') + (xs.length > 2 ? ` · y ${xs.length - 2} más` : ''); }
   const x = calPorVariable(e).filter(i => i.n && i.ok < i.n).sort((a, b) => a.ok / a.n - b.ok / b.n)[0]; return x ? `${x.v.t}: ${x.val} · cumplen ${x.ok} de ${x.n} (meta ${metaTxt(x.v)})` : '';
 }
 
+/* Seguimientos por hacer en el informe: todos los que faltan, no solo los de esta semana. */
+const calSegsPorHacer = es => es.filter(e => e.fmt && FICHAS[e.fmt]).flatMap(e => fichaSegs(e).concat(calDesp2(e, es)).filter(x => !x.hecho).map(x => ({e, x}))).sort((a, b) => a.x.toca.localeCompare(b.x.toca));
+/* Los del período: también los de evaluaciones anteriores cuya ventana llega al período (la 2.ª despoblación toca unos 130 días después de la 1.ª). */
+function calSegsPorHacerDe(es) {
+  const desde = calFil.dias ? fechaLocalTxt(new Date(Date.now() - calFil.dias * 864e5)) : '';
+  return calSegsPorHacer([...new Set(es.concat(calFiltradas(null, true)))]).filter(p => es.includes(p.e) || !desde || p.x.hasta >= desde);
+}
 /* ── Reporte ejecutivo del período ── */
 function calInformeGeneral(es) {
-  const filas = [], n = es.length, prom = es.reduce((s, e) => s + (e.pct || 0), 0) / n, res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length;
+  const filas = [], n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, porHacer = calSegsPorHacerDe(es);
   const fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size, pct = {fmt: '0" %"'};
   rpCabeza(filas, 'Control de calidad de labores agrícolas', `Informe ejecutivo · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${calTipoDef(calFil.labor) ? ' · ' + calTipoDef(calFil.labor).t : ''}`);
-  rpCifras(filas, [{t: 'EVALUACIONES', v: n, d: `en ${lotes} lote${lotes === 1 ? '' : 's'}`}, {t: 'CUMPLIMIENTO', v: Math.round(prom), fmt: '0" %"', d: res, col: rpCol(res)[0], bg: rpCol(res)[1], span: 2},
-    {t: 'BUENAS', v: cuenta('Bueno'), d: '≥ 90 %', col: XC.bien, span: 2}, {t: 'REGULARES', v: cuenta('Regular'), d: '75–89 %', col: XC.medio, span: 2}, {t: 'MALAS', v: cuenta('Malo'), d: '< 75 %', col: XC.mal, span: 2}, {t: 'SEGUIMIENTOS', v: calPendientes(es).filter(p => p.x.estado !== 'espera').length, d: 'por hacer', span: 2}]);
+  rpCifras(filas, [{t: 'EVALUACIONES', v: n, d: `en ${lotes} lote${lotes === 1 ? '' : 's'}`}, {t: 'CUMPLIMIENTO', v: prom === null ? '—' : Math.round(prom), fmt: '0" %"', d: res || 'sin calificar', col: rpCol(res)[0], bg: rpCol(res)[1], span: 2},
+    {t: 'BUENAS', v: cuenta('Bueno'), d: '≥ 90 %', col: XC.bien, span: 2}, {t: 'REGULARES', v: cuenta('Regular'), d: '75–89 %', col: XC.medio, span: 2}, {t: 'MALAS', v: cuenta('Malo'), d: '< 75 %', col: XC.mal, span: 2}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, d: 'ya tocan', span: 2}]);
   const grupo = (t, gs, rot) => { rpSeccion(filas, t);
     rpTabla(filas, [{t: rot, h: 'l'}, {t: 'Evaluaciones', span: 2}, {t: 'Lotes'}, {t: 'Cumplimiento', span: 2}, {t: '', span: 2, h: 'l'}, {t: 'Buenas'}, {t: 'Regulares'}, {t: 'Malas'}],
-      gs.map(g => { const r = calResDe(g.pct), col = rpCol(r)[0]; return [{v: g.nom, s: {b: 1}}, {v: g.n}, {v: g.lotes}, {v: Math.round(g.pct), s: Object.assign({b: 1, col}, pct)}, {v: rpBarra(g.pct), s: {fn: 'Arial', sz: 8, col}}, {v: g.buenos || '', s: {col: XC.bien}}, {v: g.regulares || '', s: {col: XC.medio}}, {v: g.malos || '', s: {col: XC.mal, b: 1}}]; })); };
-  grupo('Resumen por labor', calGrupos(es, e => e.fmt || e.labor + '|' + e.sub, calNom), 'Labor');
+      gs.map(g => { const r = calResDe(g.pct), col = rpCol(r)[0]; return [{v: g.nom, s: {b: 1}}, {v: g.n}, {v: g.lotes}, {v: g.pct === null ? '—' : Math.round(g.pct), s: Object.assign({b: 1, col}, pct)}, {v: rpBarra(g.pct), s: {fn: 'Arial', sz: 8, col}}, {v: g.buenos || '', s: {col: XC.bien}}, {v: g.regulares || '', s: {col: XC.medio}}, {v: g.malos || '', s: {col: XC.mal, b: 1}}]; })); };
+  grupo('Resumen por labor', calGrupos(es, calClaveLabor, calNom), 'Labor');
   grupo('Resumen por responsable de la labor', calGrupos(es, calResp), 'Responsable');
-  // Indicadores clave de las fichas: promedio del período frente al parámetro.
+  // Indicadores clave de las fichas: promedio del período y en cuántas evaluaciones el resultado cumplió su parámetro.
   const ind = new Map();
-  es.filter(e => e.fmt && FICHAS[e.fmt]).forEach(e => calIndClave(e).forEach(x => { const k = e.fmt + '|' + x.t, g = ind.get(k) || ind.set(k, {lab: calNom(e), t: x.t, u: x.u, meta: x.meta, vals: [], ok: 0}).get(k); g.vals.push(x.val); if (indCumple(x)) g.ok++; }));
+  es.filter(e => e.fmt && FICHAS[e.fmt]).forEach(e => calIndClave(e).forEach(x => { const k = calClaveLabor(e) + '|' + x.t, g = ind.get(k) || ind.set(k, {lab: calNom(e), t: x.t, u: x.u, metas: new Set(), vals: [], n: 0, ok: 0}).get(k);
+    if (!x.txt && typeof x.val === 'number') g.vals.push(x.val); if (x.meta) g.metas.add(x.meta); if (indConPar(x)) { g.n++; if (x.kpi) g.ok++; } }));
   if (ind.size) { rpSeccion(filas, 'Indicadores clave', 'promedio del período y evaluaciones cuyo resultado cumple el parámetro');
     rpTabla(filas, [{t: 'Labor', h: 'l'}, {t: 'Indicador', span: 3, h: 'l'}, {t: 'Promedio', span: 2}, {t: 'Parámetro', span: 2}, {t: 'Evaluaciones', span: 2}, {t: 'Cumplen'}],
-      [...ind.values()].map(g => { const r = g.ok === g.vals.length ? 'Cumple' : g.ok / g.vals.length >= .75 ? 'Parcial' : 'No cumple'; return [{v: g.lab, s: {b: 1}}, {v: g.t}, {v: `${nf.format(calRed(fProm(g.vals)))} ${g.u}`, s: {b: 1, col: rpCol(r)[0]}}, {v: g.meta || '—'}, {v: g.vals.length}, {v: `${g.ok} de ${g.vals.length}`, s: rpChip(r)}]; })); }
+      [...ind.values()].map(g => { const r = g.n ? calResDe(g.ok / g.n * 100) : '', m = [...g.metas];
+        return [{v: g.lab, s: {b: 1}}, {v: g.t}, {v: g.vals.length ? `${nf.format(calRed(fProm(g.vals)))} ${g.u}` : '—', s: {b: 1, col: rpCol(r)[0]}}, {v: m.length ? m.join(' / ') : 'sin parámetro', s: m.length > 1 ? {sz: 8.5, wrap: 1} : {}}, {v: g.vals.length}, {v: g.n ? `${g.ok} de ${g.n}` : 'informativo', s: g.n ? rpChip(r) : {col: XC.gris}}]; })); }
   const mal = es.filter(e => e.res === 'Malo' || e.res === 'Regular').sort((a, b) => (a.pct || 0) - (b.pct || 0)).slice(0, 15);
   if (mal.length) { rpSeccion(filas, 'Lotes que requieren atención', 'evaluaciones regulares y malas, de menor a mayor cumplimiento');
     rpTabla(filas, [{t: 'Lote y hacienda', h: 'l'}, {t: 'Fecha', span: 2}, {t: 'Labor', span: 3, h: 'l'}, {t: 'Cumpl.'}, {t: 'Principal desviación', span: 4, h: 'l'}],
-      mal.map(e => [{v: `${e.cod} · ${e.hac || ''}`, s: {b: 1}}, {v: parseISO(e.fecha) || '', s: {fmt: 'dd/mm/yyyy'}}, {v: calNom(e)}, {v: Math.round(e.pct), s: Object.assign(rpChip(e.res), pct)}, {v: calDesvio(e), s: {sz: 8.5, wrap: 1}}]), 27); }
-  const pend = calPendientes(es);
-  if (pend.length) { rpSeccion(filas, 'Seguimientos por hacer', 'germinación, efectividad del herbicida y calicatas');
+      mal.map(e => [{v: `${e.cod} · ${e.hac || ''}`, s: {b: 1}}, {v: parseISO(e.fecha) || '', s: {fmt: 'dd/mm/yyyy'}}, {v: calNom(e)}, {v: typeof e.pct === 'number' ? Math.round(e.pct) : '—', s: Object.assign(rpChip(e.res), pct)}, {v: calDesvio(e), s: {sz: 8.5, wrap: 1}}]), 27); }
+  const pend = porHacer;
+  if (pend.length) { rpSeccion(filas, 'Seguimientos por hacer', 'germinación, efectividad del herbicida, calicatas y 2.ª evaluación de despoblación');
     rpTabla(filas, [{t: 'Lote y hacienda', h: 'l'}, {t: 'Labor', span: 3, h: 'l'}, {t: 'Seguimiento', span: 3, h: 'l'}, {t: 'Toca', span: 2}, {t: 'Estado', span: 2}],
       pend.map(({e, x}) => [{v: `${e.cod} · ${e.hac || ''}`, s: {b: 1}}, {v: `${calNom(e)} del ${fechaCortaDM(e.fecha)}`}, {v: x.s.t}, {v: parseISO(x.toca) || '', s: {fmt: 'dd/mm/yyyy'}}, {v: segCuando(x), s: rpChip(x.estado === 'atrasado' ? 'Malo' : x.estado === 'toca' ? 'Regular' : '')}])); }
   rpSeccion(filas, 'Evaluaciones del período', `${n} evaluaci${n === 1 ? 'ón' : 'ones'}`);
   rpTabla(filas, [{t: 'Lote y hacienda', h: 'l'}, {t: 'Fecha', span: 2}, {t: 'Labor', span: 3, h: 'l'}, {t: 'Responsable de la labor', span: 2, h: 'l'}, {t: 'Cumpl.'}, {t: 'Resultado', span: 2}],
     es.map(e => [{v: `${e.cod} · ${e.hac || ''}`, s: {b: 1}}, {v: parseISO(e.fecha) || '', s: {fmt: 'dd/mm/yyyy'}}, {v: calNom(e)}, {v: e.contratista || ''}, {v: e.pct === null || e.pct === undefined ? '' : Math.round(e.pct), s: Object.assign({b: 1, col: rpCol(e.res)[0]}, pct)}, {v: e.res || 'Sin calificar', s: rpChip(e.res)}]));
   const fichas = [...new Set(es.map(e => e.fmt).filter(f => FICHAS[f]))];
-  if (fichas.length) { rpSeccion(filas, 'Parámetros de la gerencia agrícola', 'vigentes en este teléfono; cada evaluación guarda los suyos');
+  if (fichas.length) { const m = calParMeta(); rpSeccion(filas, 'Parámetros de la gerencia agrícola', calParConf() ? `confirmados por el administrador el ${fechaCorta(fechaLocalTxt(new Date(m.t)))}; cada evaluación guarda los suyos` : 'valores de partida de la app, SIN CONFIRMAR por la gerencia agrícola; cada evaluación guarda los suyos');
     rpTabla(filas, [{t: 'Labor', h: 'l'}, {t: 'Parámetro', span: 7, h: 'l'}, {t: 'Valor', span: 3}],
       fichas.flatMap(f => { const P = calPar(f); return FICHA_PAR[f].map((p, i) => [{v: i ? '' : FICHAS[f].t, s: {b: 1}}, {v: p.t}, {v: P[p.k] === null || P[p.k] === undefined ? 'sin meta' : `${nf.format(P[p.k])} ${p.u}`}]); })); }
-  rpPie(filas);
+  rpPie(filas, es.some(calFichaSin));
   return {nombre: 'Reporte', cols: RP_COLS, filas, vertical: true, logo: {w: 150, h: 50}};
 }
 
 /* ── Reporte de una evaluación: la ficha, lista para imprimir y firmar ── */
-function rpEstaciones(filas, sec, rows, P, titulo) {
+/* Cálculos por estación o muestra que van debajo de lo anotado (como en el formato de papel). */
+const RP_DERIV = {
+  'riego|mue': r => [['Lámina aplicada', 'mm', riegoLamina(r)], ['Agua que llega al lote', '%', riegoEf(r)]],
+  'fert|estat': (r, cab) => { const m = fertMuestra(r, cab || {}); return [[`Total neto de la muestra`, (cab || {}).unidad || 'kg', m ? m.total : null], ['Dosis calculada', 'qq/ha', m ? m.qq : null]]; }
+};
+function rpEstaciones(filas, sec, rows, P, titulo, cab, fmt, e) {
   const cs = sec.grupos.flatMap(g => g.campos.map(c => ({c, g: g.pre || ''}))), idx = (rows || []).map((r, i) => i).filter(i => filaCon(rows[i])); if (!idx.length) return;
-  rpSeccion(filas, titulo || sec.t, `${idx.length} ${sec.uno.toLowerCase()}${idx.length === 1 ? '' : 's'}`);
+  const der = RP_DERIV[fmt + '|' + sec.k], f2 = {fmt: '0.00', b: 1, col: XC.azul};
+  rpSeccion(filas, titulo || sec.t, `${idx.length} ${idx.length === 1 ? sec.uno.toLowerCase() : calVarios(sec.uno)}`);
   for (let a = 0; a < idx.length; a += 10) {
     const tramo = idx.slice(a, a + 10), relleno = Array.from({length: 10 - tramo.length}, () => ({v: ''}));
     rpTabla(filas, [{t: sec.uno, h: 'l'}].concat(Array.from({length: 10}, (_, k) => ({t: tramo[k] === undefined ? '' : String(tramo[k] + 1)}))),
-      cs.map(({c, g}) => [{v: `${g ? g + ' · ' : ''}${c.t}${c.u || c.um ? ` (${c.u || c.um})` : ''}`, s: {b: 1, sz: 9, wrap: 1}}].concat(tramo.map(i => { const x = rows[i].v[c.k], ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null; return {v: !calHay(x) ? '' : num ? calNum(x) : String(x), s: ok === false ? {col: XC.mal, b: 1, bg: XC.malF} : {}}; }), relleno))
+      cs.map(({c, g}) => [{v: `${g ? g + ' · ' : ''}${fTit(c, e)}${fU(c, cab) || c.um ? ` (${fU(c, cab) || c.um})` : ''}`, s: {b: 1, sz: 9, wrap: 1}}].concat(tramo.map(i => { const x = rows[i].v[c.k], ok = c.v ? calOkUi(c.v, x) : fOk(c, x, P), num = !c.tipo && calNum(x) !== null; return {v: !calHay(x) ? '' : num ? calNum(x) : String(x), s: ok === false ? {col: XC.mal, b: 1, bg: XC.malF} : {}}; }), relleno))
+        .concat(der ? der(rows[tramo[0]], cab).map((d, j) => [{v: `${d[0]} (${d[1]})`, s: {b: 1, sz: 9, col: XC.azul, wrap: 1}}].concat(tramo.map(i => { const y = der(rows[i], cab)[j][2]; return {v: y === null || y === undefined ? '' : calRed(y), s: f2}; }), relleno)) : [])
         .concat(tramo.some(i => rows[i].lat) ? ['lat', 'lng'].map(q => [{v: q === 'lat' ? 'Latitud' : 'Longitud', s: {sz: 8.5, col: XC.gris}}].concat(tramo.map(i => ({v: rows[i][q] || '', s: {sz: 7.5, col: XC.gris, fmt: '0.00000'}})), relleno)) : []), cs.some(({c, g}) => `${g}${c.t}${c.u || c.um || ''}`.length > 30) ? 26 : 17);
   }
 }
-function rpCampos(filas, sec, cab, titulo) {
+function rpCampos(filas, sec, cab, titulo) { // los campos del encabezado de la ficha, en pares
   const xs = sec.campos.filter(c => fValTxt(c, cab[c.k], cab) !== ''); if (!xs.length) return;
   rpSeccion(filas, titulo || sec.t);
   rpPares(filas, xs.map(c => [c.t, fValTxt(c, cab[c.k], cab), c.meta && calHay(cab[c.k]) && cab[c.k] !== c.meta ? {s: {col: XC.mal, b: 1}} : null]));
@@ -165,35 +184,41 @@ function rpCampos(filas, sec, cab, titulo) {
 function calInformeEval(e) {
   const filas = [], F = FICHAS[e.fmt], R = e.fmt ? fichaRes(e) : calificar(e), P = e.fmt ? fichaPar(e) : null, [col, bg] = rpCol(R.res);
   rpCabeza(filas, `Calidad de labor · ${calNom(e)}`, `${F ? 'Formato ' + F.cod + ' · ' : ''}Lote ${e.cod} · ${e.hac || ''} · ${fechaCorta(e.fecha)}`);
-  rpCifras(filas, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col, bg}, {t: 'CUMPLIMIENTO', v: R.pct === null ? '—' : Math.round(R.pct), fmt: '0" %"', d: 'de las mediciones dentro de los parámetros', col, span: 5}, {t: 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', d: 'cumplen', span: 5}]);
+  rpCifras(filas, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col, bg}, {t: 'CUMPLIMIENTO', v: R.pct === null ? '—' : Math.round(R.pct), fmt: '0" %"', d: F ? 'de los parámetros cumplen' : 'de las mediciones dentro de la meta', col, span: 5}, {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', d: 'cumplen', span: 5}]);
   rpSeccion(filas, 'Datos generales');
-  rpPares(filas, [['Lote', e.cod], ['Hacienda', e.hac || ''], ['Fecha', fechaCorta(e.fecha)], ['Zona', e.zona || ''], [F ? F.resp : 'Contratista, frente o cuadrilla', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || ''], ['Resultados informados a', e.informado || ''], ['Formato', F ? F.cod : 'Lista de puntos de muestreo']]);
+  rpPares(filas, [['Lote', e.cod], ['Hacienda', e.hac || ''], ['Fecha', fechaCorta(e.fecha)], ['Zona', e.zona || ''], [F ? F.resp : 'Contratista, frente o cuadrilla', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || ''], ['Resultados informados a', e.informado || ''], ['Formato', F ? F.cod : 'Lista de puntos de muestreo']].concat(F ? [['Parámetros', e.parSin !== false ? 'Valores de partida de la app, SIN CONFIRMAR' : 'Confirmados por la gerencia agrícola', e.parSin !== false ? {s: {col: XC.medio, b: 1}} : null]] : []));
   rpSeccion(filas, 'Resultados', F ? '' : `${(e.puntos || []).length} puntos de muestreo`);
-  const heads = [{t: 'Indicador', span: 3, h: 'l'}, {t: 'Resultado', span: 2}, {t: 'Parámetro', span: 2}, {t: 'Mediciones'}, {t: 'Cumplen'}, {t: 'Estado', span: 2}];
+  const heads = [{t: 'Indicador', span: 3, h: 'l'}, {t: 'Resultado', span: 2}, {t: 'Parámetro', span: 2}, {t: 'Mediciones'}, {t: 'Dentro'}, {t: 'Estado', span: 2}];
   if (F) {
-    const xs = R.ind.filter(x => x.val !== null);
-    rpTabla(filas, heads, xs.map(x => { const est = indEstado(x); return [{v: x.t + (x.det ? ` — ${x.det}` : ''), s: {b: 1, sz: 9.5, wrap: 1}}, {v: indVal(x), s: {b: 1, col: est ? rpCol(est)[0] : XC.texto}}, {v: x.meta || 'informativo', s: {sz: 9, col: x.meta ? XC.texto : XC.gris}}, {v: x.n || ''}, {v: x.n ? x.ok : ''}, {v: est || '—', s: est ? rpChip(est) : {col: XC.gris}}]; }), 26);
+    // Cada resultado frente a su parámetro; las mediciones sueltas son el detalle. La efectividad se abre por tipo de maleza.
+    const xs = R.ind.filter(x => x.val !== null), filasR = xs.flatMap(x => { const est = indEstado(x), med = x.n > 1 && !x.txt;
+      return [[{v: x.t + (x.det ? ` — ${x.det}` : ''), s: {b: 1, sz: 9.5, wrap: 1}}, {v: indVal(x), s: {b: 1, col: est ? rpCol(est)[0] : XC.texto}}, {v: x.meta || 'informativo', s: {sz: 9, col: x.meta ? XC.texto : XC.gris}}, {v: med ? x.n : ''}, {v: med ? x.ok : ''}, {v: est || '—', s: est ? rpChip(est) : {col: XC.gris}}]]
+        .concat((x.sub || []).map(b => [{v: '   ' + b.t, s: {sz: 9, i: 1, wrap: 1}}, {v: `${nf.format(Math.round(b.val * 10) / 10)} %`, s: {sz: 9.5, col: b.ok === false ? XC.mal : XC.texto}}, {v: x.meta || '', s: {sz: 8.5, col: XC.gris}}, {v: ''}, {v: ''}, {v: b.ok === null || b.ok === undefined ? 'detalle' : b.ok ? 'dentro' : 'fuera', s: {sz: 8.5, col: b.ok === false ? XC.mal : XC.gris, h: 'c'}}])); });
+    rpTabla(filas, heads, filasR, 26);
     if (e.fmt === 'fert') { const ss = fertSalidas(e).filter(s => s.real !== null), u = (e.cab || {}).unidad || 'kg', f2 = {fmt: '0.00'};
       if (ss.length) { rpSeccion(filas, 'Eficiencia en salidas', `peso en ${u} · variación permitida ± ${P.salidaTol == null ? '—' : nf.format(P.salidaTol)} %`);
         rpTabla(filas, [{t: 'Salida', h: 'l'}, {t: 'Dosis teórica', span: 2}, {t: 'Real', span: 2}, {t: 'Variación', span: 2}, {t: '% variación', span: 2}, {t: 'Conclusión', span: 2}],
-          ss.map(s => { const c = fertConclusion(s.pct, P.salidaTol), malo = c && c !== 'Dentro de lo permitido'; return [{v: s.nom, s: {b: 1}}, {v: s.teo === null ? '' : calRed(s.teo), s: f2}, {v: calRed(s.real), s: f2}, {v: s.dif === null ? '' : calRed(s.dif), s: f2}, {v: s.pct === null ? '' : calRed(s.pct), s: Object.assign({b: 1, col: malo ? XC.mal : XC.bien}, {fmt: '0.0'})}, {v: c, s: c ? rpChip(malo ? 'Malo' : 'Bueno') : {}}]; })); } }
+          ss.map(s => { const c = fertConclusion(s.pct, P.salidaTol), malo = c && c !== 'Dentro de lo permitido'; return [{v: s.nom, s: {b: 1}}, {v: s.teo === null ? '' : calRed(s.teo), s: f2}, {v: calRed(s.real), s: f2}, {v: s.dif === null ? '' : calRed(s.dif), s: f2}, {v: s.pct === null ? '' : calRed(s.pct), s: Object.assign({b: 1, col: c ? malo ? XC.mal : XC.bien : XC.texto}, {fmt: '0.0'})}, {v: c, s: c ? rpChip(malo ? 'Malo' : 'Bueno') : {}}]; })
+            .concat((() => { const teo = ss.every(s => s.teo !== null) ? fSum(ss.map(s => s.teo)) : null, real = fSum(ss.map(s => s.real)), dif = teo !== null ? real - teo : null, pc = teo ? dif / teo * 100 : null;
+              return [[{v: 'Total', s: {b: 1}}, {v: teo === null ? '' : calRed(teo), s: Object.assign({b: 1}, f2)}, {v: calRed(real), s: Object.assign({b: 1}, f2)}, {v: dif === null ? '' : calRed(dif), s: Object.assign({b: 1}, f2)}, {v: pc === null ? '' : calRed(pc), s: {b: 1, fmt: '0.0'}}, {v: ''}]]; })())); } }
     const cab = e.cab || {};
-    F.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, cab) : rpEstaciones(filas, s, (e.est || {})[s.k], P));
-    fichaSegs(e).forEach(x => { if (!x.hecho) return; const t = `${x.s.t} · ${fechaCorta(x.hecho.fecha)}${x.hecho.evaluador ? ' · ' + x.hecho.evaluador : ''}`;
-      x.s.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, x.hecho.cab || {}, `${x.s.t} · ${s.t.toLowerCase()}`) : rpEstaciones(filas, s, (x.hecho.est || {})[s.k], P, t));
-      if (x.hecho.obs) filas.push({h: 30, c: [xc(x.hecho.obs, {sz: 9.5, wrap: 1, v: 't', i: 1}, RP_N)]}); });
+    F.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, cab) : rpEstaciones(filas, s, (e.est || {})[s.k], P, '', cab, e.fmt, e));
+    fichaSegs(e).forEach(x => { const h = x.hecho; if (!h) return; const t = `${x.s.t} · ${fechaCorta(h.fecha)}${h.evaluador ? ' · ' + h.evaluador : ''}`;
+      x.s.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, h.cab || {}, `${t} · ${s.t.toLowerCase()}`) : rpEstaciones(filas, s, (h.est || {})[s.k], P, t, h.cab || {}, e.fmt, e));
+      const nota = [h.informado ? 'Resultados informados a ' + h.informado + '.' : '', h.fueraVentana ? `Anotado fuera de la ventana del instructivo${typeof h.dias === 'number' ? ` (${h.dias} días después de la evaluación)` : ''}.` : '', h.fuera ? 'Anotado fuera del lote (prueba del administrador).' : '', h.obs || ''].filter(Boolean).join(' ');
+      if (nota) filas.push({h: 30, c: [xc(nota, {sz: 9.5, wrap: 1, v: 't', i: 1}, RP_N)]}); });
     const falta = fichaSegs(e).filter(x => !x.hecho);
-    if (falta.length) { rpSeccion(filas, 'Seguimientos por hacer'); rpPares(filas, falta.map(x => [x.s.t, `toca el ${fechaCorta(x.toca)} · ${segCuando(x).toLowerCase()}`])); }
+    if (falta.length) { rpSeccion(filas, 'Seguimientos por hacer'); rpPares(filas, falta.map(x => [x.s.t, `toca el ${fechaCorta(x.toca)} (del ${fechaCortaDM(x.desde)} al ${fechaCortaDM(x.hasta)}) · ${segCuando(x).toLowerCase()}`])); }
   } else {
     const s = calSub(e.labor, e.sub), porPunto = s ? s.vars.filter(v => !v.unaVez) : [];
     rpTabla(filas, heads, calPorVariable(e).filter(x => x.n).map(x => { const est = x.ok === x.n ? 'Cumple' : x.ok / x.n >= .75 ? 'Parcial' : 'No cumple'; return [{v: x.v.t, s: {b: 1, sz: 9.5}}, {v: x.val, s: {b: 1, col: rpCol(est)[0]}}, {v: metaTxt(x.v), s: {sz: 9}}, {v: x.n}, {v: x.ok}, {v: est, s: rpChip(est)}]; }));
-    if (porPunto.length && (e.puntos || []).length) rpEstaciones(filas, {t: 'Puntos de muestreo', uno: 'Punto', grupos: [{campos: porPunto.map(v => ({k: v.k, t: v.t, u: v.u, tipo: v.tipo === 'num' ? undefined : 'opc', v}))}]}, e.puntos, null);
+    if (porPunto.length && (e.puntos || []).length) rpEstaciones(filas, {k: 'pts', t: 'Puntos de muestreo', uno: 'Punto', grupos: [{campos: porPunto.map(v => ({k: v.k, t: v.t, u: v.u, tipo: v.tipo === 'num' ? undefined : 'opc', v}))}]}, e.puntos, null);
   }
   const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
   if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
-  filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.informado || e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
+  filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
     {h: 14, c: [null, xc(F ? 'Fiscal de calidad' : 'Evaluador', {sz: 8.5, col: XC.gris, h: 'c'}, 4), null, xc(F ? F.resp : 'Responsable de la labor', {sz: 8.5, col: XC.gris, h: 'c'}, 4)]});
-  rpPie(filas);
+  rpPie(filas, calFichaSin(e));
   return {nombre: 'Reporte', cols: RP_COLS, filas, vertical: true, logo: {w: 150, h: 50}};
 }
 
@@ -202,22 +227,38 @@ function calDatosBase(es) {
   const out = [];
   es.forEach(e => {
     const F = FICHAS[e.fmt], fecha = parseISO(e.fecha) || '', base = [fecha, e.cod, e.hac || '', e.zona || '', calNom(e), F ? F.cod : '', e.contratista || '', e.evaluador || ''];
-    const fila = (etapa, sec, mue, vari, val, u, meta, cumple, n, ok, r) => out.push(base.concat([etapa, sec, mue, vari, typeof val === 'number' ? calRed(val) : val, u || '', meta || '', cumple, n, ok, r && r.lat ? r.lat : '', r && r.lng ? r.lng : '', e.id]));
+    let cab0 = base; // los datos de un seguimiento llevan su fecha y su fiscal
+    const fila = (etapa, sec, mue, vari, val, u, meta, cumple, n, ok, r, dec) => out.push(cab0.concat([etapa, sec, mue, vari, typeof val === 'number' ? (dec ? Number(val.toFixed(dec)) : calRed(val)) : val, u || '', meta || '', cumple, n, ok, r && r.lat ? r.lat : '', r && r.lng ? r.lng : '', e.id]));
     const R = e.fmt ? fichaRes(e) : calificar(e);
-    fila('Evaluación', 'Resultado', '', 'Cumplimiento general', R.pct === null ? '' : R.pct, '%', 'Bueno ≥ 90 · Regular 75–89 · Malo < 75', R.res || '', R.tot || '', R.tot ? R.ok : '');
+    fila('Evaluación', 'Resultado', '', F ? 'Cumplimiento general (% de parámetros que cumplen)' : 'Cumplimiento general (% de mediciones dentro de la meta)', R.pct === null ? '' : R.pct, '%', 'Bueno ≥ 90 · Regular 75–89 · Malo < 75', R.res || 'Sin calificar', R.tot || '', R.tot ? R.ok : '');
     if (F) {
       const P = fichaPar(e), segT = k => (F.segs.find(s => s.k === k) || {t: 'Evaluación'}).t;
-      R.ind.filter(x => x.val !== null).forEach(x => fila(x.seg ? segT(x.seg) : 'Evaluación', 'Resultado', '', x.t, x.val, x.u, x.meta, indEstado(x), x.n || '', x.n ? x.ok : ''));
+      fila('Evaluación', 'Resultado', '', 'Parámetros', e.parSin !== false ? 'Valores de partida, sin confirmar' : 'Confirmados por la gerencia agrícola');
+      const cabSeg = h => { const c = base.slice(); c[0] = parseISO(h.fecha) || fecha; c[7] = h.evaluador || e.evaluador || ''; return c; };
+      R.ind.filter(x => x.val !== null).forEach(x => { const med = x.n > 1 && !x.txt, h = x.seg && (e.seg || {})[x.seg];
+        cab0 = h ? cabSeg(h) : base; // el resultado de un seguimiento lleva su fecha y su fiscal, como sus datos
+        fila(x.seg ? segT(x.seg) : 'Evaluación', 'Resultado', '', x.t, x.val, x.u, x.meta, indEstado(x), med ? x.n : '', med ? x.ok : '');
+        (x.sub || []).forEach(b => fila(x.seg ? segT(x.seg) : 'Evaluación', 'Resultado', '', b.t, b.val, '%', x.meta, b.ok === null || b.ok === undefined ? '' : b.ok ? 'Sí' : 'No', '', '')); });
+      cab0 = base;
       const volcar = (etapa, secs, cab, est) => secs.forEach(s => {
-        const dato = (c, x, mue, sec, r) => { if (!calHay(x)) return; const ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null; fila(etapa, sec, mue, c.t, num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), c.u || c.um, c.par ? fMeta(P[c.par[0]], P[c.par[1]], c.u || c.um) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r); };
-        if (s.tipo === 'campos') s.campos.forEach(c => dato(c, c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? nf4(c.auto(cab)) : '') : cab[c.k], '', s.t));
+        const dato = (c, x, mue, sec, r) => { if (!calHay(x)) return; const ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null, u = fU(c, cab) || c.um;
+          fila(etapa, sec, mue, fTit(c, e), num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), u, c.par ? fMeta(P[c.par[0]], P[c.par[1]], u) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r, c.k === 'factor' ? 4 : 0); };
+        if (s.tipo === 'campos') s.campos.forEach(c => dato(c, c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? Number(nf4(c.auto(cab))) : '') : cab[c.k], '', s.t));
         else ((est || {})[s.k] || []).forEach((r, i) => { if (filaCon(r)) s.grupos.forEach(g => g.campos.forEach(c => dato(c, r.v[c.k], i + 1, g.t && s.grupos.length > 1 ? `${s.t} · ${g.t}` : s.t, r))); });
       });
       volcar('Evaluación', F.secs, e.cab || {}, e.est);
-      F.segs.forEach(s => { const h = (e.seg || {})[s.k]; if (h) volcar(s.t, s.secs, h.cab || {}, h.est); });
+      F.segs.forEach(s => { const h = (e.seg || {})[s.k]; if (!h) return; cab0 = cabSeg(h);
+        volcar(s.t, s.secs, h.cab || {}, h.est);
+        if (h.fuera) fila(s.t, 'Cierre', '', 'Ubicación', 'Anotado fuera del lote (prueba del administrador)');
+        if (h.informado) fila(s.t, 'Cierre', '', 'Resultados informados a', h.informado);
+        if (h.fueraVentana) fila(s.t, 'Cierre', '', 'Fuera de la ventana del instructivo', typeof h.dias === 'number' ? h.dias : 'Sí', typeof h.dias === 'number' ? 'días después' : '');
+        if (h.obs) fila(s.t, 'Cierre', '', 'Observaciones', h.obs);
+        cab0 = base; });
     } else {
       const s = calSub(e.labor, e.sub); if (!s) return;
-      const med = (mue, v, x, p) => { const c = calCumple(v, x); if (c === null) return; fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, v.tipo === 'num' ? calValor(v, x) : x, v.uc || (v.tipo === 'num' ? v.u : ''), metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
+      // Igual que el formulario: un número negativo o mal escrito queda con «No» (no se pierde la fila).
+      const med = (mue, v, x, p) => { const c = calOkUi(v, x); if (c === null) return; const cv = v.tipo === 'num' ? calValor(v, x) : x;
+        fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, cv !== null ? cv : calNum(x) !== null ? calNum(x) : String(x), v.tipo === 'num' ? (cv !== null && v.uc ? v.uc : v.u) : v.uc || '', metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
       (e.puntos || []).forEach((p, i) => s.vars.filter(v => !v.unaVez).forEach(v => med(i + 1, v, p.v[v.k], p)));
       s.vars.filter(v => v.unaVez).forEach(v => med('', v, (e.unaVez || {})[v.k], null));
     }
@@ -248,8 +289,10 @@ async function excelCalidad(soloLibro = false) {
   const libro = await xlsxPro([calInformeGeneral(es), calHojaBase(es)], await calLogo());
   if (soloLibro) return {libro, es};
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.xlsx`, libro);
-  if (es.length === calTodas().length) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); }
-  toast('Informe de calidad generado: hojas «Reporte» y «Datos base».', {tipo: 'bien'});
+  // Las fotos no van en el Excel: si hay fotos, el respaldo completo es el ZIP.
+  const fotos = es.some(e => (e.fotos || []).some(Boolean));
+  if (es.length === calTodas().length && !fotos) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); }
+  toast(fotos ? 'Informe de calidad generado. Las fotos no van en el Excel: para respaldarlas use «Excel y fotos (ZIP)».' : 'Informe de calidad generado: hojas «Reporte» y «Datos base».', {tipo: 'bien'});
   return {libro, es};
 }
 /* Una sola evaluación: su ficha lista para imprimir y firmar, y sus datos base. */
