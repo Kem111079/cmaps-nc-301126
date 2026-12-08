@@ -17,7 +17,7 @@
   - **Papelera de Calidad** (Calidad → Historial): lo eliminado, lo descartado y la versión anterior de cada corrección quedan 30 días, con sus fotos, y se pueden restaurar. Después se borran solos.
     - Restaurar nunca borra nada: si la evaluación ya está en el historial en otra versión, se cambian y la de hoy pasa a la papelera; la vuelta queda en el registro de correcciones. La versión de un seguimiento corregido devuelve solo ese seguimiento.
     - Una corrección descartada no vuelve si su evaluación está eliminada o si ese lote ya tiene otra en curso.
-  - Con la memoria llena, una evaluación o corrección que no cabe (o cuya versión anterior no cabe en la papelera) no se guarda: sigue en curso, con un aviso claro. «Eliminar», «Descartar» y «Quitar el seguimiento» ofrecen hacerlo definitivamente, porque eso sí libera espacio.
+  - Con la memoria llena, una evaluación o corrección que no cabe (o cuya versión anterior no cabe en la papelera) no se guarda: sigue en curso, con un aviso claro. «Eliminar», «Descartar» y «Quitar este seguimiento de la evaluación» ofrecen hacerlo definitivamente, porque eso sí libera espacio.
 - **Corregir fuera del lote**:
   - Lo ya anotado se corrige en cualquier lugar: los valores de las estaciones ubicadas, los puntos de las listas (ícono de lápiz) y las muestras de despoblación (tocar la muestra). Agregar una estación, un punto o una muestra nueva sigue siendo solo dentro del lote.
   - Las coordenadas no cambian nunca: se toman dentro del lote al anotar la primera medición; «Borrar los datos» de una estación conserva su ubicación; una estación sin ubicación no la toma fuera del lote.

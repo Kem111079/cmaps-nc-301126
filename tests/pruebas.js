@@ -705,7 +705,7 @@ async function suite(nav, disp, extra) {
     // «Todo Bueno» solo llena lo vacío
     const hb = {id: 'calTodo', modo: 'nueva', fmt: 'herbicida', herbViejo: false, cod: '1301', fecha: fechaLocalTxt(new Date()), evaluador: '', contratista: '', informado: '', cab: {[H_MEZCLA[0][0]]: 'Malo'}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], paso: 0, creado: Date.now(), puntos: [], actual: {}, unaVez: {}};
     calNuevoBor(hb); calIrPaso(calPasos(calB).findIndex(x => x.k === 'mez')); document.querySelector('#tabCalidad [data-todo="mez"]').click(); await __esp(50);
-    r.todo = calB.cab[H_MEZCLA[0][0]] === 'Malo' && H_MEZCLA.slice(1).every(([k]) => calB.cab[k] === 'Bueno') && /se dejaron como estaban/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
+    r.todo = calB.cab[H_MEZCLA[0][0]] === 'Malo' && H_MEZCLA.slice(1).every(([k]) => calB.cab[k] === 'Bueno') && /1 con otra respuesta se dejó como estaba/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
     r.todoDes = __des(); await __esp(50); r.todoVuelve = H_MEZCLA.slice(1).every(([k]) => !calB.cab[k]);
     calB = null; calGuardarBor(); calVista = 'lista'; renderCalidad();
     return r; });
@@ -861,11 +861,11 @@ async function suite(nav, disp, extra) {
     await seguimientoCal('revO', 'g30'); const id1 = calB && calB.id; calCerrarBor(); sinAvisos();
     await seguimientoCal('revO', 'g30'); r.mismo = !!id1 && !!calB && calB.id === id1 && !avisos();
     calCerrarBor(); sinAvisos(); corregirEvalCal('revO');
-    r.otro = !!calB && calB.id === id1 && /está en curso el seguimiento «.+»: se abrió\. Termínelo o descártelo/.test(avisos());
+    r.otro = !!calB && calB.id === id1 && /está en curso el seguimiento «.+» \(.+ del \d\d \S+\): se abrió\. Termínelo o descártelo/.test(avisos());
     // Quitar un seguimiento con la memoria llena: se ofrece quitarlo definitivamente
     sinAvisos(); llenar(200); let pr = quitarSegCal(); await __si(3); await pr;
     const o1 = calTodas().find(x => x.id === 'revO');
-    r.segDef = !(o1.seg || {}).g30 && !calPapel().some(x => x.tipo === 'seg' && x.de === 'revO') && /quitada definitivamente/.test(avisos()) && !calB;
+    r.segDef = !(o1.seg || {}).g30 && !calPapel().some(x => x.tipo === 'seg' && x.de === 'revO') && /Seguimiento «.+» quitado definitivamente/.test(avisos()) && !calB;
     // Descartar una corrección con la memoria llena: se ofrece descartarla definitivamente
     localStorage.removeItem('__relleno'); sinAvisos();
     corregirEvalCal('revO'); calB.obs = 'cambio'; calGuardarBor(); llenar(200); sinAvisos();
@@ -896,6 +896,118 @@ async function suite(nav, disp, extra) {
   ok('Deshacer un descarte desde la hoja del lote vuelve a mostrar la evaluación en curso', pb6.undoHoja, JSON.stringify(pb6));
   ok('Al abrir la app, el aviso de Calidad sin terminar no tapa «App actualizada»', pb6.alAbrir, JSON.stringify(pb6));
   ok('Registro: muestras con la misma hora se emparejan por valor (corregir una deja un solo cambio)', pb6.mismaHora, JSON.stringify(pb6));
+
+  // Segunda revisión: Deshacer con lo que está en edición, dos ventanas, lo leído antes de una pregunta, memoria llena
+  const pb7 = await p.evaluate(async () => {
+    const r = {}, T = Date.now() - 864e5, K = 'casur_calidad_borradores', KD = 'casur_calidad_v1'; cerrarHoja();
+    const limpiarBor = () => { calB = null; _calBorId = null; calBorLista().forEach(b => { delete calBorMapa()[b.id]; }); calBorEscribir(); };
+    const agregar = e => { const t = calTodas().filter(x => x.id !== e.id); t.push(e); calGuardarTodas(t); return e.id; };
+    const avisos = () => [...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'), sinAvisos = () => document.querySelectorAll('.toast').forEach(t => t.remove());
+    const llenar = libre => { localStorage.removeItem('__relleno'); let lo = 0, hi = 12e6; while (hi - lo > 64) { const m = (lo + hi) >> 1; try { localStorage.setItem('__relleno', 'x'.repeat(m)); lo = m; } catch (_) { hi = m; } } localStorage.setItem('__relleno', 'x'.repeat(Math.max(0, lo - libre))); };
+    const ls = () => JSON.parse(localStorage.getItem(K)), otraVentana = f => { const x = ls(); f(x.m); x.t = Date.now(); localStorage.setItem(K, JSON.stringify(x)); window.dispatchEvent(new StorageEvent('storage', {key: K})); };
+    const d0 = calTodas().find(x => x.fmt === 'despob'), s0 = calTodas().find(x => x.fmt === 'siembra'), c0 = calTodas().find(x => x.labor === 'cosecha');
+    const otros = Object.values(LOTES).filter(l => ![d0.cod, s0.cod, c0.cod].map(codKey).includes(codKey(l.cod))).map(l => l.cod);
+    const ajena = (id, cod) => ({id, modo: 'nueva', fmt: 'siembra', cod, fecha: fechaLocalTxt(new Date()), evaluador: 'X', contratista: 'Otra ventana', informado: '', cab: {}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], paso: 0, creado: Date.now(), mod: Date.now()});
+    const conSeg = id => agregar(Object.assign(calClon(s0), {id, correcciones: undefined, seg: {g30: {fecha: s0.fecha, evaluador: 'Uno', informado: '', cab: {}, est: {est: [{v: {yemas: '5'}}]}, obs: '', guardado: Date.now() - 864e5}}}));
+    limpiarBor(); sinAvisos();
+    // Deshacer «quitar punto» mientras se corrige otro: el que se corrige sigue siendo el mismo
+    const ks = Object.keys(c0.puntos[0].v);
+    agregar(Object.assign(calClon(c0), {id: 'rev7P', correcciones: undefined, puntos: [1, 2, 3].map(i => ({v: Object.fromEntries(ks.map(k => [k, String(i)])), t: T + i, lat: 12.5, lng: -85.9}))}));
+    corregirEvalCal('rev7P'); calIrPaso(calPasos(calB).findIndex(x => x.k === 'pts'));
+    document.querySelector('#tabCalidad [data-quitar="0"]').click(); await __si(1); await __esp(50);
+    document.querySelector('#tabCalidad [data-editpt="1"]').click(); await __esp(50);
+    r.ptDes = __des(); await __esp(50); r.pt = r.ptDes && calB.puntos.length === 3 && calB.ePt === 2 && calB.puntos[2].t === T + 3;
+    limpiarBor(); sinAvisos();
+    // Deshacer «quitar muestra» mientras se corrige otra: igual
+    agregar(Object.assign(calClon(d0), {id: 'rev7M', correcciones: undefined, est: {mue: ['3', '0', '5'].map((v, i) => ({v: {v}, t: T + i, lat: 12.5, lng: -85.9}))}}));
+    corregirEvalCal('rev7M'); calIrPaso(calPasos(calB).findIndex(x => x.k === 'mue'));
+    document.querySelector('#tabCalidad [data-rapsel="0"][data-sec="mue"]').click(); await __esp(50);
+    document.querySelector('#tabCalidad [data-rapx="0"][data-sec="mue"]').click(); await __si(1); await __esp(50);
+    document.querySelector('#tabCalidad [data-rapsel="1"][data-sec="mue"]').click(); await __esp(50);
+    r.mueDes = __des(); await __esp(50); r.mue = r.mueDes && calB.est.mue.length === 3 && calB.eRap && calB.eRap.i === 2 && calB.est.mue[2].t === T + 2;
+    limpiarBor(); sinAvisos();
+    // Deshacer al quitar el único producto: vuelve uno solo (sin una fila vacía de más)
+    agregar({id: 'rev7H', fmt: 'herbicida', herbViejo: false, cod: '1301', hac: LOTES[codKey('1301')].hac, zona: '', fecha: fechaLocalTxt(new Date(T)), contratista: 'Cuadrilla', evaluador: 'Fiscal', informado: '', obs: '', fotos: [], creado: T, guardado: T,
+      cab: {prods: [{n: 'Atrazina 90 WG', d: '2', u: 'kg/ha'}]}, est: {est: [{v: {g: '10'}}]}, seg: {}, parSin: true});
+    corregirEvalCal('rev7H'); calIrPaso(calPasos(calB).findIndex(x => x.k === 'dos'));
+    document.querySelector('#tabCalidad [data-prodx="0"]').click(); await __si(1); await __esp(50);
+    r.prDes = __des(); await __esp(50); r.prod = r.prDes && calB.cab.prods.length === 1 && calB.cab.prods[0].n === 'Atrazina 90 WG';
+    limpiarBor(); sinAvisos();
+    // Registro: las filas quitadas quedan en su lugar, en una sola numeración
+    const f = (v, t) => ({v: {v}, t}), q = xs => xs.map(([a, b]) => `${a}:${b}`).join(',');
+    r.orden = q(calEmparejar([f('1', 1), f('2', 2), f('3', 3), f('4', 4)], [f('1', 1), f('4', 4), f('5', 5)], x => x.v.v));
+    r.orden2 = q(calEmparejar([f('1', 1), f('2', 2), f('3', 3)], [f('3', 3)], x => x.v.v));
+    // Restaurar una versión que no se puede guardar no deja una versión de más en la papelera
+    agregar(Object.assign(calClon(s0), {id: 'rev7V', correcciones: undefined}));
+    corregirEvalCal('rev7V'); calB.obs = 'corregida'; calGuardarBor(); let pr = terminarEvalCal(); await __si(6); await pr;
+    const pidV = (calPapel().find(x => x.tipo === 'version' && x.obj.id === 'rev7V') || {}).pid, gt = calGuardarTodas, nV = calPapel().length;
+    calGuardarTodas = () => false; let res; try { res = calPapelRestaurar(pidV); } finally { calGuardarTodas = gt; }
+    r.restFalla = !!pidV && res === false && calPapel().length === nV && calPapel().some(x => x.pid === pidV);
+    sinAvisos();
+    // Dos ventanas, la misma evaluación abierta: lo que escribe la otra no cambia la abierta aquí (una acción en curso la usa)
+    agregar(Object.assign(calClon(s0), {id: 'rev7A', correcciones: undefined}));
+    corregirEvalCal('rev7A'); const bA = calB; calB.obs = 'aquí'; calGuardarBor();
+    otraVentana(m => { m.rev7A.obs = 'allá'; m.rev7A.mod = Date.now() + 1000; });
+    r.abierta = calB === bA && calB.obs === 'aquí';
+    limpiarBor(); sinAvisos();
+    // Una evaluación nueva que ya se guardó en otra ventana no se vuelve a guardar ni se restaura encima
+    agregar(Object.assign(calClon(s0), {id: 'rev7N', correcciones: undefined, obs: 'la de allá'}));
+    calNuevoBor(Object.assign(ajena('rev7N', s0.cod), {obs: 'copia de aquí'})); const gN = calTodas().find(x => x.id === 'rev7N').guardado;
+    await terminarEvalCal(); const eN = calTodas().find(x => x.id === 'rev7N');
+    r.nueva = eN.guardado === gN && eN.obs === 'la de allá' && !!calB && /ya se guardó en otra ventana/.test(avisos());
+    pr = descartarEvalCal(); await __si(2); await pr; sinAvisos();
+    const pidN = (calPapel().find(x => x.tipo === 'bor' && x.obj.id === 'rev7N') || {}).pid;
+    r.nuevaRest = !!pidN && calPapelRestaurar(pidN) === false && !calBorVivo('rev7N') && /ya está guardada en el historial/.test(avisos());
+    limpiarBor(); sinAvisos();
+    // Quitar un seguimiento: lo que otra ventana cambió mientras estaba abierta la pregunta no se pisa
+    conSeg('rev7S'); await seguimientoCal('rev7S', 'g30'); pr = quitarSegCal(); await __esp(60);
+    const a = JSON.parse(localStorage.getItem(KD)); a.find(x => x.id === 'rev7S').obs = 'otra ventana'; localStorage.setItem(KD, JSON.stringify(a)); window.dispatchEvent(new StorageEvent('storage', {key: KD}));
+    await __si(1); await pr; const eS = calTodas().find(x => x.id === 'rev7S');
+    r.quitaFresca = eS.obs === 'otra ventana' && !(eS.seg || {}).g30 && /Seguimiento «.+» quitado · lote/.test(avisos());
+    limpiarBor(); sinAvisos();
+    // Deshacer en una evaluación que no está abierta la marca como más nueva (la otra ventana la toma)
+    corregirEvalCal('rev7S'); calCerrarBor(); const m0 = calBorVivo('rev7S').mod; await __esp(5);
+    calDeshacerOp('rev7S', y => { y.obs = 'deshecho'; })(); r.mod = calBorVivo('rev7S').mod > m0 && ls().m.rev7S.mod > m0 && ls().m.rev7S.obs === 'deshecho';
+    limpiarBor(); sinAvisos();
+    // Lote ocupado: el aviso dice la fecha de la evaluación
+    corregirEvalCal('rev7S'); calCerrarBor(); sinAvisos(); calOcupado(s0.cod); r.fecha = /está en curso una corrección \(.+ del \d\d \S+\): se abrió/.test(avisos());
+    limpiarBor(); sinAvisos();
+    // Seguimiento cuya evaluación ya no está, con la memoria llena: no se borra, sigue en curso
+    conSeg('rev7G'); await seguimientoCal('rev7G', 'g30'); const idG = calB.id; calB.obs = 'anotado'; calCerrarBor();
+    calGuardarTodas(calTodas().filter(x => x.id !== 'rev7G')); llenar(200); sinAvisos();
+    calAbrirBor(idG); await __esp(80);
+    r.huerfLlena = !calB && calBorLista().some(b => b.id === idG) && /no hay espacio en la papelera para lo anotado/.test(avisos());
+    localStorage.removeItem('__relleno'); calBorEscribir(); sinAvisos();
+    calAbrirBor(idG); await __esp(80);
+    r.huerf = !calB && !calBorLista().some(b => b.id === idG) && calPapel().some(x => x.tipo === 'bor' && x.obj.id === idG) && /lo anotado quedó en la papelera de Calidad/.test(avisos()) && !/\(está en la papelera/.test(avisos());
+    limpiarBor(); sinAvisos();
+    // Restaurar una evaluación en curso descartada con la memoria llena: sigue en la papelera
+    calNuevoBor(Object.assign(ajena('rev7B', otros[0]), {obs: 'para restaurar'})); pr = descartarEvalCal(); await __si(2); await pr;
+    const pidB = (calPapel().find(x => x.tipo === 'bor' && x.obj.id === 'rev7B') || {}).pid; llenar(40); sinAvisos();
+    r.borLlena = !!pidB && calPapelRestaurar(pidB) === false && calPapel().some(x => x.pid === pidB) && !calBorVivo('rev7B') && /No hay espacio en el teléfono para restaurarla/.test(avisos());
+    localStorage.removeItem('__relleno'); calBorEscribir(); sinAvisos();
+    // Copia de seguridad con la memoria llena: se junta con la de la otra ventana, sin volver a traer lo que se quitó aquí
+    limpiarBor(); corregirEvalCal('rev7S'); calB.obs = 'mía'; calGuardarBor(); calCerrarBor();
+    calBorMapa().rev7Q = calBorNorm(ajena('rev7Q', otros[1])); calBorEscribir(); delete calBorMapa().rev7Q; calBorEscribir(); await _calBorCopia;
+    await kvSet(K, {t: Date.now(), m: {rev7J: ajena('rev7J', otros[2]), rev7Q: ajena('rev7Q', otros[1]), rev7X: ajena('rev7X', otros[2])}, solo: ['rev7J', 'rev7Q']});
+    llenar(40); calAbrirBor('rev7S'); calB.obs = 'mía 2 ' + 'x'.repeat(2000); r.copiaSin = calBorEscribir() === false; calGuardarBor(); await _calBorCopia; const c = await kvGet(K, null);
+    r.copia = r.copiaSin && !!c && !!c.m.rev7J && !c.m.rev7Q && !c.m.rev7X && !!c.m.rev7S && /^mía 2 x/.test(c.m.rev7S.obs) && c.solo.includes('rev7J');
+    // Con espacio otra vez, escribir aquí no borra de la copia lo que solo está ahí
+    localStorage.removeItem('__relleno'); calB.obs = 'mía 3'; r.copiaCon = calBorEscribir() === true; await _calBorCopia; const c2 = await kvGet(K, null);
+    r.copiaOk = r.copiaCon && !!c2.m.rev7J && c2.solo.includes('rev7J') && c2.m.rev7S.obs === 'mía 3';
+    await kvSet(K, {t: 0, m: {}}); limpiarBor(); await _calBorCopia; sinAvisos(); calVista = 'lista'; renderCalidad();
+    calGuardarTodas(calTodas().filter(x => !/^rev7/.test(x.id))); calPapelGuardar(calPapel().filter(x => !/^rev7/.test((x.obj || {}).id || '') && !/^rev7/.test(x.de || '') && !/^rev7/.test((x.obj || {}).de || '')));
+    return r; });
+  ok('Deshacer quitar un punto o una muestra no cambia cuál se está corrigiendo; quitar el único producto y deshacer deja uno', pb7.pt && pb7.mue && pb7.prod, JSON.stringify(pb7));
+  ok('Registro: las filas quitadas quedan en su lugar (una sola numeración)', pb7.orden === '0:0,1:null,2:null,3:1,null:2' && pb7.orden2 === '0:null,1:null,2:0', JSON.stringify(pb7));
+  ok('Restaurar una versión que no se puede guardar no deja otra versión en la papelera', pb7.restFalla, JSON.stringify(pb7));
+  ok('Dos ventanas con la misma evaluación abierta: lo que escribe la otra no cambia la abierta aquí', pb7.abierta, JSON.stringify(pb7));
+  ok('Dos ventanas: una evaluación ya guardada allá no se vuelve a guardar ni se restaura encima', pb7.nueva && pb7.nuevaRest, JSON.stringify(pb7));
+  ok('Quitar un seguimiento usa la evaluación de ahora (no pisa lo que cambió otra ventana)', pb7.quitaFresca, JSON.stringify(pb7));
+  ok('Deshacer en una evaluación en curso que no está abierta la marca como más nueva', pb7.mod, JSON.stringify(pb7));
+  ok('Lote ocupado: el aviso dice la fecha de la evaluación', pb7.fecha, JSON.stringify(pb7));
+  ok('Memoria llena: el seguimiento sin su evaluación sigue en curso; restaurar una en curso descartada no la saca de la papelera', pb7.huerfLlena && pb7.huerf && pb7.borLlena, JSON.stringify(pb7));
+  ok('Memoria llena: la copia de seguridad junta lo de las dos ventanas sin traer lo quitado, y no lo pierde al escribir con espacio', pb7.copia && pb7.copiaOk, JSON.stringify(pb7));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
