@@ -2,13 +2,13 @@
    - Aplicación: se sirve desde caché al instante y se refresca en segundo plano.
    - data/: no se toca aquí; la app administra su propia copia y solo descarga cuando cambia la versión.
    - Mapa base: caché aparte con tope, para que nunca desplace a los polígonos. */
-const VERSION = 'v041226r';
+const VERSION = 'v041226s';
 const SHELL = 'casur-maps-shell-' + VERSION;
 const TILES = 'casur-tiles-v1';
 const TILES_MAX = 2500;
 const MANUAL = 'casur-manual-v1'; // copia sin internet del manual de uso (se renueva cada vez que se abre con señal)
 const CORE = ['./', './index.html', './styles.css', './manifest.json', './offline.html',
-  './js/core.js', './js/map.js', './js/gps.js', './js/field.js', './js/cosecha.js', './js/programa.js', './js/avance.js', './js/fichas.js', './js/calidad.js', './js/informe.js',
+  './js/core.js', './js/map.js', './js/gps.js', './js/field.js', './js/cosecha.js', './js/programa.js', './js/avance.js', './js/fichas.js', './js/calidad.js', './js/informe.js', './js/reporte.js',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
   './assets/logo_casur.png', './icons/app-180.png', './icons/app-192.png', './icons/app-512.png', './icons/app-maskable-512.png', './icons/favicon-32.png'];
 

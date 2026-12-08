@@ -66,6 +66,7 @@ ol.pasos>li::before{content:counter(p);position:absolute;left:0;top:0;width:30px
 .con-fig{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start;margin:8px 0 18px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,250px));gap:22px;justify-content:start;margin:10px 0 22px}
 figure{margin:0;counter-increment:fig}
+.figs.docs{grid-template-columns:repeat(auto-fit,minmax(240px,340px))}.figs.docs img{border:1px solid var(--linea);border-radius:4px;box-shadow:0 6px 18px rgba(0,30,60,.14)}
 figure img{display:block;width:100%;border-radius:22px;border:7px solid #1d2630;box-shadow:0 10px 26px rgba(0,30,60,.18);background:#fff}
 figcaption{font-size:13.5px;color:var(--texto2);margin-top:9px;line-height:1.4}
 figcaption::before{content:"Figura " counter(fig) ". ";font-weight:700;color:var(--azul)}
@@ -144,6 +145,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   .cap-num{font-size:30pt}h2{font-size:20pt}h3{font-size:13.5pt;break-after:avoid}h4{break-after:avoid}
   .con-fig{grid-template-columns:minmax(0,1fr) 58mm;gap:7mm}
   .figs{grid-template-columns:repeat(3,52mm);gap:6mm}
+  .figs.docs{grid-template-columns:repeat(2,78mm)}.figs.docs img{border-width:1px;border-radius:2px}
   figure{break-inside:avoid}
   figure img{border-width:4px;border-radius:14px;box-shadow:none}
   figcaption{font-size:8.5pt}
@@ -167,7 +169,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <h1>Control de Calidad agrícola</h1>
     <p class="sub">Cómo evaluar en campo cada labor del cultivo de caña con el teléfono, cómo se califica, cuándo volver al lote y cómo sacar los reportes. Con imágenes de la app y ejemplos resueltos paso a paso.</p>
     <div class="datos">
-      <span><b>Versión de la app</b>V041226R</span>
+      <span><b>Versión de la app</b>V041226S</span>
       <span><b>Fecha</b>Diciembre de 2026</span>
       <span><b>Dirigido a</b>Técnicos, fiscales de calidad, supervisores y administrador</span>
     </div>
@@ -199,7 +201,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li><a href="#detalle"><span class="n">12</span><span class="t">Detalle de una evaluación</span><span class="pag" data-sec="detalle"></span></a></li>
     <li><a href="#proteccion"><span class="n">13</span><span class="t">Lo anotado no se pierde: en curso, papelera y correcciones</span><span class="pag" data-sec="proteccion"></span></a></li>
     <li><a href="#parametros"><span class="n">14</span><span class="t">Parámetros de calidad</span><span class="pag" data-sec="parametros"></span></a></li>
-    <li><a href="#reportes"><span class="n">15</span><span class="t">Reportes: Excel, fotos y capa Calidad</span><span class="pag" data-sec="reportes"></span></a></li>
+    <li><a href="#reportes"><span class="n">15</span><span class="t">Reportes: PDF, mapa de estaciones, Google Earth y Excel</span><span class="pag" data-sec="reportes"></span></a></li>
     <li><a href="#preguntas"><span class="n">16</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
     <li><a href="#anexo"><span class="n">A</span><span class="t">Anexo: parámetros de partida</span><span class="pag" data-sec="anexo"></span></a></li>
   </ol>
@@ -779,17 +781,21 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </ol>
   <div class="con-fig">
     <div>
-      <h3>Los cuatro botones</h3>
+      <h3>Los botones</h3>
       <ul>
         <li><span class="ui">Ver lote</span>: cierra el detalle y muestra el lote en el mapa.</li>
         <li><span class="ui">Excel</span>: descarga el Excel de esa evaluación sola.</li>
+        <li><span class="ui">Informe PDF</span>: el informe técnico de la evaluación, con el mapa de las estaciones (capítulo 15).</li>
+        <li><span class="ui">Estaciones en el mapa</span>: muestra en el mapa de la app cada estación, punto o muestra con su número y su color.</li>
+        <li><span class="ui">KMZ (Google Earth)</span>: las estaciones con sus datos, para abrir en Google Earth o enviar con un reclamo.</li>
         <li><span class="ui">Corregir</span>: abre la evaluación en el formulario por pasos para cambiar lo anotado, en cualquier lugar; se guarda con <span class="ui">Terminar y guardar</span> y queda en el registro de correcciones. Si se descarta la corrección, la evaluación queda como estaba.</li>
         <li><span class="ui">Eliminar</span>: quita la evaluación del historial, con sus seguimientos y fotos, después de confirmar.</li>
       </ul>
       <div class="nota consejo"><b class="t">Eliminar se puede deshacer</b>La evaluación eliminada queda 30 días en la Papelera de Calidad, con sus fotos, y el aviso trae <span class="ui">Deshacer</span>. Pasado ese plazo se borra sola.</div>
+      <p>Estaciones en el mapa y KMZ solo aparecen si la evaluación tiene estaciones con ubicación GPS (las fichas anteriores a la versión V041226P pueden no tenerla).</p>
       <p>Una evaluación hecha por el administrador fuera del lote muestra el aviso «Hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación».</p>
     </div>
-    <figure><img src="img/28_detalle_botones.jpg" alt="Final del detalle con los botones Ver lote, Excel, Corregir y Eliminar"><figcaption>Al final del detalle: Ver lote, Excel, Corregir y Eliminar.</figcaption></figure>
+    <figure><img src="img/28_detalle_botones.jpg" alt="Final del detalle con los botones Ver lote, Excel, Corregir y Eliminar"><figcaption>Al final del detalle: Ver lote, Excel, Corregir, Eliminar, Informe PDF, Estaciones en el mapa y KMZ.</figcaption></figure>
   </div>
 </section>
 
@@ -912,8 +918,63 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
 
 <!-- 15 -->
 <section class="cap" id="reportes">
-  <div class="cap-cab"><span class="cap-num">15</span><div><small>Sacar los datos</small><h2>Reportes: Excel, fotos y capa Calidad</h2></div></div>
-  <p class="lead">Las evaluaciones se guardan solo en el teléfono y no se suben a la nube. Los reportes son la forma de sacarlas, compartirlas y respaldarlas.</p>
+  <div class="cap-cab"><span class="cap-num">15</span><div><small>Sacar los datos</small><h2>Reportes: PDF, mapa de estaciones, Google Earth y Excel</h2></div></div>
+  <p class="lead">Las evaluaciones se guardan solo en el teléfono y no se suben a la nube. Los reportes son la forma de sacarlas, compartirlas y respaldarlas. Todos se generan en el teléfono, sin internet.</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Reporte</th><th>Dónde</th><th>Para qué</th></tr></thead>
+    <tbody>
+      <tr><td><b>Informe PDF de una evaluación</b></td><td>Detalle → Informe PDF</td><td>Informe técnico para entregar o archivar: resultado, indicadores frente a su parámetro, mapa de las estaciones con la interpolación, coordenadas, seguimientos, correcciones, método y firmas.</td></tr>
+      <tr><td><b>Informe PDF del período</b></td><td>Historial o Resumen → Informe PDF</td><td>Informe de gerencia con lo que muestra el filtro: cifras, resúmenes por labor, responsable y finca, indicadores clave, lotes que requieren atención y seguimientos por hacer.</td></tr>
+      <tr><td><b>KMZ (Google Earth)</b></td><td>Detalle → KMZ, o Historial → Estaciones en KMZ</td><td>Las estaciones y el polígono del lote para abrir en Google Earth, QGIS u otro programa de mapas. Útil para atender un reclamo.</td></tr>
+      <tr><td><b>Estaciones en el mapa</b></td><td>Detalle → Estaciones en el mapa</td><td>Ver en la app dónde se tomó cada estación y si cumplió.</td></tr>
+      <tr><td><b>Excel</b> y <b>Excel y fotos (ZIP)</b></td><td>Detalle → Excel; Historial o Resumen</td><td>Los datos para trabajar en tablas y el respaldo con las fotos.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Informe técnico en PDF de una evaluación</h3>
+  <p>En el detalle, toque <span class="ui">Informe PDF</span>. El botón dice «Generando…» unos segundos y se descarga <code>calidad_&lt;labor&gt;_&lt;lote&gt;_&lt;fecha&gt;.pdf</code>, tamaño carta, con el logo de CASUR. Trae, en este orden:</p>
+  <ol>
+    <li><b>Encabezado y cifras:</b> resultado (Bueno, Regular o Malo), % de cumplimiento, cuántos parámetros cumplen y cuántas estaciones tienen ubicación GPS.</li>
+    <li><b>Datos generales:</b> lote y finca, zona, fecha, variedad, área, responsable de la labor, fiscal de calidad, a quién se informó, formato y si los parámetros están confirmados.</li>
+    <li><b>Resultados:</b> cada indicador con su resultado, su parámetro, cuántas mediciones quedaron dentro y si cumple.</li>
+    <li><b>Mapas:</b> uno por cada variable que se mide en las estaciones (por ejemplo, en siembra: yemas viables por metro, yemas dañadas y germinación).</li>
+    <li><b>Estaciones:</b> latitud, longitud, precisión del GPS y el valor de cada variable; en rojo lo que no cumple.</li>
+    <li><b>Seguimientos, registro de correcciones y observaciones.</b></li>
+    <li><b>Método:</b> cómo se muestreó (según el formato CASUR), cómo se califica y cómo se hizo el mapa, con la tabla de parámetros usados.</li>
+    <li><b>Firmas:</b> fiscal de calidad y responsable de la labor.</li>
+  </ol>
+  <div class="figs docs">
+    <figure><img src="img/36_informe_pdf.jpg" alt="Primera página del informe técnico en PDF con el resultado, los datos generales y la tabla de resultados"><figcaption>Primera página del informe técnico de una siembra.</figcaption></figure>
+    <figure><img src="img/37_informe_mapa.jpg" alt="Página del informe PDF con el mapa de yemas viables por metro: el lote, diez estaciones numeradas y la interpolación en verde y rojo"><figcaption>El mapa del mismo informe: las estaciones 9 y 10 no llegan al parámetro (rojo); el resto cumple.</figcaption></figure>
+  </div>
+  <div>
+    <div>
+      <h3>Cómo leer el mapa</h3>
+      <ul>
+        <li>El contorno verde es el polígono del lote. Cada círculo es una estación (o punto, o muestra) con su número, en el lugar donde el GPS la ubicó: <b>verde</b> si cumple el parámetro, <b>rojo</b> si no cumple y <b>azul</b> si la variable no tiene parámetro.</li>
+        <li>El color de fondo es la <b>interpolación</b>: entre estaciones, el valor se estima por inverso de la distancia ponderada (IDW, potencia 2). Cuanto más cerca está una estación, más pesa su valor. El resultado se recorta al polígono del lote.</li>
+        <li>La barra de colores tiene el parámetro en el centro. A la derecha, verde: cumple, y más oscuro cuanto más holgado. A la izquierda, de naranja a rojo: no cumple, y más rojo cuanto más lejos está del parámetro.</li>
+        <li>Lejos de toda estación no se estima nada y el lote queda en <b>gris</b>. El límite es 3 veces la separación típica entre estaciones vecinas, y al menos 30 m.</li>
+        <li>Con menos de 3 estaciones con dato no se interpola: el mapa muestra solo los puntos.</li>
+      </ul>
+      <div class="nota"><b class="t">El mapa es una estimación</b>Entre estaciones, el color muestra la tendencia (dónde está la zona que no cumple), no una medición. Lo medido son los valores de cada estación, que están en la tabla. Para delimitar bien una zona, anote más estaciones en ella.</div>
+    </div>
+  </div>
+  <h3>Informe PDF del período</h3>
+  <p>En Historial o en Resumen, toque <span class="ui">Informe PDF</span>. Sale <code>calidad_agricola_&lt;fecha&gt;.pdf</code> con las evaluaciones que muestra el filtro (labor y período). Trae una conclusión en palabras, las cifras del período, resúmenes por labor, por responsable y por finca, los indicadores clave de cada ficha, los lotes que requieren atención (de menor a mayor cumplimiento, con su principal desviación), los seguimientos por hacer, la lista de evaluaciones y los parámetros vigentes. El mapa de cada evaluación está en su propio informe PDF.</p>
+  <h3>Estaciones en KMZ (Google Earth)</h3>
+  <p>El botón <span class="ui">KMZ (Google Earth)</span> del detalle descarga <code>calidad_&lt;labor&gt;_&lt;lote&gt;_&lt;fecha&gt;.kmz</code>. <span class="ui">Estaciones en KMZ</span>, en Historial, junta todas las evaluaciones del filtro que tengan estaciones ubicadas, cada una en su carpeta. El archivo se abre con Google Earth (teléfono o computadora), Google My Maps, QGIS o ArcGIS.</p>
+  <ul>
+    <li>Cada evaluación trae el polígono del lote y una marca por estación, con el color de la primera variable del mapa: verde si cumple, rojo si no y azul si no tiene parámetro.</li>
+    <li>Al tocar una marca se ve la evaluación, su resultado, el responsable, el fiscal, cada dato anotado en esa estación, los valores calculados con si cumplen, las coordenadas, la precisión del GPS y la hora de toma. Los mismos datos van como atributos, por si se abre en un programa de mapas.</li>
+  </ul>
+  <div class="nota consejo"><b class="t">Ante un reclamo</b>Envíe el KMZ junto con el informe PDF. En el KMZ se ve en qué lugar exacto del lote se tomó cada estación y qué se anotó. Las coordenadas son las que tomó el GPS del teléfono dentro del lote y no se pueden corregir (capítulo 13).</div>
+  <div class="con-fig">
+    <div>
+      <h3>Estaciones en el mapa de la app</h3>
+      <p>En el detalle, <span class="ui">Estaciones en el mapa</span> cierra el detalle y muestra el lote con un círculo por estación, numerado y con el color de la primera variable. Al tocar un círculo se ven sus valores y sus coordenadas. La barra de abajo trae <span class="ui">Ver la evaluación</span>, que vuelve al detalle, y <span class="ui">Cerrar</span>, que quita los círculos.</p>
+    </div>
+    <figure><img src="img/38_estaciones_mapa.jpg" alt="Mapa de la app con diez estaciones numeradas sobre el lote 1301 y la barra con Ver la evaluación y Cerrar"><figcaption>Estaciones de una siembra en el mapa de la app.</figcaption></figure>
+  </div>
   <h3>Informe en Excel</h3>
   <p>En Historial o en Resumen, toque <span class="ui">Informe en Excel</span>. Sale <code>calidad_agricola_&lt;fecha&gt;.xlsx</code> con las evaluaciones que muestra el filtro, en dos hojas:</p>
   <div class="tabla"><table>
@@ -946,6 +1007,8 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <dt>Aparece un candado con «Entre al lote para anotar esta estación».</dt><dd>El GPS lo ubicó fuera del polígono o sin lectura precisa. Camine hacia adentro; lo ya anotado no se pierde. Si el GPS está apagado, el aviso trae el botón Activar GPS.</dd>
     <dt>Empecé en el lote o la labor equivocados.</dt><dd>En el Cierre toque Descartar y empiece de nuevo desde el lote correcto. Lo anotado queda 30 días en la Papelera de Calidad, por si acaso.</dd>
     <dt>Me equivoqué en un dato de una evaluación guardada.</dt><dd>Abra la evaluación y toque Corregir, aunque ya no esté en el lote. El resultado se recalcula al guardar, la corrección queda registrada y la versión anterior queda en la papelera (capítulo 13).</dd>
+    <dt>El informe PDF o el KMZ no muestran el mapa de una evaluación.</dt><dd>Sus estaciones no tienen ubicación GPS: son de una ficha anterior a la versión V041226P o se anotaron sin señal. El PDF lo dice en la sección Mapa, y los botones Estaciones en el mapa y KMZ no aparecen.</dd>
+    <dt>Parte del lote sale en gris en el mapa del PDF.</dt><dd>Esa parte queda lejos de toda estación y no se estima. Si importa, anote estaciones también ahí (el instructivo pide repartirlas por todo el lote).</dd>
     <dt>¿Puedo corregir las coordenadas de una estación?</dt><dd>No. Las coordenadas se toman dentro del lote con la primera medición de cada estación, punto o muestra, y no cambian ni al corregir ni al borrar sus datos. Si una estación quedó en un lugar equivocado, bórrela con sus datos y anote otra estando en el lote.</dd>
     <dt>Se cerró la app (o se apagó el teléfono) a media evaluación.</dt><dd>Vuelva a abrirla: el aviso «Tiene una evaluación de Calidad sin terminar» trae Continuar. También está en Calidad → Pendientes → En curso. Lo anotado se guarda al escribir y en una copia de seguridad.</dd>
     <dt>Borré o descarté algo por error.</dt><dd>Toque Deshacer en el aviso de abajo, si todavía se ve. Si no, abra Calidad → Historial → Papelera de Calidad y toque Restaurar (30 días).</dd>
@@ -993,7 +1056,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226R, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226S, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>

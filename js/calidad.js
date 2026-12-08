@@ -377,7 +377,7 @@ function pintarListaCal() {
   const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
   const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
     <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
-  const exp = todas ? `<div class="q-exp"><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button>${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
+  const exp = todas ? `<div class="q-exp"><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
   const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
   const cuerpo = v === 'pend' ? `
       ${bors.length ? `<h3>En curso${bors.length > 1 ? ` <small>${bors.length} evaluaciones sin terminar, una por lote</small>` : ''}</h3>${bors.map(calCursoHtml).join('')}` : ''}
@@ -1351,6 +1351,8 @@ function enlazarCal(el) {
     if (t.dataset.bordesc) return descartarEvalCal(t.dataset.bordesc);
     if (t.id === 'calPapel') return abrirPapelCal();
     if (t.id === 'calXl') return excelCalidad();
+    if (t.id === 'calPdf') return calConEspera(t, () => pdfCalidad());
+    if (t.id === 'calKmz') return calConEspera(t, () => kmzCalidad());
     if (t.id === 'calZip' || t.dataset.calexp) return zipCalidad();
     if (t.id === 'calPar') return abrirParCal();
     if (t.dataset.seg) { const [id, k] = t.dataset.seg.split('|'); return seguimientoCal(id, k); }
@@ -1537,10 +1539,13 @@ async function calPintarFotos(e) {
   const box = $('calFotos');
   if (box) for (const f of e.fotos) { try { const r = await fotoGet(f); if (r && r.data_url && $('calFotos') === box) { const img = document.createElement('img'); img.src = r.data_url; img.alt = 'Foto de la evaluación'; box.appendChild(img); } } catch (_) {} }
 }
-function calAccionesHtml(e) { return `<div class="acciones cal-acc"><button type="button" class="btn sec" id="calVerLote">${ico('map')} Ver lote</button><button type="button" class="btn sec" id="calXlUna">${ico('download')} Excel</button><button type="button" class="btn ter" id="calCorregir">${ico('edit')} Corregir</button><button type="button" class="btn ter" id="calBorrar">${ico('trash')} Eliminar</button></div>`; }
+function calAccionesHtml(e) { return `<div class="acciones cal-acc"><button type="button" class="btn sec" id="calVerLote">${ico('map')} Ver lote</button><button type="button" class="btn sec" id="calXlUna">${ico('download')} Excel</button><button type="button" class="btn ter" id="calCorregir">${ico('edit')} Corregir</button><button type="button" class="btn ter" id="calBorrar">${ico('trash')} Eliminar</button></div>`
+  + `<div class="acciones cal-acc cal-inf"><button type="button" class="btn pri" id="calPdfUna">${ico('download')} Informe PDF</button>${calFilasGeo(e).length ? `<button type="button" class="btn sec" id="calEstMapa">${ico('map')} Estaciones en el mapa</button><button type="button" class="btn sec" id="calKmzUna">${ico('download')} KMZ (Google Earth)</button>` : ''}</div>`; }
 function calAccionesEnlazar(e) {
   $('calVerLote').onclick = () => { cerrarHoja(); mostrarTab('mapa'); seleccionarLote(e.cod, {zoom: true}); };
   $('calXlUna').onclick = () => excelEvalCal(e.id);
+  $('calPdfUna').onclick = () => calConEspera($('calPdfUna'), () => pdfEvalCal(e.id));
+  if ($('calEstMapa')) { $('calEstMapa').onclick = () => verEstacionesCal(e.id); $('calKmzUna').onclick = () => calConEspera($('calKmzUna'), () => kmzEvalCal(e.id)); }
   $('calCorregir').onclick = () => corregirEvalCal(e.id);
   $('calBorrar').onclick = async () => {
     const bor = calBorLista().find(b => (b.modo === 'edita' && b.id === e.id) || b.de === e.id);

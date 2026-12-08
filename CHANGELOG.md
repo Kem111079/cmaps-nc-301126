@@ -1,5 +1,37 @@
 # Cambios
 
+## V041226S · 08-dic-2026 · Calidad: informe técnico en PDF, mapa de estaciones con interpolación y Google Earth
+- **Informe técnico en PDF de una evaluación** (detalle → Informe PDF), tamaño carta y con el logo de CASUR:
+  - Resultado, % de cumplimiento, parámetros que cumplen y estaciones con GPS.
+  - Datos generales y cada indicador frente a su parámetro, con cuántas mediciones quedaron dentro.
+  - Un mapa por variable medida en las estaciones, con su leyenda y el parámetro.
+  - La tabla de estaciones con latitud, longitud, precisión del GPS y valores; en rojo lo que no cumple.
+  - Seguimientos, registro de correcciones, observaciones, método de muestreo y calificación, parámetros usados y líneas de firma.
+- **Mapa de las estaciones con interpolación**: el polígono del lote y cada estación numerada en el lugar donde la ubicó el GPS: verde cumple, rojo no cumple, azul sin parámetro.
+  - Entre estaciones, el valor se estima por inverso de la distancia ponderada (IDW, potencia 2), recortado al lote.
+  - La escala tiene el parámetro en el centro: verde cumple, más oscuro cuanto más holgado; de naranja a rojo no cumple, más rojo cuanto más lejos.
+  - Lejos de toda estación (más de 3 veces la separación típica, y al menos 30 m) no se estima y queda en gris. Con menos de 3 estaciones solo se muestran los puntos.
+  - Trae flecha del norte, escala en metros y una nota que dice que entre estaciones es una estimación de la tendencia.
+- **Variables del mapa por labor**:
+  - Siembra y resiembra: yemas viables por metro, yemas dañadas, germinación a 30 y a 45–60 días.
+  - Herbicida: malezas al aplicar, efectividad y caña dañada a 10 y 30 días.
+  - Riego: lámina y agua que llega al lote.
+  - Fertilización: dosis en estático, profundidad y distancia del cincel.
+  - Despoblación: % por muestra.
+  - Cosecha y otras labores: cumplimiento de cada punto y cada medición numérica.
+- **Informe PDF del período** (Historial o Resumen → Informe PDF), con lo que muestra el filtro:
+  - Conclusión en palabras y cifras.
+  - Resúmenes por labor, por responsable y por finca.
+  - Indicadores clave de cada ficha y lotes que requieren atención, con su principal desviación.
+  - Seguimientos por hacer, lista de evaluaciones, parámetros vigentes y método.
+- **KMZ para Google Earth** (detalle → KMZ, o Historial → Estaciones en KMZ, que junta todas las del filtro):
+  - El polígono del lote y una marca por estación, coloreada según cumpla.
+  - Al tocar una marca: la evaluación, el responsable, el fiscal, cada dato anotado, los valores calculados, las coordenadas, la precisión y la hora de toma (también como atributos para QGIS o ArcGIS).
+  - Sirve para atender un reclamo.
+- **Estaciones en el mapa** (detalle): muestra en el mapa de la app cada estación con su número y su color; al tocarla, sus valores y coordenadas. La barra de abajo trae «Ver la evaluación» y «Cerrar».
+- Todo se genera en el teléfono, sin internet. Mientras se genera, el botón dice «Generando…». Las evaluaciones sin coordenadas (fichas anteriores) dan el PDF sin mapa, y no muestran los botones de mapa y KMZ.
+- **Manual**: capítulo 15, «Reportes: PDF, mapa de estaciones, Google Earth y Excel», con cómo leer el mapa; botones del detalle y preguntas frecuentes.
+
 ## V041226R · 08-dic-2026 · Calidad: lo anotado no se pierde y se corrige fuera del lote
 - **Fiscal de calidad**: el campo empieza vacío, con el ejemplo «Nombre Fiscal Calidad» en gris; ya no se llena con el nombre del teléfono. Es obligatorio para guardar (en cosecha y otras labores, «Evaluador»).
 - **Herbicida → Dosis**: las sugerencias de nombres son solo la lista completa de productos (Pendimentalina 50 EC, Atrazina 90 WG…) y los que ya se escribieron en el teléfono. Ya no salen los nombres cortos de la versión anterior (Pentamin, Ametrina…), que estaban repetidos.
