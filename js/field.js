@@ -1641,6 +1641,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Herbicida: productos a la medida', 'En la ficha de herbicida, el paso Dosis ahora es una lista de productos: anote cada producto que se aplicó con su nombre, dosis y unidad. La app sugiere los nombres de uso común, pero puede escribir cualquier otro, cambiarlo, quitarlo o agregar más. Y en Calidad → Resumen está el Manual de uso, con imágenes y ejemplos.'],
   ['Calidad: calificación por parámetro', 'Cada ficha de calidad se califica ahora como piden los instructivos: cada resultado se compara con su parámetro (cumple o no cumple) y la nota es el % de parámetros que cumplen. Los parámetros los confirma el administrador y llegan solos a todos los teléfonos; mientras tanto se marcan «sin confirmar». El herbicida pide la revisión de 30 días solo con asulox, y la 2.ª despoblación aparece en Pendientes.'],
   ['Leyenda en una sola fila', 'Las capas rápidas de la leyenda ahora van en una sola fila: Zona, TCH y, como iconos, Renovación (flecha circular) y Programa de cosecha (calendario). El icono de capas, al final, abre la lista completa.'],
   ['El mapa abre por zona', 'El mapa ahora abre coloreado por zona. En la leyenda quedan las capas de uso diario en una sola fila: Zona, TCH y, como iconos, Renovación (flecha circular) y Programa de cosecha (calendario). Las demás están en el icono de capas que va al final de esa fila.'],

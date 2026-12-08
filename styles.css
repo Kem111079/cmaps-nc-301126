@@ -1057,6 +1057,13 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .f-avisos:empty{display:none}.f-avisos{padding:6px 10px;border-radius:10px;background:var(--mal-f)}
 .f-dist{background:var(--neutro-f);color:var(--neutro);font-weight:700}
 .f-limpiar{display:block;margin:6px auto 0}
+/* Herbicida: productos aplicados (nombre, dosis, unidad) */
+.f-prods{margin-top:6px}
+.f-prod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px;gap:0 8px;align-items:end;padding:6px 0 10px;border-bottom:1px solid var(--linea)}
+.f-prod .f-prod-n{grid-column:1/-1}.f-prod .f-c{margin-top:6px}
+.f-prod select{display:block;width:100%;margin-top:4px;min-height:50px;padding:0 8px;border:2px solid var(--linea);border-radius:12px;background:var(--sup);color:var(--texto);font-weight:700}
+.f-prod-x{min-height:50px;padding:0;display:grid;place-items:center}.f-prod-x .ico{width:20px;height:20px}
+.f-prod-mas{margin-top:12px;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px}
 .f-rap{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.f-rap .campo{flex:1 1 150px}.f-rap .btn{flex:0 1 auto;min-height:50px;padding:0 14px}
 .f-raps{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;margin-top:10px}
 .f-raps button,.f-raps span{display:flex;flex-direction:column;align-items:center;border:1px solid var(--linea);border-radius:10px;background:var(--sup2);color:var(--texto);padding:4px 2px;min-height:48px;justify-content:center}

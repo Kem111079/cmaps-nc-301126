@@ -177,8 +177,11 @@ function rpEstaciones(filas, sec, rows, P, titulo, cab, fmt, e) {
   }
 }
 function rpCampos(filas, sec, cab, titulo) { // los campos del encabezado de la ficha, en pares
-  const xs = sec.campos.filter(c => fValTxt(c, cab[c.k], cab) !== ''); if (!xs.length) return;
+  const xs = sec.campos.filter(c => fValTxt(c, cab[c.k], cab) !== ''), ps = sec.prods ? herbProds(cab) : [];
+  if (ps.length) xs.push(...ps.map(p => ({t: p.n || 'Producto sin nombre', prod: p})));
+  if (!xs.length) return;
   rpSeccion(filas, titulo || sec.t);
+  if (ps.length) return rpPares(filas, xs.map(c => c.prod ? [c.t, herbDosisTxt(c.prod), null] : [c.t, fValTxt(c, cab[c.k], cab), null]));
   rpPares(filas, xs.map(c => [c.t, fValTxt(c, cab[c.k], cab), c.meta && calHay(cab[c.k]) && cab[c.k] !== c.meta ? {s: {col: XC.mal, b: 1}} : null]));
 }
 function calInformeEval(e) {
@@ -243,7 +246,8 @@ function calDatosBase(es) {
       const volcar = (etapa, secs, cab, est) => secs.forEach(s => {
         const dato = (c, x, mue, sec, r) => { if (!calHay(x)) return; const ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null, u = fU(c, cab) || c.um;
           fila(etapa, sec, mue, fTit(c, e), num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), u, c.par ? fMeta(P[c.par[0]], P[c.par[1]], u) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r, c.k === 'factor' ? 4 : 0); };
-        if (s.tipo === 'campos') s.campos.forEach(c => dato(c, c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? Number(nf4(c.auto(cab))) : '') : cab[c.k], '', s.t));
+        if (s.tipo === 'campos') { s.campos.forEach(c => dato(c, c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? Number(nf4(c.auto(cab))) : '') : cab[c.k], '', s.t));
+          if (s.prods) herbProds(cab).forEach((p, i) => fila(etapa, s.t, i + 1, p.n || 'Producto sin nombre', calNum(p.d) !== null ? calNum(p.d) : p.d, p.u === '/ha' ? 'por ha' : p.u, '', '', '', '')); }
         else ((est || {})[s.k] || []).forEach((r, i) => { if (filaCon(r)) s.grupos.forEach(g => g.campos.forEach(c => dato(c, r.v[c.k], i + 1, g.t && s.grupos.length > 1 ? `${s.t} · ${g.t}` : s.t, r))); });
       });
       volcar('Evaluación', F.secs, e.cab || {}, e.est);

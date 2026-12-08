@@ -2,10 +2,11 @@
    - Aplicación: se sirve desde caché al instante y se refresca en segundo plano.
    - data/: no se toca aquí; la app administra su propia copia y solo descarga cuando cambia la versión.
    - Mapa base: caché aparte con tope, para que nunca desplace a los polígonos. */
-const VERSION = 'v041226p';
+const VERSION = 'v041226q';
 const SHELL = 'casur-maps-shell-' + VERSION;
 const TILES = 'casur-tiles-v1';
 const TILES_MAX = 2500;
+const MANUAL = 'casur-manual-v1'; // copia sin internet del manual de uso (se renueva cada vez que se abre con señal)
 const CORE = ['./', './index.html', './styles.css', './manifest.json', './offline.html',
   './js/core.js', './js/map.js', './js/gps.js', './js/field.js', './js/cosecha.js', './js/programa.js', './js/avance.js', './js/fichas.js', './js/calidad.js', './js/informe.js',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
@@ -49,6 +50,17 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/data/') || url.pathname.includes('/fuentes/') || url.pathname.includes('/casur_suertes_operativo/')) return;
+  if (url.pathname.includes('/docs/')) {
+    // Manual de uso: primero internet (siempre la versión vigente); la página y sus imágenes quedan guardadas al abrirlo,
+    // para leerlo después sin señal. El PDF (descarga) y el resto de docs/ van directo a internet y no ocupan la caché.
+    if (!url.pathname.includes('/docs/manual/') || /\.pdf$/i.test(url.pathname)) return;
+    e.respondWith((async () => {
+      const c = await caches.open(MANUAL);
+      try { const r = await fetch(req); if (r.ok) await c.put(req, r.clone()); return r; }
+      catch (err) { return (await c.match(req, {ignoreSearch: true})) || (req.mode === 'navigate' ? (await caches.match('./offline.html')) : Response.error()); }
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const c = await caches.open(SHELL), hit = await c.match(req, {ignoreSearch: true});
     const red = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);

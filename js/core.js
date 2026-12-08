@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226P';
+const APP_VERSION = 'V041226Q';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -68,7 +68,16 @@ function anotarError(msg, donde) {
   } catch (_) {}
 }
 const lugarError = (archivo, l, c) => archivo ? `${String(archivo).split('/').pop().split('?')[0]}:${l || 0}:${c || 0}` : '';
-window.addEventListener('error', e => anotarError(e.message || (e.error && e.error.message), lugarError(e.filename, e.lineno, e.colno)));
+/* Solo los errores de la app. El navegador interno de otras aplicaciones (al abrir el enlace desde un chat o una red social)
+   inyecta sus propios scripts en la página: sus errores (p. ej. «WebViewJavascriptBridge is not defined») no se pueden corregir
+   aquí. Se reconocen por el nombre del puente de esa aplicación o porque vienen de un archivo de otro sitio (o de una extensión).
+   Los de los botones de la app (onclick en la página) sí se anotan: llegan con la dirección de la página. */
+const errAjeno = (msg, archivo) => {
+  if (/WebViewJavascriptBridge|WeixinJSBridge|AlipayJSBridge|__gCrWeb|webkit\.messageHandlers|ReactNativeWebView|_AutofillCallbackHandler|TTJSBridge|FlutterChannel|zaloJSV2|instantSearchSDKJSBridge/i.test(String(msg || ''))) return true;
+  if (!archivo) return false;
+  try { return new URL(archivo, location.href).origin !== location.origin; } catch (_) { return true; }
+};
+window.addEventListener('error', e => { if (!errAjeno(e.message || (e.error && e.error.message), e.filename)) anotarError(e.message || (e.error && e.error.message), lugarError(e.filename, e.lineno, e.colno)); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; anotarError('Promesa sin atender: ' + ((r && r.message) || String(r)), r && r.stack ? String(r.stack).split('\n').slice(0, 2).join(' ').slice(0, 200) : ''); });
 async function enviarErrores() {
   if (_errSinV9 || _errEnvio || !nubeLista() || !navigator.onLine) return;

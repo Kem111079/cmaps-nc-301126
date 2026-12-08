@@ -391,6 +391,69 @@ async function suite(nav, disp, extra) {
     return {sin, con, dosis, ef: ef ? Math.round(ef.val * 10) / 10 : null, p2: calDesp2(d1, [d1]).map(x => x.estado).join(','), p2hecha: calDesp2(d1, [d1, d2]).length, nom: calNom(d1), rDer}; });
   ok('Herbicida: a los 30 días solo con asulox; efectividad con vacías como 0', hz.sin === 's10' && hz.con === 's10,s30' && hz.dosis === 's10,s30' && hz.ef === 94.7, JSON.stringify(hz));
   ok('Despoblación: la 2.ª evaluación se pide a los 150–160 días; Riego: avisa recepción mayor y horas iguales', hz.p2 === 'toca' && hz.p2hecha === 0 && hz.nom === 'Despoblación · 1.ª' && /⚠ la recepción es mayor/.test(hz.rDer) && /⚠ la hora final es igual/.test(hz.rDer), JSON.stringify(hz));
+  // Herbicida: productos con nombre libre (con sugerencias), dosis y unidad por producto; las fichas anteriores se siguen leyendo.
+  // Errores: los que inyecta el navegador interno de otra aplicación no se anotan.
+  const hp = await p.evaluate(() => { const r = {}, d = n => { const x = new Date(); x.setDate(x.getDate() - n); return fechaLocalTxt(x); };
+    r.unid = ['Atrazina 90 WG', 'Pendimentalina 50 EC', 'Halofor 75 wg', '2-4,D 60 SL', 'R-Dureza-Ph-Adhe', ''].map(herbUnidad).join(',');
+    const ps = herbProds({dAme: '2', dOtros: 'Merlin 0.2 kg', prods: [{n: ' Atrazina 90 WG ', d: '1.5'}, {n: '', d: ''}, {n: 'Asulox 40 SL', d: '4', u: 'L/ha'}]});
+    r.prods = ps.map(x => `${x.n}|${x.d}|${x.u}`).join(';'); r.txt = ps.map(herbDosisTxt).join(';');
+    const h = c => ({fmt: 'herbicida', cod: '1301', fecha: d(12), cab: c, est: {est: [{v: {g: '10'}}]}, seg: {}, parSin: true});
+    r.asu = [h({prods: [{n: 'Asulox 40 SL', d: '4'}]}), h({prods: [{n: 'Asulox 40 SL', d: ''}]}), h({asulox: 'No', prods: [{n: 'Envoke 75 WG', d: '0.03'}]})].map(e => fichaSegs(e).map(x => x.s.k).join('+')).join(',');
+    r.aj = [errAjeno('Uncaught ReferenceError: WebViewJavascriptBridge is not defined', location.href), errAjeno('x', 'https://otro.sitio/a.js'), errAjeno('x', location.href),
+      errAjeno('x', location.origin + '/js/calidad.js?v=2'), errAjeno('x', location.origin + '/vendor/leaflet/leaflet.js'), errAjeno('x', location.origin + '/service-worker.js'), errAjeno('x', '')].join(',');
+    localStorage.removeItem('casur_errores');
+    window.dispatchEvent(new ErrorEvent('error', {message: 'Uncaught ReferenceError: WebViewJavascriptBridge is not defined', filename: location.href, lineno: 1, colno: 5803}));
+    window.dispatchEvent(new ErrorEvent('error', {message: 'Script error.', filename: 'https://otro.sitio/x.js', lineno: 1, colno: 1}));
+    window.dispatchEvent(new ErrorEvent('error', {message: 'Error de la app', filename: location.origin + '/js/fichas.js?v=3', lineno: 4, colno: 2}));
+    window.dispatchEvent(new ErrorEvent('error', {message: 'Error de un botón de la app', filename: location.href, lineno: 1, colno: 3}));
+    r.anot = erroresAnotados().map(x => x.w).sort().join(','); localStorage.removeItem('casur_errores'); return r; });
+  ok('Herbicida: productos de la lista y de las casillas anteriores, unidad según la formulación y asulox por producto', hp.unid === 'kg/ha,L/ha,kg/ha,L/ha,L/ha,L/ha'
+    && hp.prods === 'Ametrina|2|/ha;Merlin 0.2 kg||;Atrazina 90 WG|1.5|kg/ha;Asulox 40 SL|4|L/ha' && /^2 por ha;—;1[.,]5 kg\/ha;4 L\/ha$/.test(hp.txt) && hp.asu === 's10+s30,s10,s10', JSON.stringify(hp));
+  ok('Errores: los del navegador interno de otra aplicación no se anotan; los de los botones de la app, sí', hp.aj === 'true,true,false,false,false,false,false' && /^fichas\.js:4:2,[\w.]*:1:3$/.test(hp.anot), JSON.stringify(hp));
+  await p.evaluate(() => { cerrarHoja(); calB = null; calGuardarBor(); mostrarTab('calidad'); abrirCalLote('1301'); }); await espera(900);
+  await p.click('#clCaja [data-tipo=herbicida]'); await espera(500);
+  await p.fill('#calContr', 'Cuadrilla herbicida');
+  const irPasoK = k => p.evaluate(k => calIrPaso(calPasos(calB).findIndex(x => x.k === k)), k).then(() => espera(250));
+  await irPasoK('dos');
+  const hu0 = await p.evaluate(() => ({t: [...document.querySelectorAll('#tabCalidad .q-pasos button span')].map(x => x.textContent).join('|'), filas: document.querySelectorAll('#tabCalidad .f-prod').length,
+    otros: document.querySelectorAll('#tabCalidad .f-mezclas, #tabCalidad [data-f=act]').length, lista: [...document.querySelectorAll('#herbProdsL option')].map(o => o.value), u0: document.querySelector('#tabCalidad select[data-prod="0"]').value}));
+  ok('Herbicida: paso de dosis con una fila de producto y sugerencias de nombres', /\|Dosis\|/.test(hu0.t) && hu0.filas === 1 && hu0.otros === 0 && hu0.lista.includes('Indaziflan 50 SC') && hu0.lista.includes('R-Dureza-Ph-Adhe') && hu0.lista.includes('Pentamin') && hu0.u0 === 'L/ha', JSON.stringify(hu0));
+  const prd = (i, k) => `#tabCalidad [data-prod="${i}"][data-pk="${k}"]`, otroProd = async (n, d) => { await p.click('#tabCalidad [data-prodadd]'); await espera(250);
+    const i = await p.evaluate(() => document.activeElement && document.activeElement.dataset.pk === 'n' ? Number(document.activeElement.dataset.prod) : -1); if (n !== undefined) await p.fill(prd(i, 'n'), n); if (d !== undefined) await p.fill(prd(i, 'd'), d); return i; };
+  await p.fill(prd(0, 'n'), 'Envoke 75 WG'); await p.fill(prd(0, 'd'), '0.03');
+  const iAsu = await otroProd('Asulox 40 SL', '4'), iAdh = await otroProd('Adherente X', '0.5');
+  await p.selectOption(`#tabCalidad select[data-prod="2"]`, 'mL/ha'); await p.fill(prd(2, 'n'), 'Adherente Y WG');
+  const iAtr = await otroProd('Atrazina 90 WG', '1.5'), iMal = await otroProd(undefined, '-2');
+  const hu2 = await p.evaluate(() => ({u: [...document.querySelectorAll('#tabCalidad select[data-prod]')].map(s => s.value).join(','), mal: document.querySelector('#tabCalidad [data-prod="4"][data-pk="d"]').closest('.f-c').dataset.ok,
+    n2: calB.cab.prods[2].n, paso: !!document.querySelector('#tabCalidad .q-pasos button.activo.ok')}));
+  await p.fill(prd(4, 'd'), '2');
+  ok('Herbicida: se agregan productos, el nombre se cambia y la unidad elegida se conserva', [iAsu, iAdh, iAtr, iMal].join() === '1,2,3,4' && hu2.u === 'kg/ha,L/ha,mL/ha,kg/ha,L/ha' && hu2.mal === '0' && hu2.n2 === 'Adherente Y WG' && hu2.paso, JSON.stringify([iAsu, iAdh, iAtr, iMal, hu2]));
+  // Una dosis sin nombre no se guarda: vuelve al paso de dosis
+  await irPasoK('est'); await p.fill('.f-card[data-sec=est] input[data-f=g]', '10'); await p.fill('.f-card[data-sec=est] input[data-f=cana]', '20');
+  await irPasoK('cierre'); await p.click('#calFin'); await espera(400);
+  const hu4 = await p.evaluate(() => ({paso: calPasos(calB)[calB.paso].k, n: calTodas().filter(x => x.fmt === 'herbicida').length, toast: (document.querySelector('.toast') || {}).textContent || ''}));
+  // Con una fila vacía antes, el aviso da el número que se ve en pantalla
+  const hu4b = await p.evaluate(async () => { const ant = calB.cab.prods; calB.cab.prods = [{n: 'Atrazina 90 WG', d: '1.5', u: 'kg/ha'}, {n: '', d: '', u: ''}, {n: '', d: '3', u: ''}];
+    document.querySelectorAll('.toast').forEach(t => t.remove()); await terminarEvalCal(); const t = (document.querySelector('.toast') || {}).textContent || '';
+    calB.cab.prods = ant; calGuardarBor(); pintarFormCal(); return t; });
+  ok('Herbicida: una dosis sin nombre no se guarda y el aviso da el número de la pantalla', hu4.paso === 'dos' && hu4.n === 0 && /producto 5 tiene dosis pero no nombre/.test(hu4.toast) && /producto 3 tiene dosis/.test(hu4b), JSON.stringify([hu4, hu4b]));
+  await p.click('#tabCalidad [data-prodx="4"]'); await espera(250); { const c = await p.$('.pregunta [data-r="1"]'); if (c) { await c.click(); await espera(250); } }
+  await p.click('#tabCalidad [data-prodadd]'); await espera(200); // una fila vacía no se guarda
+  await irPasoK('cierre'); await p.click('#calFin'); await espera(400);
+  for (let k = 0; k < 4; k++) { const c = await p.$('.pregunta [data-r="1"]'); if (!c) break; await c.click(); await espera(400); }
+  const hu5 = await p.evaluate(() => { const e = calTodas().find(x => x.fmt === 'herbicida'); if (!e) return null; abrirEvalCal(e.id);
+    const det = [...document.querySelectorAll('#hojaBody .tabla-cal tr, #tabCalidad .tabla-cal tr')].map(tr => tr.textContent).join(';');
+    const rp = JSON.stringify(calInformeEval(e)), db = calDatosBase([e]).filter(f => f.includes('Productos y dosis por hectárea'));
+    const r = {ps: JSON.stringify(e.cab.prods), asu: e.cab.asulox || '', segs: fichaSegs(e).map(x => x.s.k).join(','), det, rp: /Adherente Y WG/.test(rp) && /0[.,]5 mL\/ha/.test(rp), db: db.length, db0: db[0] ? db[0].slice(-12, -4).join('/') : ''};
+    cerrarHoja(); return r; });
+  ok('Herbicida: los productos se guardan limpios, Asulox con dosis pide los 30 días y salen en el detalle, el reporte y los datos base', hu5 && hu5.ps === JSON.stringify([{n: 'Envoke 75 WG', d: '0.03', u: 'kg/ha'}, {n: 'Asulox 40 SL', d: '4', u: 'L/ha'}, {n: 'Adherente Y WG', d: '0.5', u: 'mL/ha'}, {n: 'Atrazina 90 WG', d: '1.5', u: 'kg/ha'}])
+    && hu5.asu === '' && hu5.segs === 's10,s30' && /Envoke 75 WG0[.,]03 kg\/ha/.test(hu5.det) && hu5.rp && hu5.db === 4, JSON.stringify(hu5));
+  // Corregir una ficha del formato anterior: las dosis de las casillas pasan a la lista
+  const hu6 = await p.evaluate(() => { const a = calTodas(), v = {id: 'herb-dosis-vieja', fmt: 'herbicida', cod: '1301', hac: LOTES['1301'].hac, fecha: fechaLocalTxt(new Date()), cab: {dAme: '2', d24d: '1', dOtros: 'Merlin'}, est: {est: [{v: {g: '10', cana: '20'}}]}, seg: {}, parSin: true, par: calPar('herbicida'), fotos: []};
+    calGuardarTodas(a.concat([v])); localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4)); corregirEvalCal(v.id);
+    const r = {ps: JSON.stringify(calB.cab.prods), viejas: ['dAme', 'd24d', 'dOtros'].some(k => k in calB.cab)};
+    calB = null; calGuardarBor(); calVista = 'lista'; localStorage.removeItem('casur_admin_hasta'); calGuardarTodas(calTodas().filter(x => x.id !== v.id && x.fmt !== 'herbicida')); renderCalidad(); return r; });
+  ok('Herbicida: al corregir una ficha anterior sus dosis pasan a la lista de productos', hu6.ps === JSON.stringify([{n: 'Ametrina', d: '2', u: '/ha'}, {n: '2,4-D', d: '1', u: '/ha'}, {n: 'Merlin', d: '', u: '/ha'}]) && !hu6.viejas, JSON.stringify(hu6));
   // Fichas guardadas con la regla anterior (por medición) se recalifican una vez por parámetro
   const mg = await p.evaluate(() => { const a = calTodas(), e = calClon(a.find(x => x.fmt === 'siembra')); e.id = 'vieja'; e.ok = 15; e.tot = 16; e.pct = 93.75; e.res = 'Bueno'; delete e.parSin; delete e.par; e.seg = {};
     calGuardarTodas(a.concat([e])); localStorage.removeItem('casur_calidad_regla'); calMigrarRegla(); const v = calTodas().find(x => x.id === 'vieja'), r = {ok: v.ok, tot: v.tot, res: v.res, sin: v.parSin, flag: localStorage.getItem('casur_calidad_regla')};

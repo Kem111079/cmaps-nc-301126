@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Control de Calidad · CASUR Maps</title>
+<meta name="description" content="Manual de uso del módulo de Control de Calidad agrícola de CASUR Maps: cómo evaluar cada labor en campo, cómo se califica, seguimientos, parámetros y reportes, con imágenes y ejemplos prácticos.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../../icons/app-96.png">
+<style>
+:root{--azul:#002f5f;--azul2:#0b4c8c;--verde:#0b7f3a;--amarillo:#f2b705;--texto:#1b2530;--texto2:#4b5a68;--linea:#d6dee6;--sup:#f3f6f9;--sup2:#e9eef3;
+  --bien:#0a6b31;--bien-f:#e2f5e8;--medio:#7a4a00;--medio-f:#fff1cc;--mal:#a3140f;--mal-f:#ffe4e1;--info:#07508f;--info-f:#e1eefb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--texto);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.55;font-feature-settings:"calt" 0,"case" 0;font-variant-ligatures:no-contextual}
+img{max-width:100%;height:auto}
+a{color:var(--azul2)}
+b,strong{font-weight:700}
+.franja{height:6px;background:linear-gradient(90deg,var(--verde) 0 45%,var(--azul) 45% 80%,var(--amarillo) 80% 100%)}
+/* Portada */
+.portada{min-height:100vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#002f5f 0%,#003d7a 55%,#0b4c8c 100%);color:#fff}
+.portada .marca{background:#fff;padding:22px 7vw}
+.portada .marca img{height:58px;width:auto;display:block}
+.portada .cuerpo{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8vh 7vw}
+.portada .kicker{font-size:14px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#bcd6f2;margin:0 0 14px}
+.portada h1{font-size:clamp(34px,6vw,58px);line-height:1.08;margin:0 0 18px;font-weight:800;letter-spacing:-.02em}
+.portada .sub{font-size:clamp(17px,2.2vw,22px);color:#dce9f7;max-width:760px;margin:0 0 34px}
+.portada .datos{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:15px;color:#cfe0f2;border-top:1px solid rgba(255,255,255,.25);padding-top:18px;max-width:760px}
+.portada .datos b{color:#fff;display:block;font-size:16px}
+.portada .contenido{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:34px 0 0;max-width:820px;padding:0;list-style:none}
+.portada .contenido li{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 14px;font-size:14px;color:#e6f0fa}
+.portada .contenido li b{display:block;color:#fff;font-size:15px}
+/* Estructura */
+.pagina{max-width:1120px;margin:0 auto;padding:0 24px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px}
+.indice{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:28px 0 40px;font-size:14px}
+.indice h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--texto2);margin:0 0 10px}
+.indice ol{list-style:none;margin:0;padding:0}
+.indice li{margin:0}
+.indice a{display:flex;gap:8px;text-decoration:none;color:var(--texto);padding:5px 8px;border-radius:8px}
+.indice a:hover{background:var(--sup)}
+.indice .n{color:var(--azul2);font-weight:700;min-width:22px}
+.indice .t{flex:1}
+.indice .pag{color:var(--texto2)}
+.indice ol ol{margin:0 0 4px 30px}
+.indice ol ol a{font-size:13px;color:var(--texto2);padding:2px 8px}
+main{padding:28px 0 80px;min-width:0}
+section.cap{padding-top:18px;margin-bottom:56px}
+.cap-cab{display:flex;align-items:flex-end;gap:16px;border-bottom:3px solid var(--azul);padding-bottom:10px;margin-bottom:20px}
+.cap-num{font-size:44px;line-height:1;font-weight:800;color:var(--verde);letter-spacing:-.03em}
+h2{font-size:30px;line-height:1.15;margin:0;color:var(--azul);letter-spacing:-.01em}
+.cap-cab small{display:block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--texto2);margin-bottom:4px}
+h3{font-size:21px;color:var(--azul);margin:32px 0 10px}
+h4{font-size:17px;margin:22px 0 6px;color:var(--texto)}
+p{margin:0 0 12px}
+.lead{font-size:18px;color:var(--texto2)}
+ul,ol{margin:0 0 14px;padding-left:24px}
+li{margin:4px 0}
+.formato{display:inline-flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.formato span{background:var(--sup);border:1px solid var(--linea);border-radius:999px;padding:4px 12px;font-size:14px}
+.formato b{color:var(--azul)}
+/* Pasos numerados */
+ol.pasos{list-style:none;padding:0;counter-reset:p}
+ol.pasos>li{counter-increment:p;position:relative;padding:2px 0 8px 44px;margin:0 0 6px}
+ol.pasos>li::before{content:counter(p);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--azul);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+/* Figuras de teléfono */
+.con-fig{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start;margin:8px 0 18px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,250px));gap:22px;justify-content:start;margin:10px 0 22px}
+figure{margin:0;counter-increment:fig}
+figure img{display:block;width:100%;border-radius:22px;border:7px solid #1d2630;box-shadow:0 10px 26px rgba(0,30,60,.18);background:#fff}
+figcaption{font-size:13.5px;color:var(--texto2);margin-top:9px;line-height:1.4}
+figcaption::before{content:"Figura " counter(fig) ". ";font-weight:700;color:var(--azul)}
+main{counter-reset:fig}
+/* Tablas */
+.tabla{overflow-x:auto;margin:10px 0 20px;border:1px solid var(--linea);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--linea)}
+thead th{background:var(--azul);color:#fff;font-weight:700;font-size:13.5px;letter-spacing:.01em}
+tbody tr:nth-child(even) td{background:var(--sup)}
+tbody tr:last-child td{border-bottom:0}
+td.num{white-space:nowrap}
+/* Avisos */
+.nota{border-radius:12px;padding:13px 16px 13px 52px;margin:14px 0 18px;position:relative;font-size:15px;break-inside:avoid}
+.nota::before{position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff}
+.nota b.t{display:block;margin-bottom:2px}
+.nota.info{background:var(--info-f);border-left:5px solid var(--info)}.nota.info::before{content:"i";background:var(--info);font-family:Georgia,serif}
+.nota.aviso{background:var(--medio-f);border-left:5px solid #c98a00}.nota.aviso::before{content:"!";background:#c98a00}
+.nota.consejo{background:var(--bien-f);border-left:5px solid var(--verde)}.nota.consejo::before{content:"✓";background:var(--verde)}
+.nota p:last-child,.nota ul:last-child{margin-bottom:0}
+/* Ejemplos prácticos */
+.ejemplo{border:2px solid var(--azul);border-radius:14px;margin:22px 0 26px;overflow:hidden;break-inside:avoid}
+.ej-cab{background:var(--azul);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px;font-weight:700}
+.ej-cab .eti{background:var(--amarillo);color:#1b2530;border-radius:6px;padding:2px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.ej-cuerpo{padding:14px 16px 6px}
+.ej-cuerpo .tabla{margin:8px 0 14px}
+table.calc td:nth-child(2){font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;color:#22313f}
+table.calc td:last-child{font-weight:700;white-space:nowrap}
+.res{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--sup);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15px}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:700;font-size:13.5px}
+.pill.bien{background:var(--bien-f);color:var(--bien)}.pill.medio{background:var(--medio-f);color:var(--medio)}.pill.mal{background:var(--mal-f);color:var(--mal)}.pill.neu{background:var(--sup2);color:var(--texto2)}
+.formula{background:var(--sup);border:1px solid var(--linea);border-radius:10px;padding:10px 14px;margin:8px 0 14px;font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:14px;overflow-x:auto}
+/* Flujo */
+.flujo{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0 24px;padding:0;list-style:none;counter-reset:f}
+.flujo li{counter-increment:f;background:var(--sup);border:1px solid var(--linea);border-top:4px solid var(--verde);border-radius:10px;padding:10px 10px 12px;font-size:13.5px;margin:0;position:relative}
+.flujo li:nth-child(even){border-top-color:var(--azul)}
+.flujo li::before{content:counter(f);display:block;font-weight:800;color:var(--azul);font-size:20px}
+.flujo li b{display:block;font-size:14.5px;margin-bottom:2px}
+.escala{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 18px}
+.escala div{border-radius:12px;padding:12px 14px;font-size:14.5px}
+.escala b{display:block;font-size:19px}
+.escala .b{background:var(--bien-f);color:var(--bien)}.escala .r{background:var(--medio-f);color:var(--medio)}.escala .m{background:var(--mal-f);color:var(--mal)}
+.pie-doc{border-top:1px solid var(--linea);margin-top:40px;padding-top:16px;font-size:13.5px;color:var(--texto2)}
+.solo-pdf{display:none}
+.descarga{display:inline-flex;align-self:flex-start;align-items:center;gap:8px;background:var(--verde);color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 16px;margin-top:26px}
+dl.faq dt{font-weight:700;color:var(--azul);margin-top:16px}
+dl.faq dd{margin:4px 0 0}
+kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:.92em;white-space:nowrap}
+.ui{font-weight:700;color:var(--azul)}
+@media (max-width:900px){
+  .pagina{display:block;padding:0 16px}
+  .indice{position:static;max-height:none;border-bottom:1px solid var(--linea);padding-bottom:18px}
+  .con-fig{grid-template-columns:1fr}
+  .con-fig figure{max-width:260px}
+  .flujo{grid-template-columns:repeat(2,1fr)}
+  .escala{grid-template-columns:1fr}
+  h2{font-size:25px}.cap-num{font-size:36px}
+  .portada .marca{padding:16px 20px}.portada .cuerpo{padding:40px 20px}
+  .figs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
+/* Impresión y PDF */
+@page{size:A4;margin:20mm 16mm 18mm}
+@media print{
+  body{font-size:10pt;line-height:1.45}
+  .portada{min-height:auto;height:257mm;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .portada .cuerpo{padding:22mm 14mm}
+  .portada .marca{padding:10mm 14mm}
+  .portada .contenido{grid-template-columns:repeat(4,1fr)}
+  .pagina{display:block;max-width:none;padding:0}
+  .indice{position:static;max-height:none;overflow:visible;break-after:page;font-size:10.5pt;padding:0}
+  .indice h2{font-size:15pt;color:var(--azul);letter-spacing:0;text-transform:none;margin-bottom:6mm}
+  .indice a{padding:3px 0;border-bottom:1px dotted #c3ccd5;border-radius:0}
+  .indice ol ol{display:none}
+  main{padding:0}
+  section.cap{break-before:page;padding-top:0;margin:0}
+  .cap-num{font-size:30pt}h2{font-size:20pt}h3{font-size:13.5pt;break-after:avoid}h4{break-after:avoid}
+  .con-fig{grid-template-columns:minmax(0,1fr) 58mm;gap:7mm}
+  .figs{grid-template-columns:repeat(3,52mm);gap:6mm}
+  figure{break-inside:avoid}
+  figure img{border-width:4px;border-radius:14px;box-shadow:none}
+  figcaption{font-size:8.5pt}
+  table{font-size:9pt}th,td{padding:5px 8px}
+  .tabla{overflow:visible;break-inside:auto}
+  tr{break-inside:avoid}
+  .nota,.ejemplo{font-size:9.5pt}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .descarga,.solo-web{display:none}
+  .solo-pdf{display:block}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header class="portada" id="inicio">
+  <div class="marca"><img src="../../assets/logo_casur.png" alt="CASUR"></div>
+  <div class="franja"></div>
+  <div class="cuerpo">
+    <p class="kicker">CASUR Maps · Manual de uso</p>
+    <h1>Control de Calidad agrícola</h1>
+    <p class="sub">Cómo evaluar en campo cada labor del cultivo de caña con el teléfono, cómo se califica, cuándo volver al lote y cómo sacar los reportes. Con imágenes de la app y ejemplos resueltos paso a paso.</p>
+    <div class="datos">
+      <span><b>Versión de la app</b>V041226Q</span>
+      <span><b>Fecha</b>Diciembre de 2026</span>
+      <span><b>Dirigido a</b>Técnicos, fiscales de calidad, supervisores y administrador</span>
+    </div>
+    <ul class="contenido">
+      <li><b>6 fichas CASUR</b>Siembra, resiembra, riego, herbicida, fertilización y despoblación</li>
+      <li><b>2 listas cortas</b>Cosecha (manual y mecánica) y otras labores</li>
+      <li><b>9 ejemplos</b>Cálculos resueltos paso a paso</li>
+      <li><b>30 imágenes</b>Pantallas reales de la app</li>
+    </ul>
+    <a class="descarga solo-web" href="calidad.pdf" download>⬇ Descargar en PDF</a>
+  </div>
+</header>
+
+<div class="pagina">
+<nav class="indice" aria-label="Contenido">
+  <h2>Contenido</h2>
+  <ol>
+    <li><a href="#introduccion"><span class="n">1</span><span class="t">Introducción</span><span class="pag" data-sec="introduccion"></span></a></li>
+    <li><a href="#lote"><span class="n">2</span><span class="t">Evaluar desde el lote</span><span class="pag" data-sec="lote"></span></a></li>
+    <li><a href="#formulario"><span class="n">3</span><span class="t">El formulario por pasos y cómo se califica</span><span class="pag" data-sec="formulario"></span></a></li>
+    <li><a href="#siembra"><span class="n">4</span><span class="t">Siembra y resiembra</span><span class="pag" data-sec="siembra"></span></a></li>
+    <li><a href="#riego"><span class="n">5</span><span class="t">Riego por gravedad</span><span class="pag" data-sec="riego"></span></a></li>
+    <li><a href="#herbicida"><span class="n">6</span><span class="t">Herbicida manual</span><span class="pag" data-sec="herbicida"></span></a></li>
+    <li><a href="#fertilizacion"><span class="n">7</span><span class="t">Fertilización mecanizada</span><span class="pag" data-sec="fertilizacion"></span></a></li>
+    <li><a href="#despoblacion"><span class="n">8</span><span class="t">Despoblación</span><span class="pag" data-sec="despoblacion"></span></a></li>
+    <li><a href="#cosecha"><span class="n">9</span><span class="t">Cosecha y otras labores</span><span class="pag" data-sec="cosecha"></span></a></li>
+    <li><a href="#seguimientos"><span class="n">10</span><span class="t">Seguimientos</span><span class="pag" data-sec="seguimientos"></span></a></li>
+    <li><a href="#pestana"><span class="n">11</span><span class="t">Pestaña Calidad</span><span class="pag" data-sec="pestana"></span></a></li>
+    <li><a href="#detalle"><span class="n">12</span><span class="t">Detalle de una evaluación</span><span class="pag" data-sec="detalle"></span></a></li>
+    <li><a href="#parametros"><span class="n">13</span><span class="t">Parámetros de calidad</span><span class="pag" data-sec="parametros"></span></a></li>
+    <li><a href="#reportes"><span class="n">14</span><span class="t">Reportes: Excel, fotos y capa Calidad</span><span class="pag" data-sec="reportes"></span></a></li>
+    <li><a href="#preguntas"><span class="n">15</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
+    <li><a href="#anexo"><span class="n">A</span><span class="t">Anexo: parámetros de partida</span><span class="pag" data-sec="anexo"></span></a></li>
+  </ol>
+</nav>
+
+<main>
+<!-- 1 -->
+<section class="cap" id="introduccion">
+  <div class="cap-cab"><span class="cap-num">1</span><div><small>Para empezar</small><h2>Introducción</h2></div></div>
+  <p class="lead">El módulo de Control de Calidad sirve para evaluar en el campo, con el teléfono, la calidad de las labores del cultivo de caña. Cada evaluación se hace dentro del lote, guarda la ubicación de cada estación y calcula el resultado según los formatos e instructivos de CASUR.</p>
+  <h3>Quién lo usa</h3>
+  <p>Los técnicos, fiscales y supervisores a quienes el administrador les activa el módulo, y el administrador, que lo ve siempre. El administrador además confirma los <a href="#parametros">parámetros de calidad</a> con los que se califican todas las evaluaciones.</p>
+  <h3>Cómo se habilita en un teléfono</h3>
+  <ol class="pasos">
+    <li>El administrador abre <span class="ui">Ajustes → Usuarios</span>, toca la fila del teléfono y elige <span class="ui">Dar Calidad</span>.</li>
+    <li>Con la app abierta y con señal, el teléfono se entera en unos 2 minutos (o al volver a abrir la app).</li>
+    <li>Aparecen la pestaña <span class="ui">Calidad</span> en la barra de abajo, la tira <span class="ui">Calidad</span> en la tarjeta de cada lote y la capa <span class="ui">Calidad (última evaluación)</span> en el mapa.</li>
+  </ol>
+  <p><span class="ui">Quitar Calidad</span> oculta el módulo de nuevo; las evaluaciones guardadas en ese teléfono no se borran.</p>
+  <h3>El trabajo de principio a fin</h3>
+  <ol class="flujo">
+    <li><b>Ir al lote</b>Con el GPS encendido, dentro del polígono.</li>
+    <li><b>Elegir la labor</b>Desde la tira Calidad de la tarjeta del lote.</li>
+    <li><b>Anotar por pasos</b>Datos, mediciones y cierre; el resultado se calcula solo.</li>
+    <li><b>Guardar</b>Queda calificada: Bueno, Regular o Malo.</li>
+    <li><b>Volver</b>Para los seguimientos que pide el instructivo.</li>
+    <li><b>Reportar</b>Excel, fotos (ZIP) y capa Calidad del mapa.</li>
+  </ol>
+  <h3>Labores y formatos</h3>
+  <div class="tabla"><table>
+    <thead><tr><th>Labor</th><th>Formato CASUR</th><th>Cómo se mide</th><th>Seguimiento</th></tr></thead>
+    <tbody>
+      <tr><td>Siembra</td><td>CS-CLA-for-004</td><td>10 estaciones de 10 m de surco</td><td>Germinación a 30 y a 45–60 días</td></tr>
+      <tr><td>Resiembra</td><td>CS-CLA-for-007</td><td>10 estaciones de 1 m o más</td><td>Germinación a 30 y a 45–60 días</td></tr>
+      <tr><td>Riego por gravedad</td><td>CS-CLA-for-005</td><td>Una muestra por tendido</td><td>Calicatas a las 24 o 48 horas</td></tr>
+      <tr><td>Herbicida manual</td><td>CS-CLA-for-006</td><td>6 estaciones de 1 m²</td><td>Efectividad a 10 días (y a 30 con Asulox)</td></tr>
+      <tr><td>Fertilización mecanizada</td><td>CS-CLA-for-008</td><td>3 muestras en estático y 10 de profundidad</td><td>—</td></tr>
+      <tr><td>Despoblación</td><td>CS-CLA-for-014</td><td>4 muestras de 100 m por hectárea</td><td>2.ª evaluación a los 150–160 días</td></tr>
+      <tr><td>Cosecha (manual o mecánica)</td><td>Lista de la app</td><td>5 puntos de 10 m de surco</td><td>—</td></tr>
+      <tr><td>Otras labores</td><td>Lista de la app</td><td>5 puntos de 10 m de surco</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <div class="nota info"><b class="t">Sin internet también funciona</b>La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado en el teléfono. El GPS no usa internet. Las evaluaciones se guardan solo en el teléfono: respáldelas con <a href="#reportes">Excel y fotos (ZIP)</a>.</div>
+  <h3>Cómo leer este manual</h3>
+  <p>Los nombres de botones y pantallas van en <span class="ui">azul</span>. Los recuadros <b>Ejemplo práctico</b> resuelven cada cálculo con datos de campo, con los mismos números que muestra la app en las imágenes. Los valores de los parámetros son los <b>de partida</b> de la app; el administrador puede cambiarlos (ver <a href="#parametros">Parámetros de calidad</a>).</p>
+</section>
+
+<!-- 2 -->
+<section class="cap" id="lote">
+  <div class="cap-cab"><span class="cap-num">2</span><div><small>Antes de anotar</small><h2>Evaluar desde el lote</h2></div></div>
+  <p class="lead">Toda evaluación empieza en el lote y con el teléfono dentro de él. Así cada estación queda con sus coordenadas, tomadas dentro del polígono.</p>
+  <div class="con-fig">
+    <div>
+      <ol class="pasos">
+        <li>Vaya al lote con el GPS encendido y tóquelo en el mapa (o búsquelo por su código).</li>
+        <li>En la tarjeta del lote toque la tira <span class="ui">Calidad</span>. A la derecha dice dónde está usted (por ejemplo «En el lote» o «A 240 m») y debajo, la última evaluación, los seguimientos pendientes o la evaluación en curso.</li>
+        <li>Se abre la hoja <span class="ui">Calidad · lote …</span>. Arriba dice si puede evaluar. Debajo están las labores: Siembra, Resiembra, Riego, Herbicida, Fertilización, Despoblación, Cosecha y Otras labores.</li>
+        <li>Toque la labor. <b>Cosecha</b> pide elegir corte manual o mecánico; <b>Otras labores</b>, entre madurante, preparación de suelo y control de malezas.</li>
+        <li>Se abre el formulario por pasos en la pestaña Calidad (capítulo 3).</li>
+      </ol>
+      <p>Más abajo, la misma hoja lista los seguimientos que tocan en ese lote y sus últimas 8 evaluaciones. Si hay una evaluación sin terminar aparece <span class="ui">En curso</span> con el botón <span class="ui">Continuar</span>: hay que terminarla o descartarla antes de empezar otra.</p>
+    </div>
+    <figure><img src="img/01_tarjeta_lote.jpg" alt="Tarjeta del lote 1301 con la tira Calidad: 2 seguimientos por anotar, en el lote"><figcaption>Tarjeta del lote con la tira Calidad («En el lote», 2 seguimientos por anotar).</figcaption></figure>
+  </div>
+  <div class="con-fig">
+    <div>
+      <h3>Cuándo deja empezar el GPS</h3>
+      <p>Se puede evaluar dentro del polígono, o en su borde con un margen igual a la precisión del GPS (entre 10 y 30 m). La lectura debe tener menos de 30 segundos y una precisión mejor que ±50 m.</p>
+      <div class="tabla"><table>
+        <thead><tr><th>Lo que dice la hoja</th><th>Qué significa</th><th>Qué hacer</th></tr></thead>
+        <tbody>
+          <tr><td>En el lote</td><td>Está dentro del polígono</td><td>Evaluar</td></tr>
+          <tr><td>En el borde</td><td>A pocos metros del borde, dentro del margen</td><td>Evaluar</td></tr>
+          <tr><td>A 240 m</td><td>Está fuera del lote</td><td>Entrar al lote</td></tr>
+          <tr><td>GPS ±80 m</td><td>Precisión peor que ±50 m</td><td>Esperar a cielo abierto</td></tr>
+          <tr><td>Sin señal GPS</td><td>El GPS aún no da lectura</td><td>Esperar a cielo abierto</td></tr>
+          <tr><td>GPS apagado</td><td>La app no usa el GPS</td><td>Tocar <span class="ui">Activar GPS</span></td></tr>
+          <tr><td>Sin polígono</td><td>El lote no tiene forma en el mapa</td><td>Avisar al administrador</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <figure><img src="img/02_hoja_lote.jpg" alt="Hoja Calidad del lote 1301 con las ocho labores, los seguimientos del lote y sus evaluaciones"><figcaption>Hoja Calidad del lote: estado del GPS, labores, seguimientos que tocan y evaluaciones del lote.</figcaption></figure>
+  </div>
+  <p>Mientras el formulario está abierto la app vuelve a comprobar la ubicación con cada lectura. Si el técnico sale del lote, no puede anotar una estación nueva hasta volver; lo ya anotado se conserva. Con el teléfono quieto en una estación, la app pide una lectura nueva cada pocos segundos para que la cerca no se cierre sola.</p>
+  <div class="nota aviso"><b class="t">Evaluaciones de prueba del administrador</b>El administrador puede abrir el formulario fuera del lote para probar. Esas evaluaciones quedan marcadas «fuera del lote», también en el Excel, y el formulario muestra la etiqueta <span class="ui">Prueba</span>.</div>
+</section>
+
+<!-- 3 -->
+<section class="cap" id="formulario">
+  <div class="cap-cab"><span class="cap-num">3</span><div><small>Común a todas las labores</small><h2>El formulario por pasos y cómo se califica</h2></div></div>
+  <p class="lead">Cada evaluación se llena por pasos: <b>Datos</b>, uno o más pasos de medición y <b>Cierre</b>. Arriba se ven los pasos con su avance (por ejemplo «Estaciones 3/10»); se puede tocar cualquiera para saltar a él. Abajo, la pastilla de color muestra el resultado mientras se anota.</p>
+  <div class="figs">
+    <figure><img src="img/03_siembra_datos.jpg" alt="Paso Datos de la ficha de siembra"><figcaption>Paso Datos: fecha, fiscal, responsable de la labor y encabezado del formato.</figcaption></figure>
+    <figure><img src="img/04_siembra_estacion.jpg" alt="Estación 3 de la ficha de siembra con yemas, esquejes y daños"><figcaption>Paso de medición: una estación a la vez, con su ubicación GPS.</figcaption></figure>
+    <figure><img src="img/06_siembra_cierre.jpg" alt="Cierre de la ficha de siembra con el resultado Regular 75 %"><figcaption>Cierre: resultado por parámetro, observaciones y fotos.</figcaption></figure>
+  </div>
+  <h3>Los pasos</h3>
+  <p><b>Datos.</b> Fecha (no puede ser futura), fiscal de calidad o evaluador y el responsable de la labor, es decir, quién hizo el trabajo. El nombre de esa casilla cambia según el formato:</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Ficha</th><th>Casilla del responsable</th></tr></thead>
+    <tbody>
+      <tr><td>Siembra</td><td>Fiscal o supervisor de siembra</td></tr>
+      <tr><td>Resiembra, herbicida y fertilización</td><td>Fiscal de la labor</td></tr>
+      <tr><td>Riego por gravedad</td><td>Responsable de la labor</td></tr>
+      <tr><td>Despoblación</td><td>Responsable de la finca</td></tr>
+      <tr><td>Cosecha y otras labores</td><td>Contratista, frente o cuadrilla</td></tr>
+    </tbody>
+  </table></div>
+  <p>La app sugiere los nombres que ya se usaron. Si se guarda sin el responsable, la app pregunta antes, porque esa evaluación queda como «Sin dato» en el resumen por responsable. Debajo van los datos del encabezado del formato (tipo de suelo, tipo de riego, lote de origen de la semilla…). Una nota azul recuerda cómo se mide según el instructivo.</p>
+  <p><b>Medición.</b> Según la ficha: estaciones, muestras o secciones de revisión. Las estaciones se anotan una a la vez; los botones de abajo pasan a la siguiente o vuelven a la anterior. Cada estación guarda la ubicación del GPS al anotarse.</p>
+  <p><b>Cierre.</b> Muestra el resultado calculado, las observaciones, <span class="ui">Resultados informados a</span> (a quién se le dieron a conocer los resultados, en lugar de la firma del formato) y hasta dos fotos. Se guarda con <span class="ui">Terminar y guardar</span> (en un seguimiento, <span class="ui">Guardar seguimiento</span>).</p>
+  <div class="nota consejo"><b class="t">El borrador se guarda solo</b>Todo lo que se anota queda en el teléfono mientras se trabaja, también al cambiar de app o apagar la pantalla. Si se cierra la app, la evaluación queda <span class="ui">En curso</span> y se retoma con <span class="ui">Continuar</span>. Solo puede haber una evaluación en curso a la vez.</div>
+  <ul>
+    <li><b>Menos estaciones de las que pide el instructivo.</b> Al terminar, la app avisa, por ejemplo «¿Guardar con 3 de 10 estaciones?». Se puede guardar así o seguir midiendo.</li>
+    <li><b>Descartar.</b> El enlace al final del Cierre borra lo anotado en la evaluación en curso, después de confirmar. Al descartar una corrección, la evaluación queda como estaba guardada.</li>
+  </ul>
+  <h3>Cómo se califica</h3>
+  <p>Cada ficha calcula sus <b>indicadores</b> (están en la tabla de cada capítulo). Cada indicador que tiene parámetro compara su resultado total con él y queda <b>Cumple</b> o <b>No cumple</b>. El resultado de la evaluación es el porcentaje de parámetros que cumplen:</p>
+  <div class="formula">Cumplimiento (%) = parámetros que cumplen ÷ parámetros con datos × 100</div>
+  <div class="escala">
+    <div class="b"><b>Bueno</b>90 % o más</div>
+    <div class="r"><b>Regular</b>de 75 % a menos de 90 %</div>
+    <div class="m"><b>Malo</b>menos de 75 %</div>
+  </div>
+  <ul>
+    <li>Las mediciones sueltas («8 de 9 puntos dentro de la meta») quedan como <b>detalle</b> del indicador: muestran dónde falló, pero no cambian el resultado.</li>
+    <li>Un indicador sin parámetro es <b>informativo</b>: se muestra, pero no cuenta. Un indicador sin datos no aparece.</li>
+    <li>Si ningún indicador tiene datos y parámetro, la evaluación queda <b>sin calificar</b>: no entra en los promedios ni colorea el lote en el mapa.</li>
+    <li>Mientras el administrador no confirme los parámetros, el resultado lleva el aviso <b>sin confirmar</b>; cuando los confirma, esas evaluaciones se recalifican solas.</li>
+    <li>Cosecha y otras labores no tienen formato CASUR: se califican por el porcentaje de <b>mediciones</b> que cumplen su meta (capítulo 9).</li>
+  </ul>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Calificación de una siembra (figura 5)</div>
+    <div class="ej-cuerpo">
+      <p>Una siembra con 3 estaciones anotadas tiene 4 indicadores con parámetro:</p>
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Indicador</th><th>Resultado frente al parámetro</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr><td>Yemas viables por metro</td><td>14.37 ≥ 12</td><td><span class="pill bien">Cumple</span></td></tr>
+          <tr><td>Yemas dañadas</td><td>4.2 % ≤ 10 %</td><td><span class="pill bien">Cumple</span></td></tr>
+          <tr><td>Cumplimiento del tapado</td><td>88.9 % &lt; 90 %</td><td><span class="pill mal">No cumple</span></td></tr>
+          <tr><td>Semilla bien colocada</td><td>Sí = Sí</td><td><span class="pill bien">Cumple</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="res">3 de 4 parámetros cumplen → 3 ÷ 4 × 100 = <b>75 %</b> <span class="pill medio">Regular</span></div>
+      <p>Si el fiscal mejora el tapado en las siguientes estaciones hasta llegar a 90 %, cumplen 4 de 4 = 100 % (Bueno). Los indicadores informativos (yemas totales por metro, esquejes, días entre corte y siembra) no cambian el resultado.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="cap" id="siembra">
+  <div class="cap-cab"><span class="cap-num">4</span><div><small>Fichas CASUR</small><h2>Siembra y resiembra</h2></div></div>
+  <div class="formato"><span><b>Siembra</b> CS-CLA-for-004</span><span><b>Resiembra</b> CS-CLA-for-007</span><span><b>Responsable</b> fiscal o supervisor de siembra · fiscal de la labor</span></div>
+  <div class="con-fig">
+    <div>
+      <h3>Cómo se mide</h3>
+      <p>En <b>siembra</b>, 10 estaciones al azar de 10 m de surco (el largo se cambia en Datos si se usa otro). En <b>resiembra</b>, 10 estaciones de 1 m o más, y en cada una se anota la distancia resembrada.</p>
+      <p><b>Datos.</b> Lote de origen de la semilla, días entre el corte de la semilla y la siembra (o resiembra), tipo de suelo, si la semilla quedó bien colocada en el surco y, en siembra, el largo de cada estación.</p>
+      <p><b>En cada estación.</b> Yemas totales, esquejes, yemas dañadas por tipo de daño (mecánico, enraizado, Diatraea, Lala y Sphenophorus) y la profundidad del tapado en 3 puntos: a 0, 5 y 10 m (en resiembra, al inicio, al centro y al final). Debajo de la estación la app muestra las yemas viables por metro, el % de yemas dañadas y cuántos puntos de tapado están en rango.</p>
+      <div class="nota aviso"><b class="t">Avisos ⚠</b>La app marca la estación cuando las dañadas suman más que las yemas, cuando falta la distancia resembrada o cuando la estación mide menos de 1 m.</div>
+    </div>
+    <figure><img src="img/05_siembra_estacion_calculos.jpg" alt="Estación 3 con el cálculo de yemas viables por metro, dañadas y tapado"><figcaption>Debajo de cada estación: yemas viables por metro, % dañadas y tapado en rango.</figcaption></figure>
+  </div>
+  <h3>Indicadores</h3>
+  <div class="tabla"><table>
+    <thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Parámetro de partida</th></tr></thead>
+    <tbody>
+      <tr><td>Yemas viables por metro lineal</td><td>(yemas − dañadas) ÷ metros evaluados</td><td>12 yemas/m o más</td></tr>
+      <tr><td>Yemas por metro lineal</td><td>yemas ÷ metros evaluados</td><td>informativo</td></tr>
+      <tr><td>Yemas dañadas</td><td>dañadas ÷ yemas × 100, con el detalle por tipo de daño</td><td>10 % o menos</td></tr>
+      <tr><td>Cumplimiento del tapado</td><td>% de puntos con tapado entre 5 y 8 cm</td><td>90 % o más</td></tr>
+      <tr><td>Esquejes por metro lineal</td><td>esquejes ÷ metros evaluados</td><td>informativo</td></tr>
+      <tr><td>Semilla bien colocada</td><td>la respuesta de Datos</td><td>Sí</td></tr>
+      <tr><td>Días entre corte de semilla y siembra</td><td>el dato de Datos</td><td>informativo</td></tr>
+      <tr><td>Germinación a 30 días</td><td>germinadas ÷ yemas sembradas × 100, en las mismas estaciones</td><td>60 % o más</td></tr>
+      <tr><td>Germinación a 45–60 días</td><td>igual que a 30 días</td><td>70 % o más</td></tr>
+      <tr><td>Corazones muertos e hijos</td><td>suma de las estaciones</td><td>informativo</td></tr>
+      <tr><td>Días entre siembra y riego</td><td>se anota una vez, en el seguimiento a 30 días</td><td>informativo</td></tr>
+    </tbody>
+  </table></div>
+  <p>La germinación, los corazones muertos y los hijos aparecen cuando se anota el seguimiento (capítulo 10). Una estación con más germinadas que yemas sembradas es un error de conteo: la app la marca con ⚠ y no la usa en el cálculo.</p>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Yemas viables, daño y tapado</div>
+    <div class="ej-cuerpo">
+      <p>Tres estaciones de 10 m (30 m evaluados), las de las figuras 4 a 6:</p>
+      <div class="tabla"><table>
+        <thead><tr><th>Estación</th><th>Yemas</th><th>Dañadas (mec. + enr. + Diatr. + Lala + Sphen.)</th><th>Tapado a 0 · 5 · 10 m (cm)</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>152</td><td>4 + 2 + 1 + 0 + 0 = 7</td><td>5 · 6 · 7</td></tr>
+          <tr><td>2</td><td>138</td><td>6 + 1 + 0 + 2 + 0 = 9</td><td>6 · 9 · 5</td></tr>
+          <tr><td>3</td><td>160</td><td>2 + 0 + 0 + 0 + 1 = 3</td><td>5 · 5 · 6</td></tr>
+        </tbody>
+      </table></div>
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Indicador</th><th>Cálculo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Yemas por metro</td><td>(152 + 138 + 160) ÷ 30 = 450 ÷ 30</td><td>15.0 yemas/m</td></tr>
+          <tr><td>Yemas viables por metro</td><td>(450 − 19) ÷ 30 = 431 ÷ 30</td><td>14.37 yemas/m ✓</td></tr>
+          <tr><td>Yemas dañadas</td><td>19 ÷ 450 × 100</td><td>4.2 % ✓</td></tr>
+          <tr><td>Tapado en rango (5 a 8 cm)</td><td>8 de 9 puntos (el de 9 cm queda fuera)</td><td>88.9 % ✗</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Germinación a 30 días.</b> Si en el seguimiento se cuentan 110, 95 y 120 yemas germinadas en esas mismas estaciones: (110 + 95 + 120) ÷ 450 × 100 = <b>72.2 %</b>, que cumple el parámetro de 60 %. Ese indicador se suma a la calificación: ahora son 4 de 5 parámetros = 80 % (Regular).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="cap" id="riego">
+  <div class="cap-cab"><span class="cap-num">5</span><div><small>Fichas CASUR</small><h2>Riego por gravedad</h2></div></div>
+  <div class="formato"><span><b>Formato</b> CS-CLA-for-005</span><span><b>Responsable</b> responsable de la labor</span></div>
+  <div class="con-fig">
+    <div>
+      <p><b>Cómo se mide.</b> Una muestra por cada tendido evaluado. La lámina se calcula sola y las calicatas se anotan después, como seguimiento.</p>
+      <p><b>Datos.</b> Tipo de riego (retoño o pre-corte), número de riego y tipo de suelo. El suelo decide cuándo tocan las calicatas.</p>
+      <p><b>En cada muestra.</b> Aforo de despacho y aforo de recepción (L/s), hora de inicio y hora final, área regada (ha), número de regadores y uniformidad horizontal (Bueno o Malo). El botón <span class="ui">Calcular</span> junto a cada aforo abre la calculadora del vertedero. Si la hora final es menor que la de inicio, la app entiende que el riego pasó la medianoche. Debajo de la muestra se ven la lámina, las horas de riego y el % del agua que llega.</p>
+      <div class="nota aviso"><b class="t">Avisos ⚠ en la muestra</b><ul><li>falta el aforo de recepción, alguna hora o el área regada (sin eso no se calcula la lámina);</li><li>la hora final es igual a la de inicio (se cuentan 24 horas);</li><li>la recepción es mayor que el despacho.</li></ul></div>
+    </div>
+    <figure><img src="img/13_riego_muestra.jpg" alt="Muestra de riego con aforos, horas, área y la lámina calculada"><figcaption>Muestra de riego: debajo, la lámina (80 mm), las horas y el % de agua que llega.</figcaption></figure>
+  </div>
+  <div class="tabla"><table>
+    <thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Parámetro de partida</th></tr></thead>
+    <tbody>
+      <tr><td>Lámina aplicada</td><td>horas × 3 600 × aforo de recepción ÷ (área × 10 000)</td><td>de 60 a 120 mm</td></tr>
+      <tr><td>Agua que llega al lote</td><td>Σ aforos de recepción ÷ Σ aforos de despacho × 100</td><td>70 % o más</td></tr>
+      <tr><td>Uniformidad horizontal</td><td>Bueno en todas las muestras</td><td>Bueno</td></tr>
+      <tr><td>Área regada, horas y área por regador</td><td>sumas de las muestras</td><td>informativos</td></tr>
+      <tr><td>Profundidad húmeda en calicatas</td><td>promedio de las 2 calicatas del seguimiento</td><td>50 cm o más</td></tr>
+    </tbody>
+  </table></div>
+  <p>La lámina en milímetros equivale a los litros que recibió cada metro cuadrado. Si se intenta guardar sin datos para calcularla, la app pregunta antes.</p>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Lámina aplicada y agua que llega</div>
+    <div class="ej-cuerpo">
+      <p>Aforo de despacho 68.5 L/s, aforo de recepción 55.2 L/s, de 06:30 a 15:00, área regada 2.1 ha (figura 7).</p>
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Paso</th><th>Cálculo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Horas de riego</td><td>15:00 − 06:30</td><td>8.5 h</td></tr>
+          <tr><td>Agua recibida</td><td>8.5 h × 3 600 s × 55.2 L/s</td><td>1 689 120 L</td></tr>
+          <tr><td>Área en m²</td><td>2.1 ha × 10 000</td><td>21 000 m²</td></tr>
+          <tr><td>Lámina</td><td>1 689 120 ÷ 21 000</td><td>80.4 mm ✓</td></tr>
+          <tr><td>Agua que llega</td><td>55.2 ÷ 68.5 × 100</td><td>80.6 % ✓</td></tr>
+        </tbody>
+      </table></div>
+      <div class="res">Lámina 80.4 mm (entre 60 y 120) · llega el 80.6 % del agua (≥ 70 %) · uniformidad Bueno → <b>3 de 3</b> <span class="pill bien">Bueno 100 %</span></div>
+      <p><b>Riego nocturno.</b> De 22:00 a 04:30 la hora final es menor que la de inicio: la app cuenta 6.5 horas (pasó la medianoche), no un número negativo.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="cap" id="herbicida">
+  <div class="cap-cab"><span class="cap-num">6</span><div><small>Fichas CASUR</small><h2>Herbicida manual</h2></div></div>
+  <div class="formato"><span><b>Formato</b> CS-CLA-for-006</span><span><b>Responsable</b> fiscal de la labor</span><span><b>Medición</b> 6 estaciones de 1 m²</span></div>
+  <p class="lead">Los pasos siguen el orden del instructivo: Datos, Mezcla, Protección, Dosis y Estaciones. La efectividad se evalúa después, en las mismas estaciones.</p>
+  <h3>Datos, mezcla y protección</h3>
+  <div class="con-fig">
+    <div>
+      <p><b>Datos:</b> tipo de herbicida (preemergente o postemergente), tipo de suelo y <span class="ui">¿Se aplicó asulox?</span>. En el mismo paso va la altura de la maleza por tipo: gramínea, hoja ancha y cyperácea (basta con una).</p>
+      <p><b>Mezcla:</b> los 8 pasos del orden de preparación, cada uno Bueno o Malo. Solo cuentan los pasos anotados. El botón <span class="ui">Todo «Bueno»</span> los marca todos de una vez y después se cambia el que salió mal; el detalle dice cuántos se revisaron, por ejemplo «Todo «Bueno» (6 de 8 revisados)».</p>
+      <p><b>Protección:</b> las 7 piezas del equipo de protección personal (overol, chaleco, guantes, botas de hule, mascarilla, lentes y velo), cada una Sí o No. Igual que en la mezcla, solo cuentan las anotadas y el botón <span class="ui">Todo «Sí»</span> las marca todas. Si falta alguna, tome una foto como evidencia.</p>
+    </div>
+    <figure><img src="img/08_herbicida_mezcla.jpg" alt="Paso Mezcla con los 8 pasos de preparación y uno marcado Malo"><figcaption>Mezcla: Todo «Bueno» y, después, el paso que salió mal («Sin residuos en el barril»).</figcaption></figure>
+  </div>
+  <h3>Productos y dosis por hectárea</h3>
+  <p>En el paso <span class="ui">Dosis</span> se anota cada producto que se aplicó, con su dosis y su unidad. No hay una lista fija: en campo se usan distintos productos según el programa, así que el nombre se escribe libre y se puede cambiar en cualquier momento.</p>
+  <ol class="pasos">
+    <li>En <span class="ui">Producto 1</span> escriba el nombre. Al escribir aparecen sugerencias: los productos de uso común y los que ya se usaron en ese teléfono. Puede elegir una o escribir cualquier otro nombre.</li>
+    <li>Anote la <b>dosis</b> por hectárea. La <b>unidad</b> se propone según la formulación: los gránulos y polvos (WG, WP, SG…) en <b>kg/ha</b> y los líquidos (EC, SC, SL…) en <b>L/ha</b>. Si no es la correcta, elija otra: L/ha, kg/ha, mL/ha o g/ha. La unidad elegida a mano ya no cambia aunque se corrija el nombre.</li>
+    <li>Toque <span class="ui">Agregar producto</span> para el siguiente. El botón de la papelera quita un producto (pregunta antes si tiene datos).</li>
+  </ol>
+  <div class="figs">
+    <figure><img src="img/09_herbicida_dosis_vacia.jpg" alt="Paso Dosis con un producto vacío y el botón Agregar producto"><figcaption>Dosis al empezar: una fila para el primer producto.</figcaption></figure>
+    <figure><img src="img/10_herbicida_dosis.jpg" alt="Paso Dosis con Ametrina 50 SC y Terbutrina 50 SC y sus dosis"><figcaption>Cada producto con su nombre, dosis y unidad.</figcaption></figure>
+    <figure><img src="img/11_herbicida_dosis_abajo.jpg" alt="Más productos: 2-4,D 60 SL, R-Dureza-Ph-Adhe y Merlin 75 WG en kg/ha"><figcaption>Merlin 75 WG se propone en kg/ha por ser WG.</figcaption></figure>
+  </div>
+  <div class="tabla"><table>
+    <thead><tr><th colspan="2">Productos que la app sugiere (se puede escribir cualquier otro)</th></tr></thead>
+    <tbody>
+      <tr><td>Pendimentalina 50 EC · Atrazina 90 WG · Hexazinona 75 WG · Diuron 80 WG · Merlin 75 WG · Indaziflan 50 SC · Ametrina 50 SC</td><td>Terbutrina 50 SC · 2-4,D 60 SL · Envoke 75 WG · Asulox 40 SL · Halofor 75 WG · R-Dureza-Ph-Adhe</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>El paso Dosis queda completo (✓) cuando al menos un producto tiene nombre y dosis.</li>
+    <li>Un producto con dosis pero sin nombre no se guarda: la app avisa y regresa al paso Dosis. Las filas vacías se quitan solas al guardar.</li>
+    <li>Un producto <b>Asulox</b> con dosis pide el seguimiento a 30 días, igual que responder «Sí» a <span class="ui">¿Se aplicó asulox?</span>.</li>
+    <li>Las fichas guardadas antes de esta versión tenían casillas fijas (Pentamin, Disawett, Ametrina, Terbutrina, 2,4-D, Diurón, Pendimetalina, Asulox y otros). Se siguen leyendo igual; al corregir una, sus dosis pasan a la lista de productos.</li>
+  </ul>
+  <h3>Estaciones</h3>
+  <div class="con-fig">
+    <div>
+      <p>En cada una de las 6 estaciones: las malezas del metro cuadrado por tipo y si están florecidas, y los tallos de caña en 1 m lineal de <b>2 surcos</b> (se anota la suma de los dos).</p>
+      <div class="tabla"><table>
+        <thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Parámetro</th></tr></thead>
+        <tbody>
+          <tr><td>Malezas al aplicar</td><td>promedio por m², por tipo</td><td>informativo</td></tr>
+          <tr><td>Estaciones con maleza florecida</td><td>cuántas tienen alguna florecida</td><td>informativo</td></tr>
+          <tr><td>Preparación de la mezcla</td><td>los pasos anotados en Bueno</td><td>todos Bueno</td></tr>
+          <tr><td>Equipo de protección</td><td>las piezas anotadas en Sí</td><td>todas Sí</td></tr>
+          <tr><td>Caña por metro lineal</td><td>conteo de 2 surcos ÷ 2</td><td>informativo</td></tr>
+          <tr><td>Efectividad a 10 días (y a 30)</td><td>(malezas al aplicar − vivas) ÷ al aplicar × 100</td><td>85 % o más</td></tr>
+          <tr><td>Caña dañada a 10 días (y a 30)</td><td>tallos dañados ÷ tallos contados × 100</td><td>5 % o menos</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <figure><img src="img/12_herbicida_estacion.jpg" alt="Estación 1 del herbicida con gramínea 14, hoja ancha 6 florecida, cyperácea 2 y 22 tallos de caña"><figcaption>Estación de 1 m²: malezas por tipo, si están florecidas y la caña de 2 surcos.</figcaption></figure>
+  </div>
+  <p><b>Seguimientos.</b> A los 10 días siempre; a los 30 días solo si se aplicó asulox. En cada estación se anotan las malezas que quedaron vivas por tipo (0 si no quedó ninguna) y los tallos de caña dañados en los mismos 2 surcos. En una estación revisada, una casilla vacía cuenta como 0. Una estación con más tallos dañados que contados se marca con ⚠ y no entra en el cálculo.</p>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Efectividad y caña dañada a 10 días</div>
+    <div class="ej-cuerpo">
+      <p>Al aplicar, la estación 1 tenía 14 gramíneas, 6 de hoja ancha y 2 cyperáceas (22 malezas) y 22 tallos de caña en los 2 surcos. A los 10 días quedan vivas 1 gramínea y ninguna de las otras; hay 1 tallo dañado (figura 19).</p>
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Indicador</th><th>Cálculo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Efectividad · gramínea</td><td>(14 − 1) ÷ 14 × 100</td><td>92.9 %</td></tr>
+          <tr><td>Efectividad · hoja ancha</td><td>(6 − 0) ÷ 6 × 100</td><td>100 %</td></tr>
+          <tr><td>Efectividad · cyperácea</td><td>(2 − 0) ÷ 2 × 100</td><td>100 %</td></tr>
+          <tr><td>Efectividad total</td><td>(22 − 1) ÷ 22 × 100</td><td>95.5 % ✓</td></tr>
+          <tr><td>Caña dañada</td><td>1 ÷ 22 × 100</td><td>4.5 % ✓</td></tr>
+          <tr><td>Caña por metro lineal</td><td>22 ÷ 2</td><td>11 tallos/m</td></tr>
+        </tbody>
+      </table></div>
+      <p>Con varias estaciones, la efectividad se calcula con la suma de todas las que se volvieron a contar: si dos estaciones tenían 15 y 4 malezas (19) y quedan 1 y 0, la efectividad es (19 − 1) ÷ 19 × 100 = <b>94.7 %</b>.</p>
+      <div class="res">¿Toca la revisión de 30 días? <span class="pill neu">Asulox «No» y sin Asulox en Dosis → solo 10 días</span> <span class="pill bien">«Sí», o Asulox 40 SL con 4 L/ha → 10 y 30 días</span></div>
+    </div>
+  </div>
+  <div class="nota info"><b class="t">Fichas del formato anterior</b>Las fichas de herbicida guardadas antes de la pregunta del asulox contaban la caña en un solo surco. Siguen pidiendo la revisión de 30 días (salvo que se corrijan y se responda «No») y sus casillas dicen «1 surco» y «mismo surco» para que el daño se cuente igual que al aplicar.</div>
+</section>
+
+<!-- 7 -->
+<section class="cap" id="fertilizacion">
+  <div class="cap-cab"><span class="cap-num">7</span><div><small>Fichas CASUR</small><h2>Fertilización mecanizada</h2></div></div>
+  <div class="formato"><span><b>Formato</b> CS-CLA-for-008</span><span><b>Responsable</b> fiscal de la labor</span></div>
+  <p class="lead">Se toman 3 puntos de 100 m, a 20 m de la cabecera. Se mide el tiempo que tarda el tractor en recorrerlos, se descarga en estático durante ese mismo tiempo y se pesa lo que sale por cada salida. Además se toman 10 muestras de profundidad de los cinceles.</p>
+  <ul>
+    <li><b>Datos:</b> código del tractor, fertilizante aplicado, plan (qq/ha), velocidad, RPM y tipo de suelo.</li>
+    <li><b>Calibración:</b> unidad de la balanza (kg o lb), distancia evaluada (100 m), tiempo en recorrerla (s), peso de los 4 sacos vacíos, distancia entre surcos (1.40, 1.65 o 1.75 m) y encallado (caña planta, 2x1 o 4x1). El factor lo calcula la app; escríbalo solo si usa otro.</li>
+    <li><b>Estático:</b> 3 muestras con el peso de las 4 salidas con su saco (tolva 1 salidas 1 y 2, tolva 2 salidas 1 y 2). La app resta el saco, suma y pasa a qq/ha. Avisa con ⚠ si una salida pesa menos que su saco vacío.</li>
+    <li><b>Profundidad:</b> 10 muestras con la profundidad y la distancia al surco de los cinceles A y B de cada tolva.</li>
+    <li><b>Dinámica:</b> al terminar el área, el área aplicada medida con GPS (ha) y el fertilizante aplicado (qq).</li>
+  </ul>
+  <div class="figs">
+    <figure><img src="img/14_fert_calibracion.jpg" alt="Paso Calibración con balanza en kg, 100 m, 72 s, 0.4 kg de sacos, surcos a 1.65 m y encallado 2x1"><figcaption>Calibración: el factor se calcula con la distancia entre surcos y el encallado.</figcaption></figure>
+    <figure><img src="img/15_fert_estatico.jpg" alt="Muestra 1 en estático con las 4 salidas pesadas"><figcaption>Estático: peso de cada salida con su saco.</figcaption></figure>
+    <figure><img src="img/27_detalle_fert_salidas.jpg" alt="Detalle con la eficiencia en salidas: dosis teórica, real y variación"><figcaption>En el detalle: dosis teórica y real de cada salida.</figcaption></figure>
+  </div>
+  <p><b>El factor</b> convierte lo descargado en estático a quintales por hectárea:</p>
+  <div class="formula">factor = 220.46 ÷ (distancia evaluada × 2 surcos × distancia entre surcos × encallado)<br>(balanza en libras: 100 en lugar de 220.46 · encallado: caña planta 1 · 2x1 1.5 · 4x1 1.25)</div>
+  <div class="tabla"><table>
+    <thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Parámetro de partida</th></tr></thead>
+    <tbody>
+      <tr><td>Dosis en estático</td><td>promedio de qq/ha de las muestras con las 4 salidas pesadas</td><td>plan ± 5 %</td></tr>
+      <tr><td>Dosis en dinámico</td><td>qq aplicados ÷ hectáreas aplicadas</td><td>plan ± 5 %</td></tr>
+      <tr><td>Salidas dentro de su dosis</td><td>cada salida frente a su dosis teórica (plan ÷ factor ÷ 4)</td><td>cada salida ± 10 %; cumple si las 4 están dentro</td></tr>
+      <tr><td>Profundidad del cincel</td><td>promedio de las mediciones</td><td>de 10 a 20 cm</td></tr>
+      <tr><td>Distancia del cincel al surco</td><td>promedio de las mediciones</td><td>de 10 a 20 cm</td></tr>
+      <tr><td>Velocidad medida</td><td>distancia ÷ tiempo</td><td>informativo</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Factor, dosis en estático, salidas y dinámica</div>
+    <div class="ej-cuerpo">
+      <p>Balanza en kg, 100 m, surcos a 1.65 m, encallado 2x1, sacos vacíos 0.4 kg en total (0.1 kg cada uno), plan 6.7 qq/ha.</p>
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Paso</th><th>Cálculo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Factor</td><td>220.46 ÷ (100 × 2 × 1.65 × 1.5) = 220.46 ÷ 495</td><td>0.4454</td></tr>
+          <tr><td>Muestra 1 neta</td><td>(3.85 + 3.70 + 3.95 + 3.80) − 0.4</td><td>14.90 kg</td></tr>
+          <tr><td>Muestra 1 en qq/ha</td><td>14.90 × 0.4454</td><td>6.64 qq/ha</td></tr>
+          <tr><td>Muestras 2 y 3</td><td>14.80 × 0.4454 cada una</td><td>6.59 qq/ha</td></tr>
+          <tr><td>Dosis en estático</td><td>(6.64 + 6.59 + 6.59) ÷ 3, frente a 6.7 ± 5 % (6.37–7.04)</td><td>6.61 qq/ha ✓</td></tr>
+          <tr><td>Dosis teórica por salida</td><td>6.7 ÷ 0.4454 ÷ 4</td><td>3.76 kg</td></tr>
+          <tr><td>Tolva 1 · salida 1</td><td>promedio neto (3.75 + 3.80 + 3.70) ÷ 3 = 3.75; (3.75 − 3.76) ÷ 3.76</td><td>−0.3 % ✓</td></tr>
+          <tr><td>Dosis en dinámico</td><td>27.3 qq ÷ 4.2 ha</td><td>6.5 qq/ha ✓</td></tr>
+        </tbody>
+      </table></div>
+      <p>Cada salida queda «Dentro de lo permitido» si su variación está entre −10 % y +10 %; si no, «Aplica de más» o «Aplica de menos». El detalle y el Excel muestran esa tabla de descarga por salida.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="cap" id="despoblacion">
+  <div class="cap-cab"><span class="cap-num">8</span><div><small>Fichas CASUR</small><h2>Despoblación</h2></div></div>
+  <div class="formato"><span><b>Formato</b> CS-CLA-for-014</span><span><b>Responsable</b> responsable de la finca</span></div>
+  <div class="con-fig">
+    <div>
+      <p><b>Cómo se mide.</b> 4 muestras al azar de 100 m de surco por hectárea, empezando en la cabecera. En cada muestra se suman los metros de los espacios vacíos de 1 m o más.</p>
+      <p><b>Datos.</b> Cuál evaluación es (la 1.ª, a los 20 días del corte ± 3, o la 2.ª, entre 150 y 160 días), la fecha del último corte o de la siembra, el área y el tipo de suelo. La fecha y el área se toman del lote; corríjalas si no son las del campo.</p>
+      <p><b>Muestras.</b> Se anotan rápido: escriba los metros vacíos de la muestra y toque <span class="ui">Agregar</span> (0 si no hay ninguno). Cada muestra queda como un recuadro numerado; tóquelo para quitarla. La app sugiere 4 muestras por hectárea, con tope de 100. No acepta valores entre 0 y 1 m (solo se suman los vacíos de 1 m o más) ni más metros vacíos que el largo de la muestra.</p>
+    </div>
+    <figure><img src="img/16_despob_muestras.jpg" alt="Muestras de despoblación anotadas como recuadros numerados"><figcaption>Muestras rápidas: 7 de 44 sugeridas para un lote de 10.9 ha.</figcaption></figure>
+  </div>
+  <div class="tabla"><table>
+    <thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Parámetro de partida</th></tr></thead>
+    <tbody>
+      <tr><td>Despoblación del lote</td><td>Σ metros vacíos ÷ metros evaluados × 100</td><td>10 % o menos</td></tr>
+      <tr><td>Espacios vacíos por muestra</td><td>promedio de metros vacíos</td><td>informativo</td></tr>
+      <tr><td>Muestras tomadas</td><td>frente a las sugeridas</td><td>informativo</td></tr>
+      <tr><td>Días desde el último corte o la siembra</td><td>fecha de la evaluación − fecha del corte</td><td>informativo; ⚠ fuera de la ventana</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Despoblación de un lote de 3 ha</div>
+    <div class="ej-cuerpo">
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Paso</th><th>Cálculo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td>Muestras sugeridas</td><td>4 × 3 ha</td><td>12 muestras</td></tr>
+          <tr><td>Metros evaluados</td><td>12 × 100 m</td><td>1 200 m</td></tr>
+          <tr><td>Metros vacíos</td><td>4 + 6 + 2 + 9 + 5 + 3 + 7 + 4 + 6 + 5 + 8 + 2</td><td>61 m</td></tr>
+          <tr><td>Despoblación</td><td>61 ÷ 1 200 × 100</td><td>5.1 % ✓</td></tr>
+          <tr><td>Vacíos por muestra</td><td>61 ÷ 12</td><td>5.1 m</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>La 2.ª evaluación.</b> Si el corte fue el 10 de julio, al guardar la 1.ª la app anota que la 2.ª toca entre el día 150 y el 160 desde el corte: del 7 al 17 de diciembre. Aparece en Pendientes como «2.ª evaluación de despoblación» y al tocarla se abre una evaluación nueva con «2.ª · 150–160 días» ya elegida.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="cap" id="cosecha">
+  <div class="cap-cab"><span class="cap-num">9</span><div><small>Listas de la app</small><h2>Cosecha y otras labores</h2></div></div>
+  <p class="lead">Estas labores no tienen formato de campo de CASUR. Se evalúan con una lista corta de variables y metas fijas, en puntos de muestreo de 10 m de surco repartidos en el lote. Se sugieren 5 puntos; si se guarda con menos, la app pregunta antes.</p>
+  <div class="con-fig">
+    <div>
+      <p>El formulario tiene tres pasos: <b>Datos</b>, <b>Puntos</b> y <b>Cierre</b>. Las variables marcadas «una vez» valen para todo el lote y se anotan en Datos, bajo «Datos de toda la evaluación». En Puntos se anotan las demás en cada punto y se toca <span class="ui">Guardar punto 1</span>, <span class="ui">2</span>… Cada punto queda con su ubicación.</p>
+      <p>El resultado es el <b>porcentaje de mediciones que cumplen su meta</b>, con la misma escala Bueno, Regular y Malo.</p>
+      <h3>Cosecha</h3>
+      <p>Al tocar Cosecha se elige <span class="ui">Corte manual</span> o <span class="ui">Corte mecánico</span>.</p>
+    </div>
+    <figure><img src="img/17_cosecha_punto.jpg" alt="Punto 2 de cosecha manual con caña dejada 3 kg, tocón 3 cm y despunte 0 %"><figcaption>Punto de cosecha: 3 kg en 10 m equivalen a 2 t/ha (no cumple ≤ 1.5).</figcaption></figure>
+  </div>
+  <div class="tabla"><table>
+    <thead><tr><th>Variable</th><th>Se anota</th><th>Meta manual</th><th>Meta mecánica</th></tr></thead>
+    <tbody>
+      <tr><td>Caña dejada en campo</td><td>kg en 10 m de surco (se pasa a t/ha con surcos a 1.50 m)</td><td>≤ 1.5 t/ha</td><td>≤ 2.5 t/ha</td></tr>
+      <tr><td>Altura de tocón</td><td>promedio de 10 tocones, en cm</td><td>≤ 3 cm</td><td>≤ 5 cm</td></tr>
+      <tr><td>Tallos mal despuntados</td><td>% de 20 tallos del punto</td><td>≤ 5 %</td><td>≤ 5 %</td></tr>
+      <tr><td>Cepas arrancadas</td><td>número en el punto</td><td>—</td><td>≤ 1</td></tr>
+      <tr><td>Materia extraña (una vez)</td><td>% de la muestra</td><td>≤ 3 %</td><td>≤ 5 %</td></tr>
+      <tr><td>Calidad de la quema (una vez)</td><td>Buena, Regular o Mala</td><td>Buena</td><td>Buena</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Otras labores</h3>
+  <div class="tabla"><table>
+    <thead><tr><th>Labor</th><th>Variable</th><th>Meta</th></tr></thead>
+    <tbody>
+      <tr><td>Madurante</td><td>Dosis real frente a la programada (una vez): aplicado ÷ programado × 100</td><td>95 a 105 %</td></tr>
+      <tr><td>Madurante</td><td>Cobertura correcta en el punto</td><td>Sí</td></tr>
+      <tr><td>Madurante</td><td>Deriva o daño fuera del lote</td><td>No</td></tr>
+      <tr><td>Madurante</td><td>Equipo calibrado y viento adecuado (una vez)</td><td>Sí</td></tr>
+      <tr><td>Preparación de suelo</td><td>Profundidad del subsuelo</td><td>≥ 40 cm</td></tr>
+      <tr><td>Preparación de suelo</td><td>Terrones de más de 10 cm</td><td>≤ 20 %</td></tr>
+      <tr><td>Control de malezas</td><td>Cobertura de malezas</td><td>≤ 10 %</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Cosecha manual con 5 puntos</div>
+    <div class="ej-cuerpo">
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Punto</th><th>Caña dejada (kg → t/ha = kg ÷ 1.5)</th><th>Tocón · despunte</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>1.2 kg → 0.8 t/ha ✓</td><td>2 cm ✓ · 5 % ✓</td></tr>
+          <tr><td>2</td><td>3.0 kg → 2.0 t/ha ✗</td><td>3 cm ✓ · 0 % ✓</td></tr>
+          <tr><td>3</td><td>0.8 kg → 0.53 t/ha ✓</td><td>2 cm ✓ · 10 % ✗</td></tr>
+          <tr><td>4</td><td>2.1 kg → 1.4 t/ha ✓</td><td>4 cm ✗ · 5 % ✓</td></tr>
+          <tr><td>5</td><td>1.5 kg → 1.0 t/ha ✓</td><td>2 cm ✓ · 0 % ✓</td></tr>
+        </tbody>
+      </table></div>
+      <p>Las 15 mediciones de los puntos (12 cumplen) más las 2 de toda la evaluación: materia extraña 2.5 % ✓ y quema Buena ✓.</p>
+      <div class="res">14 de 17 mediciones cumplen → 14 ÷ 17 × 100 = <b>82.4 %</b> <span class="pill medio">Regular</span></div>
+    </div>
+  </div>
+  <p>Las evaluaciones de siembra, riego, fertilización y herbicida guardadas con versiones anteriores de la app (antes de las fichas CASUR) se siguen leyendo y exportando, pero las nuevas se hacen con su ficha.</p>
+</section>
+
+<!-- 10 -->
+<section class="cap" id="seguimientos">
+  <div class="cap-cab"><span class="cap-num">10</span><div><small>Volver al lote</small><h2>Seguimientos</h2></div></div>
+  <p class="lead">Tres fichas piden volver al lote días después de la evaluación. La app calcula cuándo toca cada seguimiento desde la fecha de la evaluación y lo anota en la misma evaluación, en las mismas estaciones.</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Ficha</th><th>Seguimiento</th><th>Cuándo toca</th><th>Qué se anota</th></tr></thead>
+    <tbody>
+      <tr><td>Siembra y resiembra</td><td>Germinación a 30 días</td><td>Del día 27 al 33</td><td>Por estación: yemas germinadas, corazones muertos e hijos; y los días entre siembra y riego</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Germinación a 45–60 días</td><td>Del día 42 al 63</td><td>Por estación: germinadas, corazones muertos e hijos</td></tr>
+      <tr><td>Riego por gravedad</td><td>Calicatas</td><td>24 h en suelo liviano o franco, 48 h en pesado; hasta 1 día después, nunca antes</td><td>Profundidad húmeda de 2 calicatas en la parte media del área regada</td></tr>
+      <tr><td>Herbicida</td><td>Efectividad a 10 días</td><td>Del día 7 al 13</td><td>Por estación: malezas vivas por tipo y tallos de caña dañados</td></tr>
+      <tr><td>Herbicida</td><td>Efectividad a 30 días</td><td>Solo con asulox: del día 27 al 33</td><td>Lo mismo que a 10 días</td></tr>
+      <tr><td>Despoblación</td><td>2.ª evaluación (completa)</td><td>De 150 a 160 días desde el corte</td><td>Una evaluación nueva, con «2.ª» ya elegida</td></tr>
+    </tbody>
+  </table></div>
+  <div class="figs">
+    <figure><img src="img/18_pendientes_seguimientos.jpg" alt="Pendientes con los seguimientos que tocan y su estado"><figcaption>Seguimientos que tocan: «Toca ya», «En 1 día» o días de atraso.</figcaption></figure>
+    <figure><img src="img/19_seguimiento_estacion.jpg" alt="Seguimiento a 10 días: lo anotado al aplicar, la distancia a la estación y las malezas vivas"><figcaption>En el seguimiento: lo anotado al aplicar y «La estación está a 62 m hacia el SO».</figcaption></figure>
+    <figure><img src="img/25_detalle_seguimientos.jpg" alt="Seguimientos de una siembra en el detalle: hecho y en 14 días"><figcaption>En el detalle: cada seguimiento hecho o por hacer, con su ventana.</figcaption></figure>
+  </div>
+  <h3>Cómo se anota</h3>
+  <ol class="pasos">
+    <li>Toque el seguimiento en <span class="ui">Pendientes</span> o en la hoja de Calidad del lote. Aparecen desde 7 días antes de la fecha y hasta 30 días después de vencido el margen.</li>
+    <li>Igual que una evaluación nueva, hay que estar dentro del lote. Arriba se ve la evaluación de origen y la ventana del instructivo, por ejemplo «Toca el 10 dic · se anota del 07 dic al 13 dic».</li>
+    <li>En cada estación se ve lo que se anotó al evaluar y a qué distancia y en qué dirección está esa estación, para volver al mismo punto.</li>
+    <li>En el Cierre se anotan las observaciones y a quién se informaron los resultados. Al guardar, el resultado de la evaluación se recalcula con los datos del seguimiento.</li>
+  </ol>
+  <ul>
+    <li>Si todavía no toca, la app pregunta antes de abrirlo («Todavía no toca»).</li>
+    <li>La fecha del seguimiento no puede ser anterior a la de la evaluación. Si cae fuera de la ventana, la app pregunta «¿Guardar fuera de la ventana?» y, si se guarda así, queda marcado en el detalle y en el Excel.</li>
+    <li>Para borrar un seguimiento anotado por error, ábralo y toque <span class="ui">Quitar este seguimiento de la evaluación</span>. La evaluación se recalifica sin él y el seguimiento vuelve a Pendientes.</li>
+  </ul>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Fechas de los seguimientos</div>
+    <div class="ej-cuerpo">
+      <div class="tabla"><table class="calc">
+        <thead><tr><th>Evaluación</th><th>Regla</th><th>Ventana</th></tr></thead>
+        <tbody>
+          <tr><td>Siembra del 1 de noviembre</td><td>día 30 ± 3 · días 45 a 60 ± 3</td><td>28 nov–4 dic · 13 dic–3 ene</td></tr>
+          <tr><td>Herbicida del 29 de noviembre</td><td>día 10 ± 3</td><td>6–12 dic</td></tr>
+          <tr><td>Riego del 7 de diciembre, suelo pesado</td><td>48 horas, hasta 1 día después</td><td>9–10 dic</td></tr>
+          <tr><td>Riego del 7 de diciembre, suelo franco</td><td>24 horas, hasta 1 día después</td><td>8–9 dic</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <p>Fertilización mecanizada no tiene seguimiento.</p>
+</section>
+
+<!-- 11 -->
+<section class="cap" id="pestana">
+  <div class="cap-cab"><span class="cap-num">11</span><div><small>Todo lo registrado</small><h2>Pestaña Calidad</h2></div></div>
+  <p class="lead">La pestaña Calidad reúne todo lo registrado en el teléfono, en tres vistas: Pendientes, Historial y Resumen. Arriba, el recuadro de ubicación: si el GPS reconoce que usted está en un lote dice «Está en el lote …» con el botón <span class="ui">Evaluar aquí</span>; si no, ofrece <span class="ui">Ir al mapa</span>.</p>
+  <div class="figs">
+    <figure><img src="img/07_pendientes.jpg" alt="Vista Pendientes con una evaluación en curso y los seguimientos que tocan"><figcaption>Pendientes: la evaluación en curso y los seguimientos.</figcaption></figure>
+    <figure><img src="img/20_historial.jpg" alt="Historial con filtros de labor y período y la lista de evaluaciones con su porcentaje"><figcaption>Historial: cada evaluación con su % y el color del resultado.</figcaption></figure>
+    <figure><img src="img/21_resumen.jpg" alt="Resumen con 9 evaluaciones, 82 % de cumplimiento, 5 buenas y 2 malas, y barras por labor"><figcaption>Resumen: cifras del período y cumplimiento por labor.</figcaption></figure>
+  </div>
+  <h3>Pendientes</h3>
+  <ul>
+    <li><b>En curso:</b> la evaluación sin terminar, con <span class="ui">Continuar</span> y <span class="ui">Descartar</span>.</li>
+    <li><b>Seguimientos que tocan:</b> germinación, calicatas, efectividad del herbicida y 2.ª evaluación de despoblación, por fecha.</li>
+    <li><b>Aviso de exportación:</b> cuántas evaluaciones no se han sacado del teléfono, con el enlace <span class="ui">Exportar Excel y fotos</span>.</li>
+  </ul>
+  <p>Si no hay nada, dice «Nada pendiente». Con el teléfono sin evaluaciones explica en tres pasos cómo se evalúa y ofrece este manual.</p>
+  <h3>Historial</h3>
+  <p>La lista de evaluaciones, la más reciente arriba. Cada fila muestra el porcentaje con el color del resultado (verde Bueno, amarillo Regular, rojo Malo), la labor, el lote, la fecha y el responsable. Las hechas por el administrador fuera del lote dicen «fuera del lote». Al tocar una fila se abre su detalle. Arriba hay dos filtros, <b>Labor</b> y <b>Período</b> (30 o 90 días, último año o todo); los botones de exportación sacan lo que muestra el filtro.</p>
+  <div class="con-fig">
+    <div>
+      <h3>Resumen</h3>
+      <p>Con los mismos filtros muestra cuatro cifras: número de evaluaciones, cumplimiento promedio, cuántas salieron Buenas y cuántas Malas. Debajo, una barra de cumplimiento <b>por labor</b> y otra <b>por responsable de la labor</b>, con cuántas evaluaciones y cuántas malas tiene cada uno. La 1.ª y la 2.ª evaluación de despoblación son filas distintas.</p>
+      <p>Las evaluaciones sin calificar no entran en el promedio, y una nota dice cuántas son. Al final están la exportación, <span class="ui">Parámetros de calidad</span> y <span class="ui">Manual de uso</span>.</p>
+      <div class="nota info"><b class="t">Alcance del teléfono</b>Si el administrador limitó lo que ve el teléfono a ciertas zonas o fincas, la pestaña solo muestra las evaluaciones de esos lotes.</div>
+    </div>
+    <figure><img src="img/22_resumen_responsable.jpg" alt="Resumen por responsable de la labor con barras de cumplimiento"><figcaption>Cumplimiento por responsable de la labor.</figcaption></figure>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="cap" id="detalle">
+  <div class="cap-cab"><span class="cap-num">12</span><div><small>Revisar y corregir</small><h2>Detalle de una evaluación</h2></div></div>
+  <p class="lead">Al tocar una evaluación (en el Historial o en la hoja del lote) se abre su detalle.</p>
+  <div class="figs">
+    <figure><img src="img/23_detalle_siembra.jpg" alt="Detalle de una siembra: resultado Bueno 100 %, datos y aviso sin confirmar"><figcaption>Resultado, datos y el aviso «sin confirmar».</figcaption></figure>
+    <figure><img src="img/24_detalle_resultados.jpg" alt="Resultados: cada indicador con su valor, su parámetro y si cumple"><figcaption>Resultados: cada indicador con su parámetro.</figcaption></figure>
+    <figure><img src="img/26_detalle_herbicida_productos.jpg" alt="Detalle de herbicida con la tabla de productos y dosis y las estaciones"><figcaption>Herbicida: tabla de productos y dosis.</figcaption></figure>
+  </div>
+  <ol class="pasos">
+    <li><b>Resultado:</b> Bueno, Regular o Malo, el porcentaje y cuántos parámetros cumplen (en cosecha y otras labores, cuántas mediciones). Si se calificó con parámetros sin confirmar, aparece el aviso.</li>
+    <li><b>Datos:</b> fecha, lote y finca, responsable de la labor, fiscal de calidad, zona, código del formato y a quién se informaron los resultados.</li>
+    <li><b>Resultados:</b> cada indicador con su valor, su parámetro y si cumple. En fertilización se agrega la tabla de descarga por salida.</li>
+    <li><b>Seguimientos:</b> cada uno con su fecha; se toca para anotarlo o corregirlo.</li>
+    <li><b>Lo anotado:</b> los datos del encabezado (en herbicida, la tabla de productos y dosis) y la tabla de cada estación, con las mediciones fuera de parámetro marcadas. Después, lo anotado en cada seguimiento.</li>
+    <li><b>Observaciones y fotos.</b></li>
+  </ol>
+  <div class="con-fig">
+    <div>
+      <h3>Los cuatro botones</h3>
+      <ul>
+        <li><span class="ui">Ver lote</span>: cierra el detalle y muestra el lote en el mapa.</li>
+        <li><span class="ui">Excel</span>: descarga el Excel de esa evaluación sola.</li>
+        <li><span class="ui">Corregir</span>: abre la evaluación en el formulario por pasos para cambiar lo anotado; se guarda con <span class="ui">Terminar y guardar</span>. Si se descarta la corrección, la evaluación queda como estaba.</li>
+        <li><span class="ui">Eliminar</span>: borra la evaluación del teléfono con sus seguimientos y fotos, después de confirmar.</li>
+      </ul>
+      <div class="nota aviso"><b class="t">Eliminar no se puede deshacer</b>Si la evaluación le hace falta, descargue antes su Excel.</div>
+      <p>Una evaluación hecha por el administrador fuera del lote muestra el aviso «Hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación».</p>
+    </div>
+    <figure><img src="img/28_detalle_botones.jpg" alt="Final del detalle con los botones Ver lote, Excel, Corregir y Eliminar"><figcaption>Al final del detalle: Ver lote, Excel, Corregir y Eliminar.</figcaption></figure>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="cap" id="parametros">
+  <div class="cap-cab"><span class="cap-num">13</span><div><small>Administrador</small><h2>Parámetros de calidad</h2></div></div>
+  <div class="con-fig">
+    <div>
+      <p class="lead">Los parámetros son los valores con los que se compara cada indicador: mínimos, máximos y tolerancias. Se abren en <span class="ui">Calidad → Resumen → Parámetros de calidad</span>, agrupados por ficha.</p>
+      <p><b>Quién los cambia.</b> Solo el administrador. En los demás teléfonos se ven, pero las casillas no se pueden editar.</p>
+      <p><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores; el de siembra remite a «los parámetros indicados por la gerencia agrícola». Por eso la app trae valores de partida (Anexo A). Mientras el administrador no los confirme, la hoja dice «Valores de partida, sin confirmar», y cada evaluación calificada con ellos lo lleva anotado en el detalle y en el Excel.</p>
+    </div>
+    <figure><img src="img/29_parametros.jpg" alt="Hoja Parámetros de calidad con los valores de siembra y el aviso de valores de partida"><figcaption>Parámetros de calidad (vista del administrador).</figcaption></figure>
+  </div>
+  <h3>Cómo los confirma el administrador</h3>
+  <ol class="pasos">
+    <li>En su teléfono, con la administración desbloqueada, abra <span class="ui">Parámetros de calidad</span>.</li>
+    <li>Revise cada casilla. Una casilla vacía quiere decir <b>sin meta</b>: ese indicador queda informativo. <span class="ui">Poner los valores de partida</span> solo llena las casillas; no guarda nada.</li>
+    <li>Toque <span class="ui">Guardar y confirmar</span>. La app no acepta negativos, porcentajes mayores que 100 ni un mínimo mayor que el máximo.</li>
+  </ol>
+  <h3>Qué pasa al guardar</h3>
+  <ul>
+    <li>Las evaluaciones del teléfono calificadas con valores sin confirmar se recalifican solas. Si hay evaluaciones calificadas con parámetros confirmados antes, la app pregunta si también se recalifican.</li>
+    <li>Los parámetros se suben a internet y llegan a los demás teléfonos en unos minutos, con la app abierta y con señal. Sin señal, quedan en el teléfono del administrador y se suben solos después; mientras tanto la hoja dice «Todavía no se subieron a internet».</li>
+    <li>Para subirlos, ese teléfono tiene que haber entrado antes al panel de Usuarios con la clave; si no, o si la clave cambió, la app avisa.</li>
+    <li>Si mientras tanto se confirmaron otros parámetros desde otro teléfono, los de internet no se pisan: el teléfono baja esos, recalifica con ellos y avisa, para que el administrador los revise.</li>
+    <li>En los teléfonos de los técnicos, los parámetros nuevos valen para las evaluaciones que se hagan desde ese momento y para las que estaban sin confirmar.</li>
+  </ul>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Recalificar al confirmar</div>
+    <div class="ej-cuerpo">
+      <p>La siembra del capítulo 4 (con germinación) tiene 14.37 yemas viables por metro y salió <b>4 de 5 = 80 %</b> (Regular), sin confirmar. La gerencia decide exigir <b>15 yemas viables/m</b> y el administrador lo guarda.</p>
+      <div class="res">14.37 &lt; 15 → yemas viables pasa a <span class="pill mal">No cumple</span> · ahora 3 de 5 = <b>60 %</b> <span class="pill mal">Malo</span> · la marca «sin confirmar» desaparece</div>
+    </div>
+  </div>
+  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para que los parámetros viajen entre teléfonos, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v11_calidad_param.sql</code>. Mientras no se ejecute, se guardan solo en el teléfono donde se confirmaron, y la app lo avisa.</div>
+</section>
+
+<!-- 14 -->
+<section class="cap" id="reportes">
+  <div class="cap-cab"><span class="cap-num">14</span><div><small>Sacar los datos</small><h2>Reportes: Excel, fotos y capa Calidad</h2></div></div>
+  <p class="lead">Las evaluaciones se guardan solo en el teléfono y no se suben a la nube. Los reportes son la forma de sacarlas, compartirlas y respaldarlas.</p>
+  <h3>Informe en Excel</h3>
+  <p>En Historial o en Resumen, toque <span class="ui">Informe en Excel</span>. Sale <code>calidad_agricola_&lt;fecha&gt;.xlsx</code> con las evaluaciones que muestra el filtro, en dos hojas:</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Hoja</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td><b>Reporte</b></td><td>Informe ejecutivo listo para imprimir: período y cifras principales; resumen por labor y por responsable; indicadores clave de cada ficha (promedio, parámetro y en cuántas evaluaciones cumplió, por ejemplo «4 de 5»); lotes que requieren atención (hasta 15, con su principal desviación); seguimientos por hacer, lista de evaluaciones y parámetros vigentes (confirmados o «sin confirmar»).</td></tr>
+      <tr><td><b>Datos base</b></td><td>Una fila por cada dato anotado o calculado: fecha, lote, labor, formato, responsable, etapa, estación, variable, valor, unidad, parámetro, si cumple y coordenadas. En herbicida, una fila por producto con su dosis y su unidad. Con filtros y títulos fijos, para tablas dinámicas.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Excel y fotos (ZIP)</h3>
+  <p><span class="ui">Excel y fotos (ZIP)</span> descarga un archivo comprimido con el mismo Excel y la carpeta <code>fotos/</code>. Cada foto lleva en el nombre la fecha, el lote, la labor y la evaluación. Es la forma recomendada de respaldar, porque las fotos no salen del teléfono de otra manera.</p>
+  <h3>Excel de una evaluación</h3>
+  <p>En el detalle, el botón <span class="ui">Excel</span> saca solo esa evaluación: la hoja Reporte con la ficha completa (resultado, datos, indicadores, estaciones con las mediciones fuera de parámetro marcadas, seguimientos y observaciones), dos líneas para firmar (fiscal de calidad y responsable de la labor) y la hoja Datos base.</p>
+  <div class="nota consejo"><b class="t">Aviso de datos sin exportar</b>Si hay evaluaciones sin exportar desde hace 3 días o más (o son 20 o más), Pendientes lo avisa. El aviso se apaga al exportar con «Todas» las labores y un período que incluya todas las evaluaciones. Si alguna tiene fotos, solo lo apaga <span class="ui">Excel y fotos (ZIP)</span>.</div>
+  <div class="con-fig">
+    <div>
+      <h3>Capa Calidad en el mapa</h3>
+      <p>En <span class="ui">Capas → Calidad (última evaluación)</span> cada lote toma el color de su evaluación calificada más reciente en el teléfono: verde Bueno, naranja Regular, rojo Malo. Los lotes sin evaluar quedan sin color, y una evaluación sin calificar no cambia el color. La capa solo aparece en los teléfonos con el módulo activo.</p>
+    </div>
+    <figure><img src="img/30_capa_calidad.jpg" alt="Mapa coloreado por la última evaluación de calidad de cada lote"><figcaption>Capa Calidad: cada lote con el color de su última evaluación.</figcaption></figure>
+  </div>
+</section>
+
+<!-- 15 -->
+<section class="cap" id="preguntas">
+  <div class="cap-cab"><span class="cap-num">15</span><div><small>Soluciones rápidas</small><h2>Preguntas frecuentes</h2></div></div>
+  <dl class="faq">
+    <dt>No veo la pestaña Calidad.</dt><dd>El módulo no está activo en ese teléfono. Pida al administrador «Dar Calidad» en Ajustes → Usuarios y deje la app abierta con señal unos 2 minutos, o ciérrela y vuelva a abrirla.</dd>
+    <dt>Los botones de labor salen apagados.</dt><dd>La app no lo ubica dentro del lote. Lea el recuadro de arriba de la hoja: dice si está fuera, si el GPS está apagado o si la precisión todavía no alcanza ±50 m. Espere unos segundos a cielo abierto.</dd>
+    <dt>Aparece un candado con «Entre al lote para anotar esta estación».</dt><dd>El GPS lo ubicó fuera del polígono o sin lectura precisa. Camine hacia adentro; lo ya anotado no se pierde. Si el GPS está apagado, el aviso trae el botón Activar GPS.</dd>
+    <dt>Empecé en el lote o la labor equivocados.</dt><dd>En el Cierre toque Descartar y empiece de nuevo desde el lote correcto.</dd>
+    <dt>Me equivoqué en un dato de una evaluación guardada.</dt><dd>Abra la evaluación y toque Corregir. El resultado se recalcula al guardar.</dd>
+    <dt>El producto de herbicida que apliqué no está en la lista.</dt><dd>Escriba el nombre completo tal como se usa en campo (por ejemplo «Halofor 75 WG»). Las sugerencias son solo una ayuda: se acepta cualquier nombre, y desde entonces ese nombre también se sugiere en el teléfono.</dd>
+    <dt>Dice «Tiene una evaluación en curso».</dt><dd>Solo puede haber una a la vez. Toque Continuar para terminarla o Descartar para borrarla.</dd>
+    <dt>No me aparece un seguimiento.</dt><dd>La lista muestra cada seguimiento desde 7 días antes de que toque y hasta 30 días después de vencido. Fuera de ese rango, ábralo desde el detalle de la evaluación.</dd>
+    <dt>No aparece el seguimiento a 30 días del herbicida.</dt><dd>Solo se pide si se aplicó asulox. Corrija la evaluación y responda «Sí» en «¿Se aplicó asulox?», o anote el producto Asulox con su dosis.</dd>
+    <dt>¿Necesito internet?</dt><dd>No. La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado. El GPS no usa internet. Este manual también: ábralo una vez con señal (Calidad → Resumen → Manual de uso) y queda guardado en el teléfono; el PDF se descarga aparte.</dd>
+    <dt>¿Las evaluaciones se suben a la nube?</dt><dd>No. Quedan solo en ese teléfono, con sus fotos. Si se borran los datos de la app o se pierde el teléfono, se pierden. Exporte Excel y fotos (ZIP) con frecuencia y guárdelo en otro lugar.</dd>
+    <dt>¿Se borra algo al actualizar la app?</dt><dd>No. Las evaluaciones, el borrador y las fotos se conservan. Borrar la Bitácora tampoco borra las fotos de Calidad.</dd>
+    <dt>Un indicador dice «informativo».</dt><dd>No tiene parámetro (la casilla está vacía en Parámetros de calidad) o no hay datos para calcularlo: se muestra, pero no cuenta.</dd>
+    <dt>El resultado dice «sin confirmar».</dt><dd>Se calificó con los valores de partida porque el administrador todavía no confirmó los parámetros. Cuando lleguen los confirmados, se recalifica sola.</dd>
+    <dt>El panel de errores muestra «WebViewJavascriptBridge is not defined».</dt><dd>Ese error no es de la app: aparece cuando el enlace se abre dentro del navegador de otra aplicación (un chat o una red social), que mete sus propios scripts en la página. Desde la versión V041226Q ya no se anota. Abra la app desde su icono o desde Chrome.</dd>
+    <dt>Un lote no aparece o no puedo evaluarlo.</dt><dd>El administrador puede haber limitado el teléfono a ciertas zonas o fincas, o el lote no tiene polígono en el mapa. Avise al administrador.</dd>
+  </dl>
+</section>
+
+<!-- A -->
+<section class="cap" id="anexo">
+  <div class="cap-cab"><span class="cap-num">A</span><div><small>Anexo</small><h2>Parámetros de partida</h2></div></div>
+  <p>Valores con los que la app califica mientras el administrador no confirme otros. Los indicadores que no aparecen aquí son informativos.</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Ficha</th><th>Indicador</th><th>Parámetro de partida</th></tr></thead>
+    <tbody>
+      <tr><td>Siembra y resiembra</td><td>Yemas viables por metro lineal</td><td class="num">≥ 12 yemas/m</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Yemas dañadas</td><td class="num">≤ 10 %</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Cumplimiento del tapado (entre 5 y 8 cm)</td><td class="num">≥ 90 % de los puntos</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Semilla bien colocada</td><td class="num">Sí</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Germinación a 30 días</td><td class="num">≥ 60 %</td></tr>
+      <tr><td>Siembra y resiembra</td><td>Germinación a 45–60 días</td><td class="num">≥ 70 %</td></tr>
+      <tr><td>Riego por gravedad</td><td>Lámina aplicada</td><td class="num">60 a 120 mm</td></tr>
+      <tr><td>Riego por gravedad</td><td>Agua que llega al lote</td><td class="num">≥ 70 %</td></tr>
+      <tr><td>Riego por gravedad</td><td>Uniformidad horizontal</td><td class="num">Bueno</td></tr>
+      <tr><td>Riego por gravedad</td><td>Profundidad húmeda en calicatas</td><td class="num">≥ 50 cm</td></tr>
+      <tr><td>Herbicida manual</td><td>Preparación de la mezcla</td><td class="num">todos Bueno</td></tr>
+      <tr><td>Herbicida manual</td><td>Equipo de protección personal</td><td class="num">todas Sí</td></tr>
+      <tr><td>Herbicida manual</td><td>Efectividad a 10 y 30 días</td><td class="num">≥ 85 %</td></tr>
+      <tr><td>Herbicida manual</td><td>Caña dañada a 10 y 30 días</td><td class="num">≤ 5 %</td></tr>
+      <tr><td>Fertilización mecanizada</td><td>Dosis en estático y en dinámico</td><td class="num">plan ± 5 %</td></tr>
+      <tr><td>Fertilización mecanizada</td><td>Salidas dentro de su dosis</td><td class="num">cada salida ± 10 %</td></tr>
+      <tr><td>Fertilización mecanizada</td><td>Profundidad del cincel y distancia al surco</td><td class="num">10 a 20 cm</td></tr>
+      <tr><td>Despoblación</td><td>Despoblación del lote</td><td class="num">≤ 10 %</td></tr>
+    </tbody>
+  </table></div>
+  <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
+  <div class="pie-doc">
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226Q, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
+  </div>
+</section>
+</main>
+</div>
+</body>
+</html>
