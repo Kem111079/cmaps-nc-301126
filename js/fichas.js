@@ -150,10 +150,30 @@ function calcRiego(e, P) {
 const MALEZAS = [['g', 'Gramínea'], ['h', 'Hoja ancha'], ['c', 'Cyperácea']];
 const H_MEZCLA = [['mPh', 'Regulador de pH'], ['mPre', 'Premezcla de gránulos'], ['mVer', 'Vertido de la premezcla en el barril'], ['mLiq', 'Adición de soluciones líquidas'], ['mAdh', 'Adición de adherente'], ['mRes', 'Sin residuos en el barril'], ['mBom', 'Llenado de bombas en medios barriles'], ['mAgi', 'Agitación constante']];
 const H_EPP = [['eOve', 'Overol'], ['eCha', 'Chaleco'], ['eGua', 'Guantes'], ['eBot', 'Botas de hule'], ['eMas', 'Mascarilla'], ['eLen', 'Lentes'], ['eVel', 'Velo']];
+// Hasta V041226P las dosis iban en estas casillas fijas (y «Otros productos y su dosis» en texto): se siguen leyendo.
 const H_DOSIS = [['dPen', 'Pentamin'], ['dDis', 'Disawett'], ['dAme', 'Ametrina'], ['dTer', 'Terbutrina'], ['d24d', '2,4-D'], ['dDiu', 'Diurón'], ['dPend', 'Pendimetalina'], ['dAsu', 'Asulox']];
-/* El instructivo pide volver a los 30 días cuando se aplicó asulox. */
+/* Productos aplicados: el nombre se escribe libre (con sugerencias) y se puede cambiar, porque en campo se usan distintos
+   productos según el programa. Estos son los de uso común en CASUR, solo como sugerencia. */
+const HERB_PRODUCTOS = ['Pendimentalina 50 EC', 'Atrazina 90 WG', 'Hexazinona 75 WG', 'Diuron 80 WG', 'Merlin 75 WG', 'Indaziflan 50 SC', 'Ametrina 50 SC',
+  'Terbutrina 50 SC', '2-4,D 60 SL', 'Envoke 75 WG', 'Asulox 40 SL', 'Halofor 75 WG', 'R-Dureza-Ph-Adhe'];
+const HERB_UNID = ['L/ha', 'kg/ha', 'mL/ha', 'g/ha'];
+// Gránulos y polvos (WG, WP, SG…) se dosifican en kg; los líquidos (EC, SC, SL…) en litros.
+const herbUnidad = n => /(^|[\s\d])(WG|WP|SG|SP|GR|DF|WDG)\b/i.test(String(n || '')) ? 'kg/ha' : 'L/ha';
+/* Los productos de una ficha: los de la lista (cab.prods) y, en las fichas anteriores, los de las casillas fijas.
+   u '/ha': casilla anterior, sin unidad. */
+function herbProds(c) {
+  c = c || {};
+  const ant = H_DOSIS.filter(([k]) => calHay(c[k])).map(([k, t]) => ({n: t, d: String(c[k]).trim(), u: '/ha'}));
+  if (calHay(c.dOtros) && String(c.dOtros).trim()) ant.push({n: String(c.dOtros).trim(), d: '', u: ''});
+  const xs = (Array.isArray(c.prods) ? c.prods : []).filter(p => p && (String(p.n || '').trim() || String(p.d === undefined || p.d === null ? '' : p.d).trim()))
+    .map(p => ({n: String(p.n || '').trim(), d: String(p.d === undefined || p.d === null ? '' : p.d).trim(), u: p.u || herbUnidad(p.n)}));
+  return ant.concat(xs);
+}
+const herbDosisTxt = p => !p.d ? '—' : calNum(p.d) !== null ? `${nf.format(calNum(p.d))} ${p.u === '/ha' ? 'por ha' : p.u}`.trim() : p.d;
+/* El instructivo pide volver a los 30 días cuando se aplicó asulox (la pregunta, o un producto Asulox con dosis). */
 // Las fichas del formato anterior (sin la pregunta) conservan el seguimiento a 30 días, salvo que se responda «No».
-const herbAsulox = e => { const c = (e && e.cab) || {}; return c.asulox === 'Sí' || calNum(c.dAsu) > 0 || (!!(e && e.herbViejo) && c.asulox !== 'No'); };
+const herbAsulox = e => { const c = (e && e.cab) || {};
+  return c.asulox === 'Sí' || calNum(c.dAsu) > 0 || herbProds(c).some(p => /asulox/i.test(p.n) && calNum(p.d) > 0) || (!!(e && e.herbViejo) && c.asulox !== 'No'); };
 /* Efectividad del seguimiento, por tipo de maleza, en las estaciones donde se volvió a contar.
    Una casilla vacía en una estación con conteo vale 0 (no quedó esa maleza), igual que en «Malezas al aplicar». */
 const herbConteo = r => filaCon(r) && MALEZAS.some(([q]) => fV(r, q) !== null);
@@ -271,7 +291,8 @@ const FICHAS = {
       {k: 'alt', tipo: 'campos', t: 'Altura de la maleza', junto: true, alguno: true, cls: 'c3', campos: [cNum('altG', 'Gramínea', 'cm'), cNum('altH', 'Hoja ancha', 'cm'), cNum('altC', 'Cyperácea', 'cm')]},
       {k: 'mez', tipo: 'campos', t: 'Orden de preparación de la mezcla', c: 'Mezcla', todo: 'Bueno', campos: H_MEZCLA.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Bueno', 'Malo'], meta: 'Bueno'}))},
       {k: 'epp', tipo: 'campos', t: 'Equipo de protección personal', c: 'Protección', todo: 'Sí', nota: 'Si falta algún equipo, tome una foto como evidencia.', campos: H_EPP.map(([k, t]) => ({k, t, tipo: 'opc', ops: ['Sí', 'No'], meta: 'Sí'}))},
-      {k: 'dos', tipo: 'campos', t: 'Dosis por hectárea', c: 'Dosis', cls: 'c2', alguno: true, campos: H_DOSIS.map(([k, t]) => cNum(k, t, '/ha')).concat([{k: 'dOtros', t: 'Otros productos y su dosis', tipo: 'txt', ancho: true}])},
+      // Productos y dosis: lista editable (cab.prods), sin casillas fijas.
+      {k: 'dos', tipo: 'campos', t: 'Productos y dosis por hectárea', c: 'Dosis', prods: true, campos: []},
       {k: 'est', tipo: 'est', t: 'Estaciones de 1 m²', c: 'Estaciones', uno: 'Estación', n: 6, grupos: [
         {t: 'Malezas en 1 m² (cantidad y si está florecida)', cls: 'par', campos: MALEZAS.flatMap(([k, t]) => [cNum(k, t), {k: k + 'F', t: 'Florecida', tc: t + ' florecida', tipo: 'opc', ops: ['Sí', 'No'], mini: true}])},
         {t: 'Caña', campos: [cNum('cana', 'Tallos de caña en 1 m lineal de 2 surcos (suma)', '', {ayuda: 'Cuente la caña en 1 m lineal de cada uno de los 2 surcos y anote la suma.',

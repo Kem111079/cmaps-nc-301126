@@ -1,5 +1,15 @@
 # Cambios
 
+## V041226Q · 08-dic-2026 · Herbicida: productos y dosis editables, errores de otras apps y manual
+- **Herbicida → Dosis**: los productos ya no son una lista fija. Cada producto tiene su nombre, su dosis y su unidad (L/ha, kg/ha, mL/ha o g/ha), y se pueden agregar, cambiar de nombre o quitar según lo que se aplicó ese día en campo.
+  - Al escribir el nombre, la app sugiere los productos de uso común (Pendimentalina 50 EC, Atrazina 90 WG, Hexazinona 75 WG, Diuron 80 WG, Merlin 75 WG, Indaziflan 50 SC, Ametrina 50 SC, Terbutrina 50 SC, 2-4,D 60 SL, Envoke 75 WG, Asulox 40 SL, Halofor 75 WG, R-Dureza-Ph-Adhe) y los que ya se usaron en el teléfono; se puede escribir cualquier otro. La unidad se propone según la formulación (WG, WP, SG… en kg/ha; EC, SC, SL… en L/ha) y se puede cambiar.
+  - Un producto con dosis y sin nombre no se guarda (la app regresa al paso Dosis). Las filas vacías se quitan solas.
+  - Un producto Asulox con dosis pide la revisión de 30 días, igual que responder «Sí».
+  - El detalle, el Reporte y los Datos base del Excel muestran cada producto con su dosis y su unidad.
+  - Las fichas guardadas antes se siguen leyendo con sus casillas (Pentamin, Ametrina, 2,4-D…); al corregirlas, sus dosis pasan a la lista de productos.
+- **Errores en campo**: ya no se anotan los errores de los navegadores internos de otras aplicaciones (por ejemplo «WebViewJavascriptBridge is not defined», que aparece al abrir el enlace de la app desde un chat o una red social). No son de la app: vienen de scripts que esa otra aplicación mete en la página (también se descartan los que vienen de archivos de otros sitios o de extensiones). Los errores de la app, incluidos los de sus botones, se siguen anotando. Se recomienda abrir la app desde su icono o desde Chrome.
+- **Manual de uso de Calidad** en HTML y PDF, con imágenes de la app y ejemplos de cálculo resueltos. Se abre desde Calidad → Resumen → Manual de uso; después de abrirlo una vez con señal queda guardado en el teléfono y se puede leer sin internet (el PDF se descarga aparte).
+
 ## V041226P · 08-dic-2026 · Calidad: calificación por parámetro, parámetros del administrador y revisión contra los formatos
 - **Calificación por parámetro**, como piden los instructivos: en cada ficha, cada resultado total (yemas viables por metro, lámina, efectividad, dosis…) se compara con su parámetro y queda «Cumple» o «No cumple». La ficha se califica con el % de parámetros que cumplen: Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %. Las mediciones sueltas («8 de 9 puntos») quedan como detalle.
   - Las fichas guardadas antes se recalifican una vez con esta regla.

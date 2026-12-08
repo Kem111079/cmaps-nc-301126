@@ -102,7 +102,7 @@ const calFil = (() => { try { return Object.assign({labor: '', dias: 90}, JSON.p
 function calLeerBor() { // un borrador de la versión anterior no trae los campos de las fichas ni el paso
   try { const b = JSON.parse(localStorage.getItem(CAL_BOR) || 'null'); if (!b || typeof b !== 'object') return null;
     if (b.modo !== 'seg' && !b.fmt && !(b.labor && b.sub)) return null; // sin labor elegida (versión anterior): ahora se empieza desde el lote
-    return Object.assign({modo: 'nueva', tipo: b.fmt ? '' : calTipo(b), fmt: '', puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], informado: '', obs: '', fotos: ['', ''], paso: 0}, b); } catch (_) { return null; }
+    return herbProdsAlBorrador(Object.assign({modo: 'nueva', tipo: b.fmt ? '' : calTipo(b), fmt: '', puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], informado: '', obs: '', fotos: ['', ''], paso: 0}, b)); } catch (_) { return null; }
 }
 let _calBorErr = false;
 function calGuardarBor() {
@@ -260,13 +260,13 @@ function pintarListaCal() {
       ${bor ? `<h3>En curso</h3><div class="q-curso">${ico('rotate')}<span><b>${esc(calBorTit(bor))}</b><small>${esc(calBorSub(bor))}</small></span><button type="button" class="btn pri" id="calSeguir">Continuar</button><button type="button" class="enlace" id="calDescBor">Descartar</button></div>` : ''}
       ${pend.length ? `<h3>Seguimientos que tocan <small>germinación, calicatas, efectividad y 2.ª despoblación</small></h3><div class="cos-lista cal-segs">${pend.map(p => calSegFila(p, true)).join('')}</div>` : ''}
       ${aviso}
-      ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>`}`
+      ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>${CAL_MANUAL}`}`
     : v === 'eval' ? `${fil}${n ? `<div class="cos-lista">${es.map(e => calEvalFila(e, true)).join('')}</div>` : sinFiltro}${exp}`
     : `${fil}<div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
       <p class="pie">Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>
       ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, calClaveLabor, calNom).map(barra).join('')}</div>
       <h3>Por responsable de la labor</h3><div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>` : sinFiltro}
-      ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>`;
+      ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>${CAL_MANUAL}`;
   $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
     ${calAquiHtml()}
     <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}</div>
@@ -371,8 +371,40 @@ function calTot(sec, b, base) {
   const max = base ? base.length : sec.max || 40;
   return base ? base.length : Math.min(max, Math.max(calSug(sec, b, base), (b.est[sec.k] || []).length, Math.min(b.cur[sec.k] || 0, max - 1) + 1));
 }
+/* Manual de uso (HTML con imágenes y su PDF): se abre en el navegador, fuera de la app. Al abrirlo con señal queda guardado
+   para leerlo sin internet (service-worker.js, caché casur-manual-v1). */
+const CAL_MANUAL = `<a class="btn ter ancho" id="calManual" href="./docs/manual/calidad.html" target="_blank" rel="noopener">${ico('file')} Manual de uso</a>`;
+/* Herbicida: lista de productos aplicados (nombre libre con sugerencias, dosis y unidad). */
+const herbCatalogo = () => [...new Set(HERB_PRODUCTOS.concat(H_DOSIS.map(x => x[1]),
+  calTodas().filter(e => e.fmt === 'herbicida').flatMap(e => herbProds(e.cab).map(p => p.n)).filter(n => n && n.length <= 60)))];
+const herbFilas = b => Array.isArray(b.cab.prods) && b.cab.prods.length ? b.cab.prods : [{n: '', d: '', u: ''}];
+function fProdsHtml(sec, b) {
+  const rows = herbFilas(b);
+  const unid = (p, i) => { const u = p.u || herbUnidad(p.n), us = HERB_UNID.includes(u) ? HERB_UNID : HERB_UNID.concat([u]);
+    return `<select data-prod="${i}" data-pk="u" aria-label="Unidad del producto ${i + 1}">${us.map(x => `<option value="${esc(x)}"${x === u ? ' selected' : ''}>${esc(x === '/ha' ? 'por ha' : x)}</option>`).join('')}</select>`; };
+  return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3></div>
+    <p class="pie q-nota">Anote cada producto que se aplicó con su dosis y su unidad. Al escribir el nombre aparecen sugerencias; puede escribir cualquier otro, cambiarlo, quitarlo o agregar más productos.</p>
+    <div class="f-prods">${rows.map((p, i) => { const mal = calMalNum(p.d);
+      return `<div class="f-prod"><label class="campo f-c f-prod-n"><span class="f-lab">Producto ${i + 1}</span><input type="text" list="herbProdsL" autocomplete="off" enterkeyhint="next" data-prod="${i}" data-pk="n" value="${esc(p.n || '')}" placeholder="Nombre del producto"></label>
+        <label class="campo f-c f-prod-d"${mal ? ' data-ok="0"' : ''}><span class="f-lab">Dosis</span><input ${NUM_ATTR} enterkeyhint="next" data-prod="${i}" data-pk="d" value="${esc(p.d === undefined || p.d === null ? '' : String(p.d))}"></label>
+        <label class="campo f-c f-prod-u"><span class="f-lab">Unidad</span>${unid(p, i)}</label>
+        <button type="button" class="btn ter f-prod-x" data-prodx="${i}" aria-label="Quitar el producto ${i + 1}">${ico('trash')}</button></div>`; }).join('')}</div>
+    <button type="button" class="btn sec f-prod-mas" data-prodadd="1">${ico('plus')} Agregar producto</button>
+    <datalist id="herbProdsL">${herbCatalogo().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>`;
+}
+/* Las dosis en casillas fijas (fichas anteriores) pasan a la lista al corregir la ficha. */
+function herbProdsAlBorrador(b) {
+  if (!b || b.fmt !== 'herbicida' || b.modo === 'seg' || !b.cab) return b;
+  const c = b.cab, ant = H_DOSIS.filter(([k]) => calHay(c[k])), otros = calHay(c.dOtros) && String(c.dOtros).trim();
+  if (!ant.length && !otros) return b;
+  const xs = ant.map(([k, t]) => ({n: t, d: String(c[k]).trim(), u: '/ha'})).concat(otros ? [{n: String(c.dOtros).trim(), d: '', u: '/ha'}] : []);
+  H_DOSIS.forEach(([k]) => delete c[k]); delete c.dOtros;
+  c.prods = xs.concat(Array.isArray(c.prods) ? c.prods : []);
+  return b;
+}
 function fSecHtml(sec, b, P) {
   const nota = sec.nota ? `<p class="pie q-nota">${esc(sec.nota)}</p>` : '';
+  if (sec.prods) return fProdsHtml(sec, b);
   if (sec.tipo === 'campos') return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3>${sec.todo ? `<button type="button" class="btn ter f-todo" data-todo="${sec.k}">${ico('check')} Todo «${esc(sec.todo)}»</button>` : ''}</div>${nota}
     ${sec.todo ? `<div class="f-chks">${sec.campos.map(c => fChkHtml(c, b.cab[c.k])).join('')}</div>` : fCamposGrid(sec.campos, sec.cls, (c, sola) => fCampoHtml(c, b.cab[c.k], 'c', b, P, false, sola))}</div>`;
   const rows = b.est[sec.k] || (b.est[sec.k] = []), base = calBase(sec, b), con = rows.filter(filaCon).length, sug = calSug(sec, b, base), max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase(), bloq = calBloq(b);
@@ -416,7 +448,7 @@ function calPasos(b) {
 }
 /* Avance de un paso: cuántas estaciones lleva y si ya está completo. */
 function calPasoInfo(b, p) {
-  const llenos = s => s.alguno ? s.campos.some(c => calHay(b.cab[c.k])) : s.campos.filter(c => !c.auto && c.tipo !== 'txt').every(c => calHay(b.cab[c.k]));
+  const llenos = s => s.prods ? herbProds(b.cab).some(x => x.n && calNum(x.d) !== null) : s.alguno ? s.campos.some(c => calHay(b.cab[c.k])) : s.campos.filter(c => !c.auto && c.tipo !== 'txt').every(c => calHay(b.cab[c.k]));
   if (p.tipo === 'est') { const s = p.secs[0], base = calBase(s, b), con = (b.est[s.k] || []).filter(filaCon).length, sug = calSug(s, b, base); return {n: `${con}/${sug}`, ok: sug > 0 && con >= sug}; }
   if (p.tipo === 'pts') return {n: `${b.puntos.length}/${CAL_PUNTOS}`, ok: b.puntos.length >= CAL_PUNTOS};
   if (p.tipo === 'campos') return {n: '', ok: llenos(p.secs[0])};
@@ -589,6 +621,13 @@ async function terminarEvalCal() {
     e = Object.assign(comun, {fmt: b.fmt, cab: Object.fromEntries(Object.entries(b.cab).filter(([, x]) => calHay(x))), est, seg: antes ? antes.seg || {} : {}, par: conPar ? antes.par : calPar(b.fmt), parSin: conPar ? antes.parSin !== false : !calParConf()},
       b.fmt === 'herbicida' ? {herbViejo: antes ? calHerbViejoDe(antes) : !!b.herbViejo} : {}); // herbViejo: formato anterior (caña de 1 surco)
     if (!conPar) calParSello(e); else if (antes.parLote) e.parLote = antes.parLote;
+    if (b.fmt === 'herbicida' && Array.isArray(e.cab.prods)) { // productos: sin filas vacías y con su unidad
+      const ps = e.cab.prods.map(p => ({n: String((p && p.n) || '').trim(), d: String(p && p.d !== undefined && p.d !== null ? p.d : '').trim(), u: (p && p.u) || herbUnidad(p && p.n)})).filter(p => p.n || p.d);
+      if (ps.length) e.cab.prods = ps; else delete e.cab.prods;
+      // El número es el de la pantalla (las filas vacías también se cuentan ahí)
+      const sin = herbFilas(b).findIndex(p => p && !String(p.n || '').trim() && String(p.d === undefined || p.d === null ? '' : p.d).trim());
+      if (sin >= 0) { toast(`El producto ${sin + 1} tiene dosis pero no nombre: anótelo o quítelo.`, {tipo: 'mal'}); return calIrPaso(calPasos(b).findIndex(x => x.k === 'dos')); }
+    }
     const r = fichaRes(e);
     if (!r.ind.some(x => x.val !== null)) { const pe = calPasos(b).find(x => x.tipo === 'est'); toast(`Anote al menos una medición${pe ? ` en el paso «${pe.t}»` : ''}.`, {tipo: 'mal'}); return; }
     const corta = F.secs.filter(x => x.tipo === 'est').map(x => [x, typeof x.n === 'function' ? x.n(e) : x.n || 1, (est[x.k] || []).filter(filaCon).length]).find(([, sug, hay]) => hay < sug);
@@ -635,7 +674,7 @@ function calOcupado() { if (calB === null) calB = calLeerBor(); if (!calB) retur
 function corregirEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e || calOcupado()) return;
   calB = Object.assign({puntos: [], unaVez: {}, cab: {}, est: {}, informado: ''}, calClon(e), {modo: 'edita', tipo: e.fmt ? '' : calTipo(e), fmt: e.fmt || '', actual: {}, cur: {}, _def: [], paso: 0, fotos: [(e.fotos || [])[0] || '', (e.fotos || [])[1] || '']});
-  calHerbFijar(calB); // ficha de herbicida sin migrar: rótulos del formato anterior
+  calHerbFijar(calB); herbProdsAlBorrador(calB); // ficha de herbicida sin migrar: rótulos del formato anterior; dosis a la lista
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
 /* El seguimiento se anota en las mismas estaciones: también dentro del lote. Corregir uno ya anotado se puede en cualquier lugar. */
@@ -858,6 +897,11 @@ function enlazarCal(el) {
       if (await preguntar(`¿Borrar los datos de la ${sec.uno.toLowerCase()} ${i + 1}?`, '', 'Borrar', 'Cancelar')) { b.est[sk][i] = {v: {}}; calGuardarBor(); pintarFormCal(); } return; }
     if (t.dataset.todo) { const sec = calSec(b, t.dataset.todo); sec.campos.forEach(c => { b.cab[c.k] = sec.todo; }); calGuardarBor(); return pintarFormCal(); }
     if (t.dataset.util) return abrirUtilCal(t.dataset.util, t.dataset.f, t.dataset.s);
+    if (t.dataset.prodadd) { b.cab.prods = herbFilas(b).concat([{n: '', d: '', u: ''}]); calGuardarBor(); pintarFormCal();
+      const xs = document.querySelectorAll('#tabCalidad input[data-pk="n"]'); if (xs.length) xs[xs.length - 1].focus(); return; }
+    if (t.dataset.prodx !== undefined) { const i = Number(t.dataset.prodx), xs = herbFilas(b).slice(), p = xs[i] || {};
+      if (((p.n || '').trim() || calHay(p.d)) && !await preguntar(`¿Quitar ${(p.n || '').trim() || `el producto ${i + 1}`}?`, '', 'Quitar', 'Cancelar')) return;
+      xs.splice(i, 1); b.cab.prods = xs; calGuardarBor(); pintarFormCal(); pintarPasosCal(); return; }
     if (t.dataset.rapadd) return calRapAdd(t.dataset.rapadd);
     if (t.dataset.rapx !== undefined) { const sk = t.dataset.sec, i = Number(t.dataset.rapx), sec = calSec(b, sk), c = sec.grupos[0].campos[0];
       if (await preguntar(`¿Quitar la ${sec.uno.toLowerCase()} ${i + 1}?`, `Tiene ${b.est[sk][i].v[c.k]} ${c.u} vacíos.`, 'Quitar', 'Cancelar')) { b.est[sk].splice(i, 1); calGuardarBor(); pintarFormCal(); } return; }
@@ -886,6 +930,14 @@ function enlazarCal(el) {
   });
   el.addEventListener('input', e => {
     const t = e.target, b = calB; if (!b) return;
+    if (t.dataset.prod !== undefined) { // producto del herbicida: nombre, dosis o unidad
+      const i = Number(t.dataset.prod), k = t.dataset.pk, xs = b.cab.prods = herbFilas(b).map(x => Object.assign({}, x)), p = xs[i] || (xs[i] = {n: '', d: '', u: ''});
+      const antes = p.n; p[k] = k === 'd' ? t.value.trim() : t.value;
+      if (k === 'n' && !p.uSel && (!p.u || p.u === herbUnidad(antes))) { p.u = herbUnidad(p.n); const u = el.querySelector(`select[data-prod="${i}"]`); if (u && [...u.options].some(o => o.value === p.u)) u.value = p.u; }
+      if (k === 'u') p.uSel = true; // la unidad elegida a mano no cambia al escribir el nombre
+      if (k === 'd') { const c = t.closest('.f-c'); if (calMalNum(p.d)) c.dataset.ok = '0'; else c.removeAttribute('data-ok'); }
+      pintarPasosCal(); return calGuardarBorLuego();
+    }
     if (t.dataset.f) { // campo de una ficha: va directo al borrador
       const s = t.dataset.s, k = t.dataset.f, c = calCampoDef(b, s, k);
       if (s !== 'c' && calBloq(b) && !filaCon(calFila(b, s.slice(2)))) { t.value = ''; return; }
@@ -962,6 +1014,8 @@ function fCamposHtml(sec, cab) {
     return `<h4>${esc(sec.t)}</h4><p class="f-lista ${mal.length ? 'no' : 'ok'}">${mal.length ? `${ico('alert')} ${mal.map(c => `${esc(c.t)}: ${esc(cab[c.k])}`).join(' · ')}` : `${ico('check')} Todo «${esc(sec.todo)}» (${xs.length} de ${sec.campos.length} revisados)`}</p>`;
   }
   const kvs = sec.campos.map(c => kv(c.t, fValTxt(c, cab[c.k], cab))).join('');
+  if (sec.prods) { const ps = herbProds(cab); if (!kvs && !ps.length) return '';
+    return `<h4>${esc(sec.t)}</h4>${kvs ? `<div class="kvs">${kvs}</div>` : ''}${ps.length ? `<div class="tabla-cal"><table><thead><tr><th>Producto</th><th>Dosis</th></tr></thead><tbody>${ps.map(p => `<tr><th>${esc(p.n || 'Producto sin nombre')}</th><td>${esc(herbDosisTxt(p))}</td></tr>`).join('')}</tbody></table></div>` : ''}`; }
   return kvs ? `<h4>${esc(sec.t)}</h4><div class="kvs">${kvs}</div>` : '';
 }
 function fTablaHtml(sec, rows, P, cab, e) {
