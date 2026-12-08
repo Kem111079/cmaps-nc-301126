@@ -487,6 +487,14 @@ async function suite(nav, disp, extra) {
       // 4) La clave del panel guardada ya no vale: se borra para volver a pedirla
       localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); localStorage.setItem(CLAVE_PANEL, 'mala');
       calParGuardar({siembra: {yemasMin: 13}}, new Date().toISOString(), true); r.clave = {res: await calParSubir(), guardada: localStorage.getItem(CLAVE_PANEL)};
+      // 5) Hoja de parámetros abierta: si este teléfono termina de subir los suyos se deja guardar; si llegan otros valores, no
+      const espera = ms => new Promise(res => setTimeout(res, ms));
+      localStorage.setItem(CAL_PAR_KEY, JSON.stringify({siembra: {yemasMin: 11}})); localStorage.setItem(CAL_PAR_META, JSON.stringify({t: '2026-09-01T00:00:00Z', por: 'admin', pend: true, base: null, lote: 'L'}));
+      abrirParCal(); localStorage.setItem(CAL_PAR_META, JSON.stringify({t: '2026-09-02T00:00:00Z', por: 'admin', pend: false, base: null}));
+      $('parGuardar').click(); await espera(200); cerrarPregunta(false); await espera(200); r.hojaPropia = (calParMeta() || {}).base; // «¿Recalificar también…?»: Dejarlas
+      abrirParCal(); localStorage.setItem(CAL_PAR_KEY, JSON.stringify({siembra: {yemasMin: 15}})); localStorage.setItem(CAL_PAR_META, JSON.stringify({t: '2026-09-03T00:00:00Z', por: 'admin', pend: false}));
+      $('parGuardar').click(); await espera(300); cerrarPregunta(false); r.hojaOtros = {t: calParMeta().t, pend: calParMeta().pend, y: calPar('siembra').yemasMin}; cerrarHoja();
+      document.querySelectorAll('.toast').forEach(t => t.remove());
     } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem(CLAVE_PANEL); }
     // 5) Herbicida del formato anterior: rótulos de 1 surco · la conversión de un negativo queda vacía
     r.tit = fTit({t: 'A', tViejo: 'B'}, {herbViejo: true}) + fTit({t: 'A', tViejo: 'B'}, {}) + fTit({t: 'A', tc: 'C'}, {herbViejo: true});
@@ -511,7 +519,8 @@ async function suite(nav, disp, extra) {
   ok('Revisión 2: parámetros rechazados por otros más nuevos: sus fichas se recalifican con los de internet', rv2.rech.antes.lote && rv2.rech.antes.sin === false && rv2.rech.antes.y === 9 && rv2.rech.r3 === 'nueva' && rv2.rech.tras.sin === true && rv2.rech.tras.lote === ''
     && rv2.rech.despues.sin === false && rv2.rech.despues.y === 16 && rv2.rech.y === 16 && rv2.rech.t === '2026-07-01T00:00:00Z'
     && rv2.rech2.rech && rv2.rech2.y === 18 && rv2.rech2.sinRech && rv2.rech2.t === '2026-07-15T00:00:00Z', JSON.stringify({r: rv2.rech, r2: rv2.rech2}));
-  ok('Revisión 2: sin sesión de administrador lo pendiente sigue pendiente; la clave que ya no vale se borra', rv2.sigue.pend === true && rv2.sigue.y === 10 && rv2.mio.pend === true && rv2.mio.y === 10 && rv2.baja.pend === false && rv2.baja.y === 17 && rv2.clave.res === 'clave' && rv2.clave.guardada === null, JSON.stringify({s: rv2.sigue, m: rv2.mio, b: rv2.baja, c: rv2.clave}));
+  ok('Revisión 2: sin sesión de administrador lo pendiente sigue pendiente; la clave que ya no vale se borra; la hoja abierta no pisa otros más nuevos', rv2.sigue.pend === true && rv2.sigue.y === 10 && rv2.mio.pend === true && rv2.mio.y === 10 && rv2.baja.pend === false && rv2.baja.y === 17 && rv2.clave.res === 'clave' && rv2.clave.guardada === null
+    && rv2.hojaPropia === '2026-09-02T00:00:00Z' && rv2.hojaOtros.t === '2026-09-03T00:00:00Z' && rv2.hojaOtros.pend === false && rv2.hojaOtros.y === 15, JSON.stringify({s: rv2.sigue, m: rv2.mio, b: rv2.baja, c: rv2.clave, hp: rv2.hojaPropia, ho: rv2.hojaOtros}));
   ok('Revisión 2: rótulos del herbicida anterior, conversión de negativos, cosecha con espacios y borrador anterior', rv2.tit === 'BAC' && rv2.hv === 'true,false,false' && rv2.conv === false && rv2.lista.tot === 0 && rv2.lista.pct === null && rv2.lista.esp === false && rv2.lista.neg && rv2.lista.bor === true && rv2.lista.borSeg === false && rv2.lista.flag === '3', JSON.stringify({t: rv2.tit, h: rv2.hv, c: rv2.conv, l: rv2.lista}));
   // Excel: reporte y datos base
   const xl = await p.evaluate(id => { const es = calTodas(), e = es.find(x => x.id === id), g = calInformeGeneral(es), u = calInformeEval(e), b = calHojaBase(es), txt = h => h.filas.map(f => f.c.map(c => c && c.v !== undefined ? c.v : '').join(' ')).join('\n');

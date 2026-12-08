@@ -791,13 +791,16 @@ function abrirParCal() {
     ${Object.keys(FICHAS).map(k => { const P = calPar(k); return `<h4>${esc(FICHAS[k].t)}</h4><div class="f-pars">${FICHA_PAR[k].map(p => `<label class="f-parf"><span>${esc(p.t)} <i>${esc(p.u)}</i></span><input type="text" inputmode="decimal" autocomplete="off" data-pf="${k}" data-pk="${p.k}" data-def="${p.d === null ? '' : p.d}" value="${P[p.k] === null || P[p.k] === undefined ? '' : P[p.k]}" placeholder="sin meta"${d}></label>`).join('')}</div>`; }).join('')}
     ${adm ? `<div class="acciones"><button type="button" class="btn pri" id="parGuardar">${ico('check')} Guardar y confirmar</button><button type="button" class="btn ter" id="parDef">Poner los valores de partida</button></div><p class="pie">«Poner los valores de partida» solo llena las casillas: no se guarda hasta tocar «Guardar y confirmar».</p>` : ''}`, 'alta');
   if (!adm) return;
+  const g0 = JSON.stringify(calParGuardados()); // los valores que muestra la hoja
   $('parDef').onclick = () => { document.querySelectorAll('#hojaBody input[data-pf]').forEach(i => { i.value = i.dataset.def; }); toast('Casillas con los valores de partida: revise y toque «Guardar y confirmar».'); };
   $('parGuardar').onclick = async () => {
     const g = {}; let mal = '';
     document.querySelectorAll('#hojaBody input[data-pf]').forEach(i => { const v = i.value.trim(), n = calNum(v); if (v && n === null && !mal) mal = `«${i.closest('label').querySelector('span').textContent.trim()}» no es un número.`; (g[i.dataset.pf] || (g[i.dataset.pf] = {}))[i.dataset.pk] = n; });
     mal = mal || calParValidar(g); if (mal) { toast(mal, {tipo: 'mal'}); return; }
     // Si mientras editaba llegaron otros de internet (o se descartaron los pendientes), la hoja muestra valores viejos: no se pisan.
-    if (JSON.stringify(calParMeta()) !== JSON.stringify(m)) { toast('Mientras editaba cambiaron los parámetros de calidad (llegaron otros de internet): revíselos y vuelva a guardar.', {tipo: 'mal', ms: 9000}); return abrirParCal(); }
+    // Que este mismo teléfono termine de subir los suyos no cambia los valores: eso no frena el guardado.
+    const a = calParMeta();
+    if (JSON.stringify(calParGuardados()) !== g0 || (a && a.rech && !(m && m.rech))) { toast('Mientras editaba cambiaron los parámetros de calidad (llegaron otros de internet): revíselos y vuelva a guardar.', {tipo: 'mal', ms: 9000}); return abrirParCal(); }
     const otras = calTodas().filter(e => e.fmt && FICHAS[e.fmt] && e.parSin === false).length;
     if (calParGuardar(g, new Date().toISOString(), true) < 0) return;
     const lote = (calParMeta() || {}).lote;
