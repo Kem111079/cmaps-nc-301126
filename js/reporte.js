@@ -30,13 +30,13 @@ function calMapaVars(e) {
     de('dan', 'Yemas dañadas', '%', 'est', r => { const y = fV(r, 'yemas'); return y > 0 ? Math.min(sDan(r), y) / y * 100 : null; }, null, P.danoMax);
     [['g30', 'Germinación a 30 días', P.germ30], ['g60', 'Germinación a 45–60 días', P.germ60]].forEach(([k, t, min]) => {
       if (!(e.seg || {})[k]) return; const gs = segEst(k);
-      de(k, t, '%', est('est'), (r, i) => { const y = fV(r, 'yemas'), g = gs[i] ? fV(gs[i], 'germ') : null; return y > 0 && g !== null && g <= y ? g / y * 100 : null; }, min, null); });
+      de(k, t, '%', 'est', (r, i) => { const y = fV(r, 'yemas'), g = gs[i] ? fV(gs[i], 'germ') : null; return y > 0 && g !== null && g <= y ? g / y * 100 : null; }, min, null); });
   } else if (e.fmt === 'herbicida') {
     de('mal', 'Malezas al aplicar', 'por m²', 'est', r => MALEZAS.some(([q]) => fV(r, q) !== null) ? fSum(MALEZAS.map(([q]) => fV(r, q) || 0)) : null, null, null, {menos: true});
     [['s10', 'a 10 días'], ['s30', 'a 30 días']].forEach(([k, nom]) => {
       if (!(e.seg || {})[k]) return; const gs = segEst(k);
-      de(k, 'Efectividad del herbicida ' + nom, '%', est('est'), (r, i) => { if (!herbConteo(gs[i])) return null; const a = fSum(MALEZAS.map(([q]) => fV(r, q) || 0)), b = fSum(MALEZAS.map(([q]) => fV(gs[i], q) || 0)); return a > 0 ? (a - b) / a * 100 : null; }, P.efecMin, null);
-      if (gs.some(g => fV(g, 'canaD') !== null)) de(k + 'd', 'Caña dañada ' + nom, '%', est('est'), (r, i) => { const a = fV(r, 'cana'), b = filaCon(gs[i]) ? fV(gs[i], 'canaD') || 0 : null; return a > 0 && b !== null && b <= a ? b / a * 100 : null; }, null, P.danoMax);
+      de(k, 'Efectividad del herbicida ' + nom, '%', 'est', (r, i) => { if (!herbConteo(gs[i])) return null; const a = fSum(MALEZAS.map(([q]) => fV(r, q) || 0)), b = fSum(MALEZAS.map(([q]) => fV(gs[i], q) || 0)); return a > 0 ? (a - b) / a * 100 : null; }, P.efecMin, null);
+      if (gs.some(g => fV(g, 'canaD') !== null)) de(k + 'd', 'Caña dañada ' + nom, '%', 'est', (r, i) => { const a = fV(r, 'cana'), b = filaCon(gs[i]) ? fV(gs[i], 'canaD') || 0 : null; return a > 0 && b !== null && b <= a ? b / a * 100 : null; }, null, P.danoMax);
     });
   } else if (e.fmt === 'riego') {
     de('lam', 'Lámina aplicada', 'mm', 'mue', riegoLamina, P.lamMin, P.lamMax);
@@ -44,8 +44,13 @@ function calMapaVars(e) {
   } else if (e.fmt === 'fert') {
     const plan = calNum(c.plan), tol = P.dosisTol, r0 = plan && tol != null ? [plan * (1 - tol / 100), plan * (1 + tol / 100)] : [null, null];
     de('dos', 'Dosis en estático', 'qq/ha', 'estat', r => { const m = fertMuestra(r, c); return m ? m.qq : null; }, r0[0], r0[1]);
-    de('prof', 'Profundidad del cincel', 'cm', 'prof', r => fProm(['t1a', 't1b', 't2a', 't2b'].map(k => fV(r, k)).filter(x => x !== null)), P.profMin, P.profMax);
-    de('dist', 'Distancia del cincel al surco', 'cm', 'prof', r => fProm(['t1ad', 't1bd', 't2ad', 't2bd'].map(k => fV(r, k)).filter(x => x !== null)), P.distMin, P.distMax);
+    // Cada medición cuenta sola frente al parámetro: la muestra se muestra con su cincel más alejado (si uno no cumple, la muestra no cumple)
+    const peor = (xs, min, max) => { xs = xs.filter(x => x !== null); if (!xs.length) return null;
+      const sc = x => min != null && x < min ? min - x : max != null && x > max ? x - max : -Math.min(min == null ? Infinity : x - min, max == null ? Infinity : max - x);
+      return xs.reduce((a, x) => sc(x) > sc(a) ? x : a); };
+    const nota = {nota: 'cada muestra con su cincel más alejado del parámetro: si uno no cumple, la muestra no cumple'};
+    de('prof', 'Profundidad del cincel', 'cm', 'prof', r => peor(['t1a', 't1b', 't2a', 't2b'].map(k => fV(r, k)), P.profMin, P.profMax), P.profMin, P.profMax, nota);
+    de('dist', 'Distancia del cincel al surco', 'cm', 'prof', r => peor(['t1ad', 't1bd', 't2ad', 't2bd'].map(k => fV(r, k)), P.distMin, P.distMax), P.distMin, P.distMax, nota);
   } else if (e.fmt === 'despob') {
     const largo = calNum(c.largo) || 100;
     de('desp', 'Despoblación', '%', 'mue', r => { const v = fV(r, 'v'); return v === null ? null : v / largo * 100; }, null, P.despMax);
@@ -99,7 +104,8 @@ function rgPoligonos(cod) {
    y al menos 30 m. Más lejos de toda estación no se estima. */
 function rgRadio(v) {
   const lat0 = v.filas[0].lat, mx = 111320 * Math.cos(lat0 * Math.PI / 180), my = 110574;
-  const nn = v.filas.map(a => Math.min(...v.filas.filter(b => b !== a).map(b => Math.hypot((a.lng - b.lng) * mx, (a.lat - b.lat) * my)))).filter(isFinite).sort((a, b) => a - b);
+  // La vecina más cercana en otro lugar: dos estaciones con la misma lectura del GPS no achican el radio
+  const nn = v.filas.map(a => Math.min(...v.filas.map(b => Math.hypot((a.lng - b.lng) * mx, (a.lat - b.lat) * my)).filter(d => d > 0.5))).filter(isFinite).sort((a, b) => a - b);
   return Math.max(30, 3 * (nn.length ? nn[Math.floor(nn.length / 2)] : 30));
 }
 /* Dibuja el mapa en un canvas (W×H píxeles). v: la variable (o null: solo las estaciones). Devuelve el canvas. */
@@ -161,7 +167,7 @@ const PDF_AN = [
   '278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584'].map(s => s.split(',').map(Number));
 // WinAnsi fuera de Latin-1 y sus anchos [normal, negrita]
 const PDF_WIN = {'€': [0x80, 556, 556], '‚': [0x82, 222, 278], '„': [0x84, 333, 500], '…': [0x85, 1000, 1000], '‘': [0x91, 222, 278], '’': [0x92, 222, 278], '“': [0x93, 333, 500], '”': [0x94, 333, 500], '•': [0x95, 350, 350], '–': [0x96, 556, 556], '—': [0x97, 1000, 1000], '™': [0x99, 1000, 1000]};
-const PDF_L1 = {'¡': [333, 333], '¿': [611, 611], '«': [556, 556], '»': [556, 556], '·': [278, 278], '°': [400, 400], 'ª': [370, 370], 'º': [365, 365], '±': [584, 584], '²': [333, 333], '³': [333, 333], '×': [584, 584], '÷': [584, 584], '¼': [834, 834], '½': [834, 834], '¾': [834, 834], ' ': [278, 278], '§': [556, 556], '©': [737, 737], '®': [737, 737], 'µ': [556, 611]};
+const PDF_L1 = {'¡': [333, 333], '¿': [611, 611], '«': [556, 556], '»': [556, 556], '·': [278, 278], '°': [400, 400], 'ª': [370, 370], 'º': [365, 365], '±': [584, 584], '²': [333, 333], '³': [333, 333], '×': [584, 584], '÷': [584, 584], '¼': [834, 834], '½': [834, 834], '¾': [834, 834], ' ': [278, 278], '§': [556, 556], '©': [737, 737], '®': [737, 737], 'µ': [556, 611], 'í': [278, 278], 'ì': [278, 278], 'î': [278, 278], 'ï': [278, 278], 'Í': [278, 278], 'Ì': [278, 278], 'Î': [278, 278], 'Ï': [278, 278]};
 const PDF_SUST = {'→': '->', '←': '<-', '≥': '>=', '≤': '<=', '≈': '~', '⚠': '!', '✓': 'v', '✗': 'x', '−': '-', ' ': ' ', ' ': ' ', ' ': ' ', '△': '^', '⇄': '<>'};
 const pdfLimpio = s => String(s === null || s === undefined ? '' : s).replace(/[→←≥≤≈⚠✓✗−   △⇄]/g, c => PDF_SUST[c]).replace(/[\r\t]/g, ' ');
 function pdfAncho(txt, sz, b) {
@@ -183,6 +189,7 @@ function pdfLineas(txt, w, sz, b) {
     let l = ''; par.split(/ +/).forEach(p => {
       const prueba = l ? l + ' ' + p : p; if (pdfAncho(prueba, sz, b) <= w || !l) { l = prueba; while (pdfAncho(l, sz, b) > w && l.length > 1) { let k = l.length - 1; while (k > 1 && pdfAncho(l.slice(0, k), sz, b) > w) k--; out.push(l.slice(0, k)); l = l.slice(k); } }
       else { out.push(l); l = p; }
+      while (pdfAncho(l, sz, b) > w && l.length > 1) { let k = l.length - 1; while (k > 1 && pdfAncho(l.slice(0, k), sz, b) > w) k--; out.push(l.slice(0, k)); l = l.slice(k); } // una palabra más larga que el ancho
     }); out.push(l);
   });
   return out;
@@ -220,7 +227,8 @@ function pdfNuevo(titulo) {
         obj(np, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${xo}>> /Contents ${np + 1} 0 R >>`);
         obj(np + 1, [`<< /Length ${c.length} >>\nstream\n`, c, '\nendstream']); });
       const nInfo = pag0 + 2 * pags.length, f = new Date(), dd = x => String(x).padStart(2, '0');
-      obj(nInfo, `<< /Title ${pdfCad(titulo)} /Producer (CASUR Maps ${typeof APP_VERSION === 'string' ? APP_VERSION : ''}) /CreationDate (D:${f.getFullYear()}${dd(f.getMonth() + 1)}${dd(f.getDate())}${dd(f.getHours())}${dd(f.getMinutes())}${dd(f.getSeconds())}) >>`);
+      const u16 = t => '<FEFF' + Array.from(String(t), c => c.charCodeAt(0)).map(c => c > 0xffff ? '' : c.toString(16).padStart(4, '0')).join('') + '>';
+      obj(nInfo, `<< /Title ${u16(titulo)} /Producer (CASUR Maps ${typeof APP_VERSION === 'string' ? APP_VERSION : ''}) /CreationDate (D:${f.getFullYear()}${dd(f.getMonth() + 1)}${dd(f.getDate())}${dd(f.getHours())}${dd(f.getMinutes())}${dd(f.getSeconds())}) >>`);
       const xref = pos, n = nInfo + 1; let x = `xref\n0 ${n}\n0000000000 65535 f \n`; for (let i = 1; i < n; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
       put(enc(x + `trailer\n<< /Size ${n} /Root 1 0 R /Info ${nInfo} 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
       const out = new Uint8Array(pos); let o = 0; partes.forEach(u => { out.set(u, o); o += u.length; }); return out;
@@ -253,11 +261,17 @@ function rgTabla(d, cols, filas, o = {}) {
     d.rect(M, d.y, tw, h, {fill: RG.azul}); ls.forEach((l, i) => l.forEach((t, k) => d.texto(cols[i].al === 'd' ? xs[i] + ws[i] - padX : cols[i].al === 'c' ? xs[i] + ws[i] / 2 : xs[i] + padX, d.y + padY + (k + 1) * lh - 2, t, {sz, b: 1, col: RG.blanco, al: cols[i].al}))); d.y += h; };
   d.cabe(40); cab();
   filas.forEach((f, j) => {
-    const cs = f.map(c => c && typeof c === 'object' ? c : {v: c}), ls = cs.map((c, i) => pdfLineas(c.v === null || c.v === undefined ? '' : String(c.v), ws[i] - 2 * padX, sz, c.b)), h = Math.max(1, ...ls.map(l => l.length)) * lh + 2 * padY;
-    if (d.y + h > d.H - d.M - 18) { d.pagina(); cab(); }
-    if (j % 2) d.rect(M, d.y, tw, h, {fill: RG.suave});
-    cs.forEach((c, i) => { if (c.fill) d.rect(xs[i] + 1, d.y + 1, ws[i] - 2, h - 2, {fill: c.fill}); ls[i].forEach((t, k) => d.texto(cols[i].al === 'd' ? xs[i] + ws[i] - padX : cols[i].al === 'c' ? xs[i] + ws[i] / 2 : xs[i] + padX, d.y + padY + (k + 1) * lh - 2, t, {sz, b: c.b, col: c.col, al: cols[i].al})); });
-    d.y += h; d.linea(M, d.y, M + tw, d.y);
+    const cs = f.map(c => c && typeof c === 'object' ? c : {v: c}), ls = cs.map((c, i) => pdfLineas(c.v === null || c.v === undefined ? '' : String(c.v), ws[i] - 2 * padX, sz, c.b)), nL = Math.max(1, ...ls.map(l => l.length)), fin = () => d.H - d.M - 18;
+    if (d.y + nL * lh + 2 * padY > fin()) { d.pagina(); cab(); }
+    // Una fila más alta que la página (un texto muy largo) sigue en la siguiente, con el encabezado repetido
+    for (let k0 = 0; k0 < nL;) {
+      let cab0 = Math.floor((fin() - d.y - 2 * padY) / lh); if (cab0 < 1) { d.pagina(); cab(); cab0 = Math.floor((fin() - d.y - 2 * padY) / lh); }
+      const k1 = Math.min(nL, k0 + Math.max(1, cab0)), h = (k1 - k0) * lh + 2 * padY;
+      if (j % 2) d.rect(M, d.y, tw, h, {fill: RG.suave});
+      cs.forEach((c, i) => { if (c.fill) d.rect(xs[i] + 1, d.y + 1, ws[i] - 2, h - 2, {fill: c.fill}); ls[i].slice(k0, k1).forEach((t, k) => d.texto(cols[i].al === 'd' ? xs[i] + ws[i] - padX : cols[i].al === 'c' ? xs[i] + ws[i] / 2 : xs[i] + padX, d.y + padY + (k + 1) * lh - 2, t, {sz, b: c.b, col: c.col, al: cols[i].al})); });
+      d.y += h; k0 = k1; if (k0 < nL) { d.pagina(); cab(); }
+    }
+    d.linea(M, d.y, M + tw, d.y);
   });
   d.y += 6;
 }
@@ -409,7 +423,7 @@ async function pdfCalidad(soloBytes) {
 }
 
 /* ── KML / KMZ (Google Earth) ── */
-const kmlEsc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const kmlEsc = s => String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const kmlCol = c => 'ff' + [c[2], c[1], c[0]].map(x => x.toString(16).padStart(2, '0')).join(''); // aabbggrr
 /* Los datos anotados de una fila, con su nombre: [[nombre, valor]] */
 function calFilaDatos(e, g) {
@@ -426,8 +440,8 @@ function kmlEval(e) {
     const est = k === true ? 'cumple' : k === false ? 'nocumple' : 'info';
     const filas = [['Evaluación', nom], ['Resultado de la evaluación', e.res ? `${e.res} (${nf0.format(e.pct)} %)` : 'Sin calificar'], [F ? F.resp : 'Responsable', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || '']]
       .concat(calc.map(c => [c[0], c[1] + (c[2] === true ? ' · cumple' : c[2] === false ? ' · no cumple' : '')]), datos, [['Latitud', g.lat.toFixed(6)], ['Longitud', g.lng.toFixed(6)], ['Precisión GPS', g.acc !== null ? `± ${nf0.format(g.acc)} m` : '—'], ['Hora de toma', g.r.t ? rgFechaHora(g.r.t) : '—']]);
-    return `<Placemark><name>${kmlEsc(g.nom)}</name><styleUrl>#${est}</styleUrl>`
-      + `<description><![CDATA[<table>${filas.map(([a, b]) => `<tr><td><b>${kmlEsc(a)}</b></td><td>${kmlEsc(b)}</td></tr>`).join('')}</table>]]></description>`
+    return `<Placemark><name>${kmlEsc(g.nom)}</name>`
+      + `<description><![CDATA[<table>${filas.map(([a, b]) => `<tr><td><b>${kmlEsc(a)}</b></td><td>${kmlEsc(b)}</td></tr>`).join('')}</table>]]></description><styleUrl>#${est}</styleUrl>`
       + `<ExtendedData>${filas.map(([a, b]) => `<Data name="${kmlEsc(a)}"><value>${kmlEsc(b)}</value></Data>`).join('')}</ExtendedData>`
       + `<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`;
   }).join('');
@@ -482,7 +496,10 @@ function verEstacionesCal(id) {
   bar.innerHTML = `<span><b>${esc(calNom(e))} · lote ${esc(e.cod)}</b><small>${geo.length} ${e.fmt ? 'estaciones' : 'puntos'}${v0 ? ` · ${esc(v0.t)}: <i class="est-si">verde cumple</i>, <i class="est-no">rojo no cumple</i>` : ''}</small></span><button type="button" class="btn sec" id="estBarDet">Ver la evaluación</button><button type="button" class="btn pri" id="estBarFin">Cerrar</button>`;
   $('estBarFin').onclick = cerrarEstacionesCal; $('estBarDet').onclick = () => { cerrarEstacionesCal(); abrirEvalCal(id); };
   if (typeof leyPlegar === 'function') leyPlegar(true); // la leyenda de zonas no tapa las estaciones
+  if (typeof soltarSeguimiento === 'function') soltarSeguimiento(); // el GPS no se lleva el mapa a otra parte
+  bar.style.bottom = typeof medir !== 'undefined' && medir.modo && !$('medirBar').hidden ? ($('medirBar').offsetHeight + 26) + 'px' : ''; // una medición en curso queda visible abajo
+  if (typeof histPedir === 'function') histPedir(); // Atrás la cierra
   const lote = LOTES[codKey(e.cod)], b = L.latLngBounds(geo.map(g => [g.lat, g.lng])); if (lote && lote.bbox) b.extend(boundsDe(lote.bbox));
   map.fitBounds(b, Object.assign(margenes(90, bar.offsetHeight + 30), {maxZoom: 18}));
 }
-function cerrarEstacionesCal() { if (_rgCapa) _rgCapa.clearLayers(); const b = $('estBar'); if (b) b.hidden = true; }
+function cerrarEstacionesCal() { if (_rgCapa) _rgCapa.clearLayers(); const b = $('estBar'); if (b && !b.hidden) { b.hidden = true; if (typeof histPedir === 'function') histPedir(); } }

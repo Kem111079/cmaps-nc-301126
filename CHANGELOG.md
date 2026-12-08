@@ -16,7 +16,7 @@
   - Siembra y resiembra: yemas viables por metro, yemas dañadas, germinación a 30 y a 45–60 días.
   - Herbicida: malezas al aplicar, efectividad y caña dañada a 10 y 30 días.
   - Riego: lámina y agua que llega al lote.
-  - Fertilización: dosis en estático, profundidad y distancia del cincel.
+  - Fertilización: dosis en estático, profundidad y distancia del cincel (cada muestra con su cincel más alejado del parámetro).
   - Despoblación: % por muestra.
   - Cosecha y otras labores: cumplimiento de cada punto y cada medición numérica.
 - **Informe PDF del período** (Historial o Resumen → Informe PDF), con lo que muestra el filtro:

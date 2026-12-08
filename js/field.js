@@ -613,6 +613,7 @@ function capasAbiertas() {
   if (document.body.dataset.tab !== 'mapa') n++;
   if ((document.body.dataset.tab === 'ajustes' && ajSec) || (document.body.dataset.tab === 'visita' && _visDesdeAj)) n++; // módulo abierto dentro de Ajustes
   if (typeof medir !== 'undefined' && medir.modo) n++;
+  if ($('estBar') && !$('estBar').hidden) n++; // estaciones de una evaluación de Calidad en el mapa
   if (selCod && !$('card').classList.contains('oculta')) n += cardFull ? 2 : 1;
   return n;
 }
@@ -650,6 +651,7 @@ function atrasUnaCapa() {
   if (document.body.dataset.tab === 'visita' && _visDesdeAj) { mostrarTab('ajustes'); return; }
   if (document.body.dataset.tab !== 'mapa') { mostrarTab('mapa'); return; }
   if (medir.modo) { medirCerrar(); return; }
+  if ($('estBar') && !$('estBar').hidden) { cerrarEstacionesCal(); return; }
   if (selCod && !$('card').classList.contains('oculta')) { if (cardFull) { cardFull = false; renderCard(); } else cerrarCard(true); return; }
   // Mapa limpio: se avisa; si vuelve a tocar Atrás en 2 s, el navegador sale (ya no queda guardia).
   _guardia = false; toast('Toque Atrás otra vez para salir.', {ms: 2000});
