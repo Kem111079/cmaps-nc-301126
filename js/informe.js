@@ -258,7 +258,7 @@ function calDatosBase(es) {
       const s = calSub(e.labor, e.sub); if (!s) return;
       // Igual que el formulario: un número negativo o mal escrito queda con «No» (no se pierde la fila).
       const med = (mue, v, x, p) => { const c = calOkUi(v, x); if (c === null) return; const cv = v.tipo === 'num' ? calValor(v, x) : x;
-        fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, cv !== null ? cv : calNum(x) !== null ? calNum(x) : String(x), v.uc || (v.tipo === 'num' ? v.u : ''), metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
+        fila('Evaluación', mue === '' ? 'Datos de toda la evaluación' : 'Puntos de muestreo', mue, v.t, cv !== null ? cv : calNum(x) !== null ? calNum(x) : String(x), v.tipo === 'num' ? (cv !== null && v.uc ? v.uc : v.u) : v.uc || '', metaTxt(v), c ? 'Sí' : 'No', '', '', p); };
       (e.puntos || []).forEach((p, i) => s.vars.filter(v => !v.unaVez).forEach(v => med(i + 1, v, p.v[v.k], p)));
       s.vars.filter(v => v.unaVez).forEach(v => med('', v, (e.unaVez || {})[v.k], null));
     }

@@ -522,6 +522,7 @@ async function iniciarEvalCal(cod, tipo, sub = '', pre = null) {
   calB = {id: 'cal' + Date.now().toString(36), modo: 'nueva', cod: l.cod, tipo: T.f ? '' : tipo, fmt: T.f || '', labor, sub: s, fecha: fechaLocalTxt(new Date()), contratista: '', evaluador: S.tecnico || '', informado: '',
     puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], creado: Date.now(), paso: 0};
   if (per.libre) calB.libre = true;
+  if (calB.fmt === 'herbicida') calB.herbViejo = false; // formato nuevo (la migración solo marca borradores sin esta clave)
   if (calB.fmt) calPrellenar(calB);
   if (pre) Object.assign(calB.cab, pre);
   calVista = 'form'; calGuardarBor(); irCalidad();
@@ -586,7 +587,7 @@ async function terminarEvalCal() {
     Object.entries(b.est).forEach(([k, rs]) => { const xs = (rs || []).map(r => r || {v: {}}); while (xs.length && !filaCon(xs[xs.length - 1])) xs.pop(); est[k] = xs; });
     const conPar = !!(antes && antes.par);
     e = Object.assign(comun, {fmt: b.fmt, cab: Object.fromEntries(Object.entries(b.cab).filter(([, x]) => calHay(x))), est, seg: antes ? antes.seg || {} : {}, par: conPar ? antes.par : calPar(b.fmt), parSin: conPar ? antes.parSin !== false : !calParConf()},
-      b.fmt === 'herbicida' ? {herbViejo: !!(antes ? antes.herbViejo : b.herbViejo)} : {}); // herbViejo: formato anterior (caña de 1 surco)
+      b.fmt === 'herbicida' ? {herbViejo: antes ? calHerbViejoDe(antes) : !!b.herbViejo} : {}); // herbViejo: formato anterior (caña de 1 surco)
     if (!conPar) calParSello(e); else if (antes.parLote) e.parLote = antes.parLote;
     const r = fichaRes(e);
     if (!r.ind.some(x => x.val !== null)) { const pe = calPasos(b).find(x => x.tipo === 'est'); toast(`Anote al menos una medición${pe ? ` en el paso «${pe.t}»` : ''}.`, {tipo: 'mal'}); return; }
@@ -605,6 +606,7 @@ async function terminarEvalCal() {
   if (!e.contratista && !await preguntar(`¿Guardar sin «${F ? F.resp : 'Contratista, frente o cuadrilla'}»?`, 'Sin ese dato la evaluación queda como «Sin dato» en el resumen por responsable de la labor.', 'Guardar así', 'Anotarlo')) return calIrPaso(0);
   // Mientras estaban abiertas las preguntas pudo terminar de procesarse una foto o llegar los parámetros confirmados.
   e.fotos = b.fotos.filter(Boolean);
+  if (F && e.parLote && e.parLote === _calParRech) { e.parSin = true; delete e.parLote; } // su lote se rechazó mientras se guardaba
   if (F && e.parSin !== false && calParConf()) calRecalificar(e);
   const todas = calTodas().filter(x => x.id !== e.id); todas.push(e);
   if (!calGuardarTodas(todas)) return;
@@ -633,6 +635,7 @@ function calOcupado() { if (calB === null) calB = calLeerBor(); if (!calB) retur
 function corregirEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e || calOcupado()) return;
   calB = Object.assign({puntos: [], unaVez: {}, cab: {}, est: {}, informado: ''}, calClon(e), {modo: 'edita', tipo: e.fmt ? '' : calTipo(e), fmt: e.fmt || '', actual: {}, cur: {}, _def: [], paso: 0, fotos: [(e.fotos || [])[0] || '', (e.fotos || [])[1] || '']});
+  calHerbFijar(calB); // ficha de herbicida sin migrar: rótulos del formato anterior
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
 /* El seguimiento se anota en las mismas estaciones: también dentro del lote. Corregir uno ya anotado se puede en cualquier lugar. */
@@ -643,7 +646,7 @@ async function seguimientoCal(id, k) {
   const per = h ? {libre: !!h.fuera} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
   calB = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador : S.tecnico || e.evaluador || '', informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calClon(h.est || {}) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0};
   if (per.libre) calB.libre = true;
-  if (e.herbViejo) calB.herbViejo = true; // ficha del formato anterior: el daño se cuenta en el mismo surco
+  if (e.fmt === 'herbicida') calB.herbViejo = calHerbViejoDe(e); // formato anterior: el daño se cuenta en el mismo surco
   calVista = 'form'; calGuardarBor(); irCalidad();
 }
 
@@ -699,14 +702,18 @@ function calParValidar(g) {
    Con parámetros del administrador que todavía no se subieron, la ficha lleva su «lote» (parLote): si internet los
    rechaza por haber otros más nuevos, esas fichas vuelven a «sin confirmar» y se recalifican con los que se bajen. */
 const calParSello = e => { const m = calParMeta(); e.parSin = !calParConf(); if (m && m.pend && m.lote) e.parLote = m.lote; else delete e.parLote; return e; };
-const calRecalificar = e => { e.par = calPar(e.fmt); calParSello(e); calCalificar(e); };
+/* Herbicida del formato anterior (caña en 1 surco): las fichas de antes de V041226P no tienen parSin. */
+const calHerbViejoDe = e => e.herbViejo !== undefined ? !!e.herbViejo : e.parSin === undefined;
+const calHerbFijar = e => { if (e && e.fmt === 'herbicida' && e.herbViejo === undefined) e.herbViejo = calHerbViejoDe(e); return e; };
+const calRecalificar = e => { calHerbFijar(e); e.par = calPar(e.fmt); calParSello(e); calCalificar(e); };
 let _calParRech = ''; // lote pendiente que internet rechazó en esta sesión
 function calParDescartar(m) {
   const todas = calTodas(); let n = 0;
   if (m && m.lote) todas.forEach(e => { if (e.fmt && e.parLote === m.lote) { e.parSin = true; delete e.parLote; n++; } });
   if (n) calGuardarTodas(todas);
   _calParRech = (m && m.lote) || '';
-  try { localStorage.setItem(CAL_PAR_META, JSON.stringify({por: 'admin', pend: false})); } catch (_) {}
+  // rech: el aviso al administrador sale cuando se bajen los de internet (aunque la lectura falle ahora)
+  try { localStorage.setItem(CAL_PAR_META, JSON.stringify({por: 'admin', pend: false, rech: true})); } catch (_) {}
 }
 function calParGuardar(g, t, pend) {
   // base: la hora de los parámetros de internet que tenía el teléfono al cambiarlos (no se pisan otros más nuevos).
@@ -754,17 +761,18 @@ let _calParT = 0;
 async function calParNube(forzar = false, rechazo = false) {
   if (!calidadOk() || !nubeLista() || !navigator.onLine || (!forzar && Date.now() - _calParT < 600000)) return;
   _calParT = Date.now();
-  let m = calParMeta(), rech = rechazo;
+  let m = calParMeta(), rech = rechazo || !!(m && m.rech);
   if (m && m.pend && typeof adminOk === 'function' && adminOk() && calParClave()) { // lo del administrador manda hasta que se sube
     const r = await calParSubir(); if (r !== 'nueva') return;
     rech = true; m = calParMeta();
   }
   // Sin sesión de administrador (o sin la clave) lo pendiente se queda pendiente, hasta que se suba o lo reemplacen
   // unos confirmados después de los que el teléfono tenía cuando se cambiaron (base).
-  let r; try { r = await nubeRpc('calidad_param_leer', {}, 8000); } catch (_) { return; }
+  let r; try { r = await nubeRpc('calidad_param_leer', {p_id: idDispositivo()}, 8000); } catch (_) { return; }
   if (JSON.stringify(calParMeta()) !== JSON.stringify(m)) return; // el administrador guardó mientras tanto: lo suyo manda
   const ref = m && (m.pend ? m.base : m.t);
   if (!r || !r.t || !r.param || typeof r.param !== 'object' || (ref && new Date(ref) >= new Date(r.t))) return;
+  if (m && m.pend && r.mio) return; // lo de internet lo subió este teléfono (la respuesta no llegó): lo pendiente se sube después
   if (m && m.pend) { calParDescartar(m); rech = true; }
   const n = calParGuardar(calParLimpio(r.param), r.t, false); if (n < 0) return;
   calRepintarCapa(); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal();
@@ -776,8 +784,9 @@ function abrirParCal() {
   const adm = typeof adminOk === 'function' && adminOk(), m = calParMeta(), conf = calParConf(), d = adm ? '' : ' disabled';
   const fechaM = conf ? fechaCorta(fechaLocalTxt(new Date(m.t))) : '';
   const pend = !conf || !m.pend ? '' : adm && calParClave() ? ' Todavía no se subieron a internet: se suben solos cuando haya señal.' : adm ? ' Todavía no se subieron a internet: entre al panel de Usuarios con la clave para enviarlos.' : ' Todavía no se subieron a internet.';
-  const estado = conf ? `<p class="nota est-bien">${ico('check')} <span><b>Confirmados por el administrador el ${esc(fechaM)}.</b>${pend}</span></p>`
-    : `<p class="nota est-medio">${ico('alert')} <span><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores (el de siembra remite a «los parámetros indicados por la gerencia agrícola»): son los de la app hasta que el administrador los revise y los guarde.</span></p>`;
+  const rech = m && m.rech ? `<p class="nota est-medio">${ico('alert')} <span><b>Los que guardó en este teléfono no se enviaron:</b> en internet hay otros más nuevos, confirmados desde otro teléfono. Se bajan solos cuando haya señal; después revíselos y vuelva a guardar si hace falta.</span></p>` : '';
+  const estado = rech || (conf ? `<p class="nota est-bien">${ico('check')} <span><b>Confirmados por el administrador el ${esc(fechaM)}.</b>${pend}</span></p>`
+    : `<p class="nota est-medio">${ico('alert')} <span><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores (el de siembra remite a «los parámetros indicados por la gerencia agrícola»): son los de la app hasta que el administrador los revise y los guarde.</span></p>`);
   abrirHoja('Parámetros de calidad', `${estado}<p class="pie">Cada resultado de una ficha se compara con su parámetro (cumple o no cumple) y la ficha se califica con el % de parámetros que cumplen. Un parámetro vacío no se califica: el dato queda informativo.${adm ? '' : ' <b>Solo el administrador puede cambiarlos.</b>'}</p>
     ${Object.keys(FICHAS).map(k => { const P = calPar(k); return `<h4>${esc(FICHAS[k].t)}</h4><div class="f-pars">${FICHA_PAR[k].map(p => `<label class="f-parf"><span>${esc(p.t)} <i>${esc(p.u)}</i></span><input type="text" inputmode="decimal" autocomplete="off" data-pf="${k}" data-pk="${p.k}" data-def="${p.d === null ? '' : p.d}" value="${P[p.k] === null || P[p.k] === undefined ? '' : P[p.k]}" placeholder="sin meta"${d}></label>`).join('')}</div>`; }).join('')}
     ${adm ? `<div class="acciones"><button type="button" class="btn pri" id="parGuardar">${ico('check')} Guardar y confirmar</button><button type="button" class="btn ter" id="parDef">Poner los valores de partida</button></div><p class="pie">«Poner los valores de partida» solo llena las casillas: no se guarda hasta tocar «Guardar y confirmar».</p>` : ''}`, 'alta');
@@ -787,6 +796,8 @@ function abrirParCal() {
     const g = {}; let mal = '';
     document.querySelectorAll('#hojaBody input[data-pf]').forEach(i => { const v = i.value.trim(), n = calNum(v); if (v && n === null && !mal) mal = `«${i.closest('label').querySelector('span').textContent.trim()}» no es un número.`; (g[i.dataset.pf] || (g[i.dataset.pf] = {}))[i.dataset.pk] = n; });
     mal = mal || calParValidar(g); if (mal) { toast(mal, {tipo: 'mal'}); return; }
+    // Si mientras editaba llegaron otros de internet (o se descartaron los pendientes), la hoja muestra valores viejos: no se pisan.
+    if (JSON.stringify(calParMeta()) !== JSON.stringify(m)) { toast('Mientras editaba cambiaron los parámetros de calidad (llegaron otros de internet): revíselos y vuelva a guardar.', {tipo: 'mal', ms: 9000}); return abrirParCal(); }
     const otras = calTodas().filter(e => e.fmt && FICHAS[e.fmt] && e.parSin === false).length;
     if (calParGuardar(g, new Date().toISOString(), true) < 0) return;
     const lote = (calParMeta() || {}).lote;
@@ -995,7 +1006,7 @@ function abrirEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e) return;
   if (e.fmt) { if (FICHAS[e.fmt]) abrirFichaCal(e); return; }
   const s = calSub(e.labor, e.sub), pv = calPorVariable(e), porPunto = s ? s.vars.filter(v => !v.unaVez) : [];
-  const celda = (v, x) => { const c = calCumple(v, x); return c === null ? '<td>—</td>' : `<td class="${c ? 'ok' : 'no'}">${esc(v.tipo === 'num' ? nf.format(calNum(x)) : x)}</td>`; };
+  const celda = (v, x) => { const c = calOkUi(v, x); return c === null ? '<td>—</td>' : `<td class="${c ? 'ok' : 'no'}">${esc(v.tipo === 'num' && calNum(x) !== null ? nf.format(calNum(x)) : String(x))}</td>`; }; // como el formulario: un negativo o un texto en rojo
   abrirHoja(`${calNom(e)} · lote ${e.cod}`, `
     <div class="nota est-${calCls(e.res)} cal-res">${e.tot ? `<b>${e.res}: ${nf0.format(e.pct)} % de cumplimiento</b><span>${calResTxt(e, false)}</span>` : '<span>Sin calificar.</span>'}</div>
     <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv('Contratista, frente o cuadrilla', e.contratista)}${kv('Evaluador', e.evaluador)}${kv('Puntos de muestreo', String((e.puntos || []).length))}${kv('Zona', e.zona)}${kv('Resultados informados a', e.informado)}</div>${calFueraHtml(e)}
@@ -1096,8 +1107,12 @@ function calMigrarRegla() {
     if (n && !calGuardarTodas(todas)) return;
     if (antes !== '2') {
       // Un borrador de herbicida empezado con la versión anterior se anotó con ese formato.
+      // Si es un seguimiento o una corrección, sigue a su ficha (ya migrada arriba).
       const bor = JSON.parse(localStorage.getItem(CAL_BOR) || 'null');
-      if (bor && bor.fmt === 'herbicida' && bor.modo !== 'seg' && bor.modo !== 'edita' && bor.herbViejo === undefined) { bor.herbViejo = true; localStorage.setItem(CAL_BOR, JSON.stringify(bor)); }
+      if (bor && bor.fmt === 'herbicida' && bor.herbViejo === undefined) {
+        const f = bor.modo === 'seg' || bor.modo === 'edita' ? todas.find(x => x.id === (bor.modo === 'seg' ? bor.de : bor.id)) : null;
+        bor.herbViejo = f ? !!f.herbViejo : true; localStorage.setItem(CAL_BOR, JSON.stringify(bor));
+      }
       // Hasta V041226O cualquier teléfono podía ajustar los parámetros: desde ahora solo valen los del administrador.
       if (!calParMeta() && !(typeof adminOk === 'function' && adminOk())) localStorage.removeItem(CAL_PAR_KEY);
     }

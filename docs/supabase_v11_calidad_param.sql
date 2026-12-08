@@ -37,13 +37,15 @@ begin
   return t;
 end $$;
 
--- Los parámetros vigentes, para cualquier teléfono: {param, t}. Sin parámetros guardados devuelve null.
-create or replace function public.calidad_param_leer()
+-- Los parámetros vigentes, para cualquier teléfono: {param, t, mio}. mio: los guardó el teléfono p_id (una subida suya
+-- cuya respuesta no llegó: lo que tenga pendiente no se descarta). Sin parámetros guardados devuelve null.
+drop function if exists public.calidad_param_leer();
+create or replace function public.calidad_param_leer(p_id text default null)
 returns json language sql security definer set search_path = public stable as $$
-  select json_build_object('param', c.param, 't', c.actualizado) from calidad_param c where c.id = 1;
+  select json_build_object('param', c.param, 't', c.actualizado, 'mio', p_id is not null and c.por is not distinct from p_id) from calidad_param c where c.id = 1;
 $$;
 
 revoke all on function public.admin_calidad_param(text, jsonb, timestamptz, text) from public;
-revoke all on function public.calidad_param_leer() from public;
+revoke all on function public.calidad_param_leer(text) from public;
 grant execute on function public.admin_calidad_param(text, jsonb, timestamptz, text) to anon, authenticated;
-grant execute on function public.calidad_param_leer() to anon, authenticated;
+grant execute on function public.calidad_param_leer(text) to anon, authenticated;
