@@ -727,14 +727,17 @@ function calEtiquetas(secs) { // clave del dato → nombre que se ve en la ficha
   return m;
 }
 /* Empareja las filas de antes y de ahora (muestras o puntos) para comparar cada una con la suya: quitar una no cambia las demás.
-   Se emparejan por la hora en que se tomaron (t, no cambia al corregir); las filas sin hora (versiones viejas) se emparejan por
-   valores iguales y, entre ellas, por orden. Devuelve [[i, j], …]: i en antes, j en ahora; null si no tiene pareja. */
+   Se emparejan por la hora en que se tomaron (t, no cambia al corregir); las filas sin hora (versiones viejas) o con una hora
+   repetida (no identifica a ninguna) se emparejan por valores iguales y, entre ellas, por orden.
+   Devuelve [[i, j], …]: i en antes, j en ahora; null si no tiene pareja. */
 function calEmparejar(xa, xn, val) {
   const pares = [], porT = new Map(), usadas = new Set(), sa = [], sn = [];
-  xn.forEach((r, j) => { if (r.t && !porT.has(r.t)) porT.set(r.t, j); });
-  xa.forEach((r, i) => { const j = r.t ? porT.get(r.t) : undefined;
-    if (j !== undefined && !usadas.has(j)) { usadas.add(j); pares.push([i, j]); } else if (r.t) pares.push([i, null]); else sa.push(i); });
-  xn.forEach((r, j) => { if (!usadas.has(j)) { if (r.t) pares.push([null, j]); else sn.push(j); } });
+  const cuenta = xs => xs.reduce((m, r) => (r && r.t ? m.set(r.t, (m.get(r.t) || 0) + 1) : m), new Map()), ca = cuenta(xa), cn = cuenta(xn);
+  const unica = r => !!(r && r.t) && (ca.get(r.t) || 0) <= 1 && (cn.get(r.t) || 0) <= 1;
+  xn.forEach((r, j) => { if (unica(r)) porT.set(r.t, j); });
+  xa.forEach((r, i) => { if (!unica(r)) return void sa.push(i); const j = porT.get(r.t);
+    if (j !== undefined) { usadas.add(j); pares.push([i, j]); } else pares.push([i, null]); });
+  xn.forEach((r, j) => { if (!usadas.has(j)) { if (unica(r)) pares.push([null, j]); else sn.push(j); } });
   // Sin hora: subsecuencia común más larga por valor; entre las iguales, las que cambiaron se emparejan por orden.
   const A = sa.map(i => val(xa[i])), B = sn.map(j => val(xn[j])), L = A.map(() => new Array(B.length + 1).fill(0)).concat([new Array(B.length + 1).fill(0)]);
   for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);

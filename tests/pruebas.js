@@ -882,12 +882,20 @@ async function suite(nav, disp, extra) {
     const antes = avisos(); sinAvisos(); await __esp(50);
     r.alAbrir = /App actualizada a prueba/.test(antes) && !/sin terminar/.test(antes) && /Calidad sin terminar en el lote/.test(avisos());
     limpiarBor(); sinAvisos();
+    // Muestras con la misma hora (datos viejos o importados): corregir una deja un solo cambio en el registro
+    const d0 = calTodas().find(x => x.fmt === 'despob'), Tm = Date.now() - 864e5;
+    agregar(Object.assign(calClon(d0), {id: 'revH', correcciones: undefined, est: {mue: ['4', '6', '2', '9'].map(v => ({v: {v}, t: Tm, lat: 12.5, lng: -85.9}))}}));
+    corregirEvalCal('revH'); calB.est.mue[0].v.v = '2'; calGuardarBor(); pr = terminarEvalCal(); await __si(6); await pr;
+    const ch = ((calTodas().find(x => x.id === 'revH').correcciones || [])[0] || {cambios: []}).cambios;
+    r.mismaHora = ch.length === 1 && /^Muestra 1 /.test(ch[0].q) && ch[0].de === '4' && ch[0].a === '2'; r.chH = ch.map(x => x.q).join('|');
+    limpiarBor(); sinAvisos();
     calGuardarTodas(calTodas().filter(x => !/^rev/.test(x.id))); calPapelGuardar(calPapel().filter(x => !/^rev/.test((x.obj || {}).id || '') && !/^rev/.test(x.de || '')));
     return r; });
   ok('Lote ocupado: lo mismo que está en curso se abre sin aviso; si es otra cosa, el aviso dice cuál se abrió', pb6.mismo && pb6.otro, JSON.stringify(pb6));
   ok('Memoria llena: quitar un seguimiento o descartar una corrección ofrece hacerlo definitivamente', pb6.segDef && pb6.borDef, JSON.stringify(pb6));
   ok('Deshacer un descarte desde la hoja del lote vuelve a mostrar la evaluación en curso', pb6.undoHoja, JSON.stringify(pb6));
   ok('Al abrir la app, el aviso de Calidad sin terminar no tapa «App actualizada»', pb6.alAbrir, JSON.stringify(pb6));
+  ok('Registro: muestras con la misma hora se emparejan por valor (corregir una deja un solo cambio)', pb6.mismaHora, JSON.stringify(pb6));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
