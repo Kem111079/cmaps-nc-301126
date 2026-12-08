@@ -7,7 +7,7 @@
    En el formulario cada sección es un paso («c» es su nombre corto); las de datos generales («cab» o «junto») van en el primero.
    Datos de una ficha: cab {campo: valor} · est {sección: [{v: {campo: valor}, lat, lng, acc}]} · seg {seguimiento: {fecha, cab, est}}. */
 const CAL_PAR_KEY = 'casur_calidad_param';
-const calNum = x => { if (x === '' || x === null || x === undefined) return null; const n = Number(String(x).replace(',', '.')); return isFinite(n) ? n : null; };
+const calNum = x => { if (typeof x === 'number') return isFinite(x) ? x : null; const s = x === null || x === undefined ? '' : String(x).trim(); if (!s) return null; const n = Number(s.replace(',', '.')); return isFinite(n) ? n : null; }; // «  » no es 0
 const calRed = n => Math.round(n * 100) / 100;
 const fSum = xs => xs.reduce((a, x) => a + x, 0);
 const fProm = xs => xs.length ? fSum(xs) / xs.length : null;
@@ -152,7 +152,8 @@ const H_MEZCLA = [['mPh', 'Regulador de pH'], ['mPre', 'Premezcla de gránulos']
 const H_EPP = [['eOve', 'Overol'], ['eCha', 'Chaleco'], ['eGua', 'Guantes'], ['eBot', 'Botas de hule'], ['eMas', 'Mascarilla'], ['eLen', 'Lentes'], ['eVel', 'Velo']];
 const H_DOSIS = [['dPen', 'Pentamin'], ['dDis', 'Disawett'], ['dAme', 'Ametrina'], ['dTer', 'Terbutrina'], ['d24d', '2,4-D'], ['dDiu', 'Diurón'], ['dPend', 'Pendimetalina'], ['dAsu', 'Asulox']];
 /* El instructivo pide volver a los 30 días cuando se aplicó asulox. */
-const herbAsulox = e => { const c = (e && e.cab) || {}; return c.asulox === 'Sí' || calNum(c.dAsu) > 0; };
+// Las fichas del formato anterior (sin la pregunta) conservan el seguimiento a 30 días, salvo que se responda «No».
+const herbAsulox = e => { const c = (e && e.cab) || {}; return c.asulox === 'Sí' || calNum(c.dAsu) > 0 || (!!(e && e.herbViejo) && c.asulox !== 'No'); };
 /* Efectividad del seguimiento, por tipo de maleza, en las estaciones donde se volvió a contar.
    Una casilla vacía en una estación con conteo vale 0 (no quedó esa maleza), igual que en «Malezas al aplicar». */
 const herbConteo = r => filaCon(r) && MALEZAS.some(([q]) => fV(r, q) !== null);
@@ -175,7 +176,7 @@ function calcHerbicida(e, P) {
     fInfo('Malezas al aplicar', n ? fSum(tot) / n : null, 'por m²', {det: n ? MALEZAS.map(([, t], i) => `${t} ${nf.format(calRed(tot[i] / n))}`).join(' · ') : ''}),
     fInfo('Estaciones con maleza florecida', n ? rs.filter(r => MALEZAS.some(([k]) => r.v[k + 'F'] === 'Sí')).length : null, `de ${n}`, {det: flor.map(([t, x]) => `${t} ${x}`).join(' · ')}),
     fLista('Preparación de la mezcla', H_MEZCLA.map(([k]) => c[k]), 'Bueno'), fLista('Equipo de protección personal', H_EPP.map(([k]) => c[k]), 'Sí'),
-    fInfo('Caña por metro lineal', cana.length ? fProm(cana) / 2 : null, 'tallos/m', {det: cana.length ? 'conteo de 2 surcos ÷ 2' : ''})];
+    fInfo('Caña por metro lineal', cana.length ? fProm(cana) / (e.herbViejo ? 1 : 2) : null, 'tallos/m', {det: cana.length && !e.herbViejo ? 'conteo de 2 surcos ÷ 2' : ''})];
   [['s10', 'a 10 días'], ['s30', 'a 30 días']].forEach(([k, nom]) => {
     const s = (e.seg || {})[k]; if (!s) return;
     const ef = herbEfect(e, s), ini = fSum(ef.map(x => x.ini)), fin = fSum(ef.map(x => x.fin)), dn = herbDano(e, s);

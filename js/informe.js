@@ -100,8 +100,10 @@ function rpPares(filas, pares) {
     filas.push({h: largo ? 27 : 17, c: [xc(a[0], lab), xc(a[1], val(a[2]), 4)].concat(b ? [xc(b[0], lab, 3), xc(b[1], val(b[2]), 3)] : [xc('', {bd: 'b'}, 6)])});
   }
 }
-const rpPie = filas => { filas.push({h: 10, c: []}, {h: 36, c: [xc('Calificación. Fichas: % de parámetros que cumplen (cada resultado total frente a su parámetro). Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo < 75 %.'
-  + (calParConf() ? '' : ' Parámetros: valores de partida de la app, sin confirmar por la gerencia agrícola.') + ' ' + subXlsx(''), {i: 1, sz: 8.5, col: XC.gris, wrap: 1, v: 't'}, RP_N)]}); };
+// sinConf: el reporte trae fichas calificadas con los valores de partida (cosecha y otras labores tienen metas fijas).
+const rpPie = (filas, sinConf) => { filas.push({h: 10, c: []}, {h: 36, c: [xc('Calificación. Fichas: % de parámetros que cumplen (cada resultado total frente a su parámetro). Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo < 75 %.'
+  + (sinConf ? ' Parámetros: valores de partida de la app, sin confirmar por la gerencia agrícola.' : '') + ' ' + subXlsx(''), {i: 1, sz: 8.5, col: XC.gris, wrap: 1, v: 't'}, RP_N)]}); };
+const calFichaSin = e => !!(e.fmt && FICHAS[e.fmt]) && e.parSin !== false;
 const calResp = e => e.contratista || 'Sin dato';
 const calIndClave = e => e.fmt ? fichaRes(e).ind.filter(x => x.clave && x.val !== null) : [];
 /* Lo que más se desvía en una evaluación. */
@@ -112,9 +114,14 @@ function calDesvio(e) {
 
 /* Seguimientos por hacer en el informe: todos los que faltan, no solo los de esta semana. */
 const calSegsPorHacer = es => es.filter(e => e.fmt && FICHAS[e.fmt]).flatMap(e => fichaSegs(e).concat(calDesp2(e, es)).filter(x => !x.hecho).map(x => ({e, x}))).sort((a, b) => a.x.toca.localeCompare(b.x.toca));
+/* Los del período: también los de evaluaciones anteriores cuya ventana llega al período (la 2.ª despoblación toca unos 130 días después de la 1.ª). */
+function calSegsPorHacerDe(es) {
+  const desde = calFil.dias ? fechaLocalTxt(new Date(Date.now() - calFil.dias * 864e5)) : '';
+  return calSegsPorHacer([...new Set(es.concat(calFiltradas(null, true)))]).filter(p => es.includes(p.e) || !desde || p.x.hasta >= desde);
+}
 /* ── Reporte ejecutivo del período ── */
 function calInformeGeneral(es) {
-  const filas = [], n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, porHacer = calSegsPorHacer(es);
+  const filas = [], n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, porHacer = calSegsPorHacerDe(es);
   const fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size, pct = {fmt: '0" %"'};
   rpCabeza(filas, 'Control de calidad de labores agrícolas', `Informe ejecutivo · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${calTipoDef(calFil.labor) ? ' · ' + calTipoDef(calFil.labor).t : ''}`);
   rpCifras(filas, [{t: 'EVALUACIONES', v: n, d: `en ${lotes} lote${lotes === 1 ? '' : 's'}`}, {t: 'CUMPLIMIENTO', v: prom === null ? '—' : Math.round(prom), fmt: '0" %"', d: res || 'sin calificar', col: rpCol(res)[0], bg: rpCol(res)[1], span: 2},
@@ -122,7 +129,7 @@ function calInformeGeneral(es) {
   const grupo = (t, gs, rot) => { rpSeccion(filas, t);
     rpTabla(filas, [{t: rot, h: 'l'}, {t: 'Evaluaciones', span: 2}, {t: 'Lotes'}, {t: 'Cumplimiento', span: 2}, {t: '', span: 2, h: 'l'}, {t: 'Buenas'}, {t: 'Regulares'}, {t: 'Malas'}],
       gs.map(g => { const r = calResDe(g.pct), col = rpCol(r)[0]; return [{v: g.nom, s: {b: 1}}, {v: g.n}, {v: g.lotes}, {v: g.pct === null ? '—' : Math.round(g.pct), s: Object.assign({b: 1, col}, pct)}, {v: rpBarra(g.pct), s: {fn: 'Arial', sz: 8, col}}, {v: g.buenos || '', s: {col: XC.bien}}, {v: g.regulares || '', s: {col: XC.medio}}, {v: g.malos || '', s: {col: XC.mal, b: 1}}]; })); };
-  grupo('Resumen por labor', calGrupos(es, e => e.fmt || e.labor + '|' + e.sub, calNom), 'Labor');
+  grupo('Resumen por labor', calGrupos(es, calClaveLabor, calNom), 'Labor');
   grupo('Resumen por responsable de la labor', calGrupos(es, calResp), 'Responsable');
   // Indicadores clave de las fichas: promedio del período y en cuántas evaluaciones el resultado cumplió su parámetro.
   const ind = new Map();
@@ -147,7 +154,7 @@ function calInformeGeneral(es) {
   if (fichas.length) { const m = calParMeta(); rpSeccion(filas, 'Parámetros de la gerencia agrícola', calParConf() ? `confirmados por el administrador el ${fechaCorta(fechaLocalTxt(new Date(m.t)))}; cada evaluación guarda los suyos` : 'valores de partida de la app, SIN CONFIRMAR por la gerencia agrícola; cada evaluación guarda los suyos');
     rpTabla(filas, [{t: 'Labor', h: 'l'}, {t: 'Parámetro', span: 7, h: 'l'}, {t: 'Valor', span: 3}],
       fichas.flatMap(f => { const P = calPar(f); return FICHA_PAR[f].map((p, i) => [{v: i ? '' : FICHAS[f].t, s: {b: 1}}, {v: p.t}, {v: P[p.k] === null || P[p.k] === undefined ? 'sin meta' : `${nf.format(P[p.k])} ${p.u}`}]); })); }
-  rpPie(filas);
+  rpPie(filas, es.some(calFichaSin));
   return {nombre: 'Reporte', cols: RP_COLS, filas, vertical: true, logo: {w: 150, h: 50}};
 }
 
@@ -179,7 +186,7 @@ function calInformeEval(e) {
   rpCabeza(filas, `Calidad de labor · ${calNom(e)}`, `${F ? 'Formato ' + F.cod + ' · ' : ''}Lote ${e.cod} · ${e.hac || ''} · ${fechaCorta(e.fecha)}`);
   rpCifras(filas, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col, bg}, {t: 'CUMPLIMIENTO', v: R.pct === null ? '—' : Math.round(R.pct), fmt: '0" %"', d: F ? 'de los parámetros cumplen' : 'de las mediciones dentro de la meta', col, span: 5}, {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', d: 'cumplen', span: 5}]);
   rpSeccion(filas, 'Datos generales');
-  rpPares(filas, [['Lote', e.cod], ['Hacienda', e.hac || ''], ['Fecha', fechaCorta(e.fecha)], ['Zona', e.zona || ''], [F ? F.resp : 'Contratista, frente o cuadrilla', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || ''], ['Resultados informados a', e.informado || ''], ['Formato', F ? F.cod : 'Lista de puntos de muestreo']].concat(F ? [['Parámetros', e.parSin ? 'Valores de partida de la app, SIN CONFIRMAR' : 'Confirmados por la gerencia agrícola', e.parSin ? {s: {col: XC.medio, b: 1}} : null]] : []));
+  rpPares(filas, [['Lote', e.cod], ['Hacienda', e.hac || ''], ['Fecha', fechaCorta(e.fecha)], ['Zona', e.zona || ''], [F ? F.resp : 'Contratista, frente o cuadrilla', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || ''], ['Resultados informados a', e.informado || ''], ['Formato', F ? F.cod : 'Lista de puntos de muestreo']].concat(F ? [['Parámetros', e.parSin !== false ? 'Valores de partida de la app, SIN CONFIRMAR' : 'Confirmados por la gerencia agrícola', e.parSin !== false ? {s: {col: XC.medio, b: 1}} : null]] : []));
   rpSeccion(filas, 'Resultados', F ? '' : `${(e.puntos || []).length} puntos de muestreo`);
   const heads = [{t: 'Indicador', span: 3, h: 'l'}, {t: 'Resultado', span: 2}, {t: 'Parámetro', span: 2}, {t: 'Mediciones'}, {t: 'Dentro'}, {t: 'Estado', span: 2}];
   if (F) {
@@ -211,7 +218,7 @@ function calInformeEval(e) {
   if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
   filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
     {h: 14, c: [null, xc(F ? 'Fiscal de calidad' : 'Evaluador', {sz: 8.5, col: XC.gris, h: 'c'}, 4), null, xc(F ? F.resp : 'Responsable de la labor', {sz: 8.5, col: XC.gris, h: 'c'}, 4)]});
-  rpPie(filas);
+  rpPie(filas, calFichaSin(e));
   return {nombre: 'Reporte', cols: RP_COLS, filas, vertical: true, logo: {w: 150, h: 50}};
 }
 
@@ -226,10 +233,13 @@ function calDatosBase(es) {
     fila('Evaluación', 'Resultado', '', F ? 'Cumplimiento general (% de parámetros que cumplen)' : 'Cumplimiento general (% de mediciones dentro de la meta)', R.pct === null ? '' : R.pct, '%', 'Bueno ≥ 90 · Regular 75–89 · Malo < 75', R.res || 'Sin calificar', R.tot || '', R.tot ? R.ok : '');
     if (F) {
       const P = fichaPar(e), segT = k => (F.segs.find(s => s.k === k) || {t: 'Evaluación'}).t;
-      fila('Evaluación', 'Resultado', '', 'Parámetros', e.parSin ? 'Valores de partida, sin confirmar' : 'Confirmados por la gerencia agrícola');
-      R.ind.filter(x => x.val !== null).forEach(x => { const med = x.n > 1 && !x.txt;
+      fila('Evaluación', 'Resultado', '', 'Parámetros', e.parSin !== false ? 'Valores de partida, sin confirmar' : 'Confirmados por la gerencia agrícola');
+      const cabSeg = h => { const c = base.slice(); c[0] = parseISO(h.fecha) || fecha; c[7] = h.evaluador || e.evaluador || ''; return c; };
+      R.ind.filter(x => x.val !== null).forEach(x => { const med = x.n > 1 && !x.txt, h = x.seg && (e.seg || {})[x.seg];
+        cab0 = h ? cabSeg(h) : base; // el resultado de un seguimiento lleva su fecha y su fiscal, como sus datos
         fila(x.seg ? segT(x.seg) : 'Evaluación', 'Resultado', '', x.t, x.val, x.u, x.meta, indEstado(x), med ? x.n : '', med ? x.ok : '');
         (x.sub || []).forEach(b => fila(x.seg ? segT(x.seg) : 'Evaluación', 'Resultado', '', b.t, b.val, '%', x.meta, b.ok === null || b.ok === undefined ? '' : b.ok ? 'Sí' : 'No', '', '')); });
+      cab0 = base;
       const volcar = (etapa, secs, cab, est) => secs.forEach(s => {
         const dato = (c, x, mue, sec, r) => { if (!calHay(x)) return; const ok = fOk(c, x, P), num = !c.tipo && calNum(x) !== null, u = fU(c, cab) || c.um;
           fila(etapa, sec, mue, c.tc || c.t, num ? calNum(x) : c.tipo === 'fecha' ? parseISO(x) || String(x) : String(x), u, c.par ? fMeta(P[c.par[0]], P[c.par[1]], u) : c.meta || '', ok === null ? '' : ok ? 'Sí' : 'No', '', '', r, c.k === 'factor' ? 4 : 0); };
@@ -237,8 +247,9 @@ function calDatosBase(es) {
         else ((est || {})[s.k] || []).forEach((r, i) => { if (filaCon(r)) s.grupos.forEach(g => g.campos.forEach(c => dato(c, r.v[c.k], i + 1, g.t && s.grupos.length > 1 ? `${s.t} · ${g.t}` : s.t, r))); });
       });
       volcar('Evaluación', F.secs, e.cab || {}, e.est);
-      F.segs.forEach(s => { const h = (e.seg || {})[s.k]; if (!h) return; cab0 = base.slice(); cab0[0] = parseISO(h.fecha) || fecha; cab0[7] = h.evaluador || e.evaluador || '';
+      F.segs.forEach(s => { const h = (e.seg || {})[s.k]; if (!h) return; cab0 = cabSeg(h);
         volcar(s.t, s.secs, h.cab || {}, h.est);
+        if (h.fuera) fila(s.t, 'Cierre', '', 'Ubicación', 'Anotado fuera del lote (prueba del administrador)');
         if (h.informado) fila(s.t, 'Cierre', '', 'Resultados informados a', h.informado);
         if (h.fueraVentana) fila(s.t, 'Cierre', '', 'Fuera de la ventana del instructivo', typeof h.dias === 'number' ? h.dias : 'Sí', typeof h.dias === 'number' ? 'días después' : '');
         if (h.obs) fila(s.t, 'Cierre', '', 'Observaciones', h.obs);

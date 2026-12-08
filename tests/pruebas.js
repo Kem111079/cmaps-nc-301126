@@ -396,6 +396,51 @@ async function suite(nav, disp, extra) {
     calGuardarTodas(a.concat([e])); localStorage.removeItem('casur_calidad_regla'); calMigrarRegla(); const v = calTodas().find(x => x.id === 'vieja'), r = {ok: v.ok, tot: v.tot, res: v.res, sin: v.parSin, flag: localStorage.getItem('casur_calidad_regla')};
     calGuardarTodas(calTodas().filter(x => x.id !== 'vieja')); return r; });
   ok('Fichas guardadas antes: se recalifican por parámetro y quedan «sin confirmar»', mg.ok === 3 && mg.tot === 4 && mg.res === 'Regular' && mg.sin === true && mg.flag === '2', JSON.stringify(mg));
+  // Revisión: espacios y negativos, parámetros de la versión anterior, fichas de herbicida anteriores, sincronización de parámetros
+  const rv = await p.evaluate(async () => {
+    const r = {}, orig = window.nubeRpc, d = n => { const x = new Date(); x.setDate(x.getDate() - n); return fechaLocalTxt(x); };
+    r.esp = calNum(' ') === null && calNum(' 2,5 ') === 2.5 && calMalNum(' ') === true;
+    r.neg = calCumple({tipo: 'num', max: 10}, '-5') === null && calCumple({tipo: 'num', max: 10}, '5') === true;
+    // Migración: los parámetros que ajustó un técnico en la versión anterior se descartan; las fichas de herbicida viejas conservan 30 días y la caña de 1 surco
+    const a0 = calTodas(), hv = {id: 'herb-vieja', fmt: 'herbicida', cod: '1301', fecha: d(12), cab: {}, est: {est: [{v: {g: '10', cana: '20'}}]}, seg: {}};
+    localStorage.setItem(CAL_PAR_KEY, JSON.stringify({herbicida: {efecMin: 50}})); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta');
+    calGuardarTodas(a0.concat([hv])); localStorage.removeItem('casur_calidad_regla'); calMigrarRegla();
+    const h = calTodas().find(x => x.id === 'herb-vieja'), cana = fichaRes(h).ind.find(x => x.t === 'Caña por metro lineal');
+    r.mig = {clave: localStorage.getItem(CAL_PAR_KEY), viejo: h.herbViejo, segs: fichaSegs(h).map(x => x.s.k).join(','), cana: cana && cana.val, no: fichaSegs(Object.assign({}, h, {cab: {asulox: 'No'}})).map(x => x.s.k).join(',')};
+    calGuardarTodas(a0);
+    // Grupos por labor: 1.ª y 2.ª despoblación por separado · seguimientos del informe: la 2.ª despoblación aunque la 1.ª quede fuera del período
+    const d1 = {fmt: 'despob', id: 'd1', cod: '1301', fecha: d(130), cab: {nEval: '1.ª · 20 días', fCorte: d(152)}, pct: 100, res: 'Bueno'}, d2 = {fmt: 'despob', id: 'd2', cod: '1302', fecha: d(3), cab: {nEval: '2.ª · 150–160 días', fCorte: d(155)}, pct: 50, res: 'Malo'};
+    r.grupos = calGrupos([d1, d2], calClaveLabor, calNom).map(g => g.nom + ':' + g.n).sort().join(',');
+    const fil0 = Object.assign({}, calFil); calFil.dias = 90; calFil.labor = ''; calGuardarTodas(a0.concat([d1]));
+    r.porHacer = calSegsPorHacerDe(calFiltradas()).filter(x => x.x.s.k === 'desp2').map(x => x.x.estado).join(',');
+    calGuardarTodas(a0); Object.assign(calFil, fil0);
+    const calp0 = localStorage.getItem(CALP_KEY); localStorage.setItem(CALP_KEY, '1'); // un técnico con el módulo, sin ser administrador
+    try {
+      // Un teléfono que dejó de ser administrador con parámetros sin subir: baja los confirmados después
+      localStorage.setItem(CAL_PAR_META, JSON.stringify({t: '2026-03-01T00:00:00Z', por: 'admin', pend: true}));
+      window.nubeRpc = async fn => fn === 'calidad_param_leer' ? {param: {siembra: {yemasMin: 14}}, t: '2026-04-01T00:00:00Z'} : null;
+      await calParNube(true); r.noAdm = {y: calPar('siembra').yemasMin, pend: calParMeta().pend, t: calParMeta().t};
+      // Administrador: en internet hay otros más nuevos → no se pisan, se bajan esos
+      localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); localStorage.setItem(CLAVE_PANEL, 'x');
+      calParGuardar({siembra: {yemasMin: 11}}, new Date().toISOString(), true); const llam = [];
+      window.nubeRpc = async (fn, a) => { llam.push(fn + ':' + (a && a.p_base)); if (fn === 'admin_calidad_param') throw new Error('hay parámetros más nuevos'); return fn === 'calidad_param_leer' ? {param: {siembra: {yemasMin: 16}}, t: '2026-05-01T00:00:00Z'} : null; };
+      await calParNube(true); r.nueva = {y: calPar('siembra').yemasMin, pend: calParMeta().pend, t: calParMeta().t, llam: llam.join(',')};
+      // Falta el script v11 (el mensaje menciona p_clave: no es «clave incorrecta»)
+      calParGuardar({siembra: {yemasMin: 12}}, new Date().toISOString(), true);
+      window.nubeRpc = async () => { throw new Error('Could not find the function public.admin_calidad_param(p_base, p_clave, p_param) in the schema cache'); };
+      r.v11 = await calParSubir();
+      // Se guarda otro cambio mientras sube el primero: se sube también, con el primero como base
+      const sub = []; window.nubeRpc = async (fn, a) => { sub.push(a.p_base + '>' + a.p_param.siembra.yemasMin); if (sub.length === 1) { calParGuardar({siembra: {yemasMin: 13}}, new Date().toISOString(), true); return 's1'; } return 's2'; };
+      r.doble = {res: await calParSubir(), sub: sub.join(','), t: calParMeta().t, pend: calParMeta().pend, y: calPar('siembra').yemasMin};
+    } finally { window.nubeRpc = orig; localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem(CLAVE_PANEL);
+      if (calp0 === null) localStorage.removeItem(CALP_KEY); else localStorage.setItem(CALP_KEY, calp0); }
+    return r; });
+  ok('Revisión: un espacio no es 0 y un negativo no cuenta en las listas', rv.esp && rv.neg, JSON.stringify(rv));
+  ok('Revisión: parámetros de un técnico (versión anterior) se descartan; herbicida anterior conserva 30 días y caña de 1 surco', rv.mig.clave === null && rv.mig.viejo === true && rv.mig.segs === 's10,s30' && rv.mig.cana === 20 && rv.mig.no === 's10', JSON.stringify(rv.mig));
+  ok('Revisión: 1.ª y 2.ª despoblación por separado; la 2.ª sale en el informe aunque la 1.ª quede fuera del período', rv.grupos === 'Despoblación · 1.ª:1,Despoblación · 2.ª:1' && rv.porHacer === 'toca', JSON.stringify({g: rv.grupos, p: rv.porHacer}));
+  ok('Revisión: sincronización de parámetros (dejó de ser admin, más nuevos en internet, falta v11, guardado durante la subida)', rv.noAdm.y === 14 && rv.noAdm.pend === false && rv.noAdm.t === '2026-04-01T00:00:00Z'
+    && rv.nueva.y === 16 && rv.nueva.pend === false && rv.nueva.t === '2026-05-01T00:00:00Z' && /admin_calidad_param:2026-04-01T00:00:00Z/.test(rv.nueva.llam) && rv.v11 === 'v11'
+    && rv.doble.res === 'ok' && rv.doble.sub === '2026-05-01T00:00:00Z>12,s1>13' && rv.doble.t === 's2' && rv.doble.pend === false && rv.doble.y === 13, JSON.stringify({a: rv.noAdm, n: rv.nueva, v: rv.v11, d: rv.doble}));
   // Excel: reporte y datos base
   const xl = await p.evaluate(id => { const es = calTodas(), e = es.find(x => x.id === id), g = calInformeGeneral(es), u = calInformeEval(e), b = calHojaBase(es), txt = h => h.filas.map(f => f.c.map(c => c && c.v !== undefined ? c.v : '').join(' ')).join('\n');
     return {hojas: [g.nombre, u.nombre, b.nombre].join('|'), general: /Resumen por labor/.test(txt(g)) && /Evaluaciones del período/.test(txt(g)), una: /Estaciones/.test(txt(u)) && /Germinación a 30/.test(txt(u)), base: b.filas.length, cols: b.cols.length, filtro: !!b.filtro}; }, fs1.id);
