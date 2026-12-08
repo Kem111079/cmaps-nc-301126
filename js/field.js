@@ -1551,7 +1551,7 @@ async function iniciar() {
     pintarGpsBtn(); pintarLista(); actualizarRed(); pintarInsignia(); pintarRegistros();
     $('btnPanorama').addEventListener('click', alternarPanorama);
     $('loader').hidden = true; map.invalidateSize();
-    await cargarVisitas(); await cargarVuelos(); await recuperarBorrador(); pedirPersistencia();
+    await cargarVisitas(); await cargarVuelos(); await recuperarBorrador(); if (typeof calAlAbrir === 'function') calAlAbrir().catch(() => {}); pedirPersistencia();
     const lote = new URLSearchParams(location.search).get('lote'), conEnlace = lote && LOTES[codKey(lote)];
     if (conEnlace) seleccionarLote(lote, {zoom: true});
     // Tras aplicar una actualización: vuelve a la pestaña (o al lote) donde estaba y confirma la versión.
@@ -1641,6 +1641,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Calidad: lo anotado no se pierde', 'Cada evaluación de Calidad se guarda sola mientras escribe, también en una copia de seguridad del teléfono: si la app se cierra o el teléfono se apaga, al abrirla aparece «Continuar». Puede tener una evaluación en curso por lote. Lo que se elimina o se descarta queda 30 días en la Papelera de Calidad (Calidad → Historial) y casi todo se puede deshacer en el momento. Fuera del lote puede corregir los resultados ya anotados (estaciones, puntos y muestras), pero no sus coordenadas; cada corrección queda registrada con quién, cuándo, dónde y qué cambió. El nombre del fiscal de calidad se escribe en cada evaluación.'],
   ['Herbicida: productos a la medida', 'En la ficha de herbicida, el paso Dosis ahora es una lista de productos: anote cada producto que se aplicó con su nombre, dosis y unidad. La app sugiere los nombres de uso común, pero puede escribir cualquier otro, cambiarlo, quitarlo o agregar más. Y en Calidad → Resumen está el Manual de uso, con imágenes y ejemplos.'],
   ['Calidad: calificación por parámetro', 'Cada ficha de calidad se califica ahora como piden los instructivos: cada resultado se compara con su parámetro (cumple o no cumple) y la nota es el % de parámetros que cumplen. Los parámetros los confirma el administrador y llegan solos a todos los teléfonos; mientras tanto se marcan «sin confirmar». El herbicida pide la revisión de 30 días solo con asulox, y la 2.ª despoblación aparece en Pendientes.'],
   ['Leyenda en una sola fila', 'Las capas rápidas de la leyenda ahora van en una sola fila: Zona, TCH y, como iconos, Renovación (flecha circular) y Programa de cosecha (calendario). El icono de capas, al final, abre la lista completa.'],

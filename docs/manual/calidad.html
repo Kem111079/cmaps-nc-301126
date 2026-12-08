@@ -167,7 +167,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <h1>Control de Calidad agrícola</h1>
     <p class="sub">Cómo evaluar en campo cada labor del cultivo de caña con el teléfono, cómo se califica, cuándo volver al lote y cómo sacar los reportes. Con imágenes de la app y ejemplos resueltos paso a paso.</p>
     <div class="datos">
-      <span><b>Versión de la app</b>V041226Q</span>
+      <span><b>Versión de la app</b>V041226R</span>
       <span><b>Fecha</b>Diciembre de 2026</span>
       <span><b>Dirigido a</b>Técnicos, fiscales de calidad, supervisores y administrador</span>
     </div>
@@ -197,9 +197,10 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li><a href="#seguimientos"><span class="n">10</span><span class="t">Seguimientos</span><span class="pag" data-sec="seguimientos"></span></a></li>
     <li><a href="#pestana"><span class="n">11</span><span class="t">Pestaña Calidad</span><span class="pag" data-sec="pestana"></span></a></li>
     <li><a href="#detalle"><span class="n">12</span><span class="t">Detalle de una evaluación</span><span class="pag" data-sec="detalle"></span></a></li>
-    <li><a href="#parametros"><span class="n">13</span><span class="t">Parámetros de calidad</span><span class="pag" data-sec="parametros"></span></a></li>
-    <li><a href="#reportes"><span class="n">14</span><span class="t">Reportes: Excel, fotos y capa Calidad</span><span class="pag" data-sec="reportes"></span></a></li>
-    <li><a href="#preguntas"><span class="n">15</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
+    <li><a href="#proteccion"><span class="n">13</span><span class="t">Lo anotado no se pierde: en curso, papelera y correcciones</span><span class="pag" data-sec="proteccion"></span></a></li>
+    <li><a href="#parametros"><span class="n">14</span><span class="t">Parámetros de calidad</span><span class="pag" data-sec="parametros"></span></a></li>
+    <li><a href="#reportes"><span class="n">15</span><span class="t">Reportes: Excel, fotos y capa Calidad</span><span class="pag" data-sec="reportes"></span></a></li>
+    <li><a href="#preguntas"><span class="n">16</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
     <li><a href="#anexo"><span class="n">A</span><span class="t">Anexo: parámetros de partida</span><span class="pag" data-sec="anexo"></span></a></li>
   </ol>
 </nav>
@@ -259,7 +260,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
         <li>Toque la labor. <b>Cosecha</b> pide elegir corte manual o mecánico; <b>Otras labores</b>, entre madurante, preparación de suelo y control de malezas.</li>
         <li>Se abre el formulario por pasos en la pestaña Calidad (capítulo 3).</li>
       </ol>
-      <p>Más abajo, la misma hoja lista los seguimientos que tocan en ese lote y sus últimas 8 evaluaciones. Si hay una evaluación sin terminar aparece <span class="ui">En curso</span> con el botón <span class="ui">Continuar</span>: hay que terminarla o descartarla antes de empezar otra.</p>
+      <p>Más abajo, la misma hoja lista los seguimientos que tocan en ese lote y sus últimas 8 evaluaciones. Si el lote tiene una evaluación sin terminar aparece <span class="ui">En curso</span> con <span class="ui">Continuar</span>: cada lote tiene como mucho una en curso, así que hay que terminarla o descartarla antes de empezar otra en ese lote. En otros lotes se puede empezar sin problema (capítulo 13).</p>
     </div>
     <figure><img src="img/01_tarjeta_lote.jpg" alt="Tarjeta del lote 1301 con la tira Calidad: 2 seguimientos por anotar, en el lote"><figcaption>Tarjeta del lote con la tira Calidad («En el lote», 2 seguimientos por anotar).</figcaption></figure>
   </div>
@@ -282,7 +283,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     </div>
     <figure><img src="img/02_hoja_lote.jpg" alt="Hoja Calidad del lote 1301 con las ocho labores, los seguimientos del lote y sus evaluaciones"><figcaption>Hoja Calidad del lote: estado del GPS, labores, seguimientos que tocan y evaluaciones del lote.</figcaption></figure>
   </div>
-  <p>Mientras el formulario está abierto la app vuelve a comprobar la ubicación con cada lectura. Si el técnico sale del lote, no puede anotar una estación nueva hasta volver; lo ya anotado se conserva. Con el teléfono quieto en una estación, la app pide una lectura nueva cada pocos segundos para que la cerca no se cierre sola.</p>
+  <p>Mientras el formulario está abierto la app vuelve a comprobar la ubicación con cada lectura. Si el técnico sale del lote, no puede anotar una estación nueva hasta volver; lo ya anotado se conserva y se puede corregir desde cualquier lugar, sin que cambien sus coordenadas (capítulo 13). Con el teléfono quieto en una estación, la app pide una lectura nueva cada pocos segundos para que la cerca no se cierre sola.</p>
   <div class="nota aviso"><b class="t">Evaluaciones de prueba del administrador</b>El administrador puede abrir el formulario fuera del lote para probar. Esas evaluaciones quedan marcadas «fuera del lote», también en el Excel, y el formulario muestra la etiqueta <span class="ui">Prueba</span>.</div>
 </section>
 
@@ -296,7 +297,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <figure><img src="img/06_siembra_cierre.jpg" alt="Cierre de la ficha de siembra con el resultado Regular 75 %"><figcaption>Cierre: resultado por parámetro, observaciones y fotos.</figcaption></figure>
   </div>
   <h3>Los pasos</h3>
-  <p><b>Datos.</b> Fecha (no puede ser futura), fiscal de calidad o evaluador y el responsable de la labor, es decir, quién hizo el trabajo. El nombre de esa casilla cambia según el formato:</p>
+  <p><b>Datos.</b> Fecha (no puede ser futura), fiscal de calidad o evaluador y el responsable de la labor, es decir, quién hizo el trabajo. La casilla <span class="ui">Fiscal de calidad</span> empieza vacía, con el ejemplo «Nombre Fiscal Calidad» en gris: escriba el nombre de quien evalúa en cada evaluación (no se toma el nombre del teléfono). Es obligatoria: sin ella la app no guarda y lleva de vuelta a este paso. El nombre de la casilla del responsable cambia según el formato:</p>
   <div class="tabla"><table>
     <thead><tr><th>Ficha</th><th>Casilla del responsable</th></tr></thead>
     <tbody>
@@ -310,10 +311,10 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <p>La app sugiere los nombres que ya se usaron. Si se guarda sin el responsable, la app pregunta antes, porque esa evaluación queda como «Sin dato» en el resumen por responsable. Debajo van los datos del encabezado del formato (tipo de suelo, tipo de riego, lote de origen de la semilla…). Una nota azul recuerda cómo se mide según el instructivo.</p>
   <p><b>Medición.</b> Según la ficha: estaciones, muestras o secciones de revisión. Las estaciones se anotan una a la vez; los botones de abajo pasan a la siguiente o vuelven a la anterior. Cada estación guarda la ubicación del GPS al anotarse.</p>
   <p><b>Cierre.</b> Muestra el resultado calculado, las observaciones, <span class="ui">Resultados informados a</span> (a quién se le dieron a conocer los resultados, en lugar de la firma del formato) y hasta dos fotos. Se guarda con <span class="ui">Terminar y guardar</span> (en un seguimiento, <span class="ui">Guardar seguimiento</span>).</p>
-  <div class="nota consejo"><b class="t">El borrador se guarda solo</b>Todo lo que se anota queda en el teléfono mientras se trabaja, también al cambiar de app o apagar la pantalla. Si se cierra la app, la evaluación queda <span class="ui">En curso</span> y se retoma con <span class="ui">Continuar</span>. Solo puede haber una evaluación en curso a la vez.</div>
+  <div class="nota consejo"><b class="t">Lo anotado se guarda solo</b>Todo lo que se anota queda en el teléfono mientras se trabaja, también al cambiar de app o apagar la pantalla, y además en una copia de seguridad. Si la app se cierra, la evaluación queda <span class="ui">En curso</span> y se retoma con <span class="ui">Continuar</span>. Puede haber una evaluación en curso por lote. Todo esto se explica en el capítulo 13.</div>
   <ul>
     <li><b>Menos estaciones de las que pide el instructivo.</b> Al terminar, la app avisa, por ejemplo «¿Guardar con 3 de 10 estaciones?». Se puede guardar así o seguir midiendo.</li>
-    <li><b>Descartar.</b> El enlace al final del Cierre borra lo anotado en la evaluación en curso, después de confirmar. Al descartar una corrección, la evaluación queda como estaba guardada.</li>
+    <li><b>Descartar.</b> El enlace al final del Cierre quita la evaluación en curso, después de confirmar. Si tenía algo anotado, queda 30 días en la Papelera de Calidad y el aviso trae <span class="ui">Deshacer</span>. Al descartar una corrección, la evaluación queda como estaba guardada.</li>
   </ul>
   <h3>Cómo se califica</h3>
   <p>Cada ficha calcula sus <b>indicadores</b> (están en la tabla de cada capítulo). Cada indicador que tiene parámetro compara su resultado total con él y queda <b>Cumple</b> o <b>No cumple</b>. El resultado de la evaluación es el porcentaje de parámetros que cumplen:</p>
@@ -468,9 +469,9 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <h3>Productos y dosis por hectárea</h3>
   <p>En el paso <span class="ui">Dosis</span> se anota cada producto que se aplicó, con su dosis y su unidad. No hay una lista fija: en campo se usan distintos productos según el programa, así que el nombre se escribe libre y se puede cambiar en cualquier momento.</p>
   <ol class="pasos">
-    <li>En <span class="ui">Producto 1</span> escriba el nombre. Al escribir aparecen sugerencias: los productos de uso común y los que ya se usaron en ese teléfono. Puede elegir una o escribir cualquier otro nombre.</li>
+    <li>En <span class="ui">Producto 1</span> escriba el nombre. Al escribir aparecen sugerencias: la lista de productos de la tabla de abajo, con su nombre completo, y los que ya se escribieron en ese teléfono. Puede elegir uno o escribir cualquier otro nombre.</li>
     <li>Anote la <b>dosis</b> por hectárea. La <b>unidad</b> se propone según la formulación: los gránulos y polvos (WG, WP, SG…) en <b>kg/ha</b> y los líquidos (EC, SC, SL…) en <b>L/ha</b>. Si no es la correcta, elija otra: L/ha, kg/ha, mL/ha o g/ha. La unidad elegida a mano ya no cambia aunque se corrija el nombre.</li>
-    <li>Toque <span class="ui">Agregar producto</span> para el siguiente. El botón de la papelera quita un producto (pregunta antes si tiene datos).</li>
+    <li>Toque <span class="ui">Agregar producto</span> para el siguiente. El botón de la papelera quita un producto (pregunta antes si tiene datos, y el aviso trae <span class="ui">Deshacer</span>).</li>
   </ol>
   <div class="figs">
     <figure><img src="img/09_herbicida_dosis_vacia.jpg" alt="Paso Dosis con un producto vacío y el botón Agregar producto"><figcaption>Dosis al empezar: una fila para el primer producto.</figcaption></figure>
@@ -487,7 +488,8 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li>El paso Dosis queda completo (✓) cuando al menos un producto tiene nombre y dosis.</li>
     <li>Un producto con dosis pero sin nombre no se guarda: la app avisa y regresa al paso Dosis. Las filas vacías se quitan solas al guardar.</li>
     <li>Un producto <b>Asulox</b> con dosis pide el seguimiento a 30 días, igual que responder «Sí» a <span class="ui">¿Se aplicó asulox?</span>.</li>
-    <li>Las fichas guardadas antes de esta versión tenían casillas fijas (Pentamin, Disawett, Ametrina, Terbutrina, 2,4-D, Diurón, Pendimetalina, Asulox y otros). Se siguen leyendo igual; al corregir una, sus dosis pasan a la lista de productos.</li>
+    <li>Las fichas guardadas antes de la versión V041226Q tenían casillas fijas (Pentamin, Disawett, Ametrina, Terbutrina, 2,4-D, Diurón, Pendimetalina, Asulox y otros). Se siguen leyendo igual; al corregir una, sus dosis pasan a la lista de productos. Esos nombres cortos ya no se sugieren, porque la lista de arriba los trae con el nombre completo.</li>
+    <li><span class="ui">Todo «Bueno»</span> en la mezcla y <span class="ui">Todo «Sí»</span> en la protección solo llenan lo que está vacío: si ya marcó un paso «Malo» o un equipo «No», se deja como estaba.</li>
   </ul>
   <h3>Estaciones</h3>
   <div class="con-fig">
@@ -591,7 +593,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <div>
       <p><b>Cómo se mide.</b> 4 muestras al azar de 100 m de surco por hectárea, empezando en la cabecera. En cada muestra se suman los metros de los espacios vacíos de 1 m o más.</p>
       <p><b>Datos.</b> Cuál evaluación es (la 1.ª, a los 20 días del corte ± 3, o la 2.ª, entre 150 y 160 días), la fecha del último corte o de la siembra, el área y el tipo de suelo. La fecha y el área se toman del lote; corríjalas si no son las del campo.</p>
-      <p><b>Muestras.</b> Se anotan rápido: escriba los metros vacíos de la muestra y toque <span class="ui">Agregar</span> (0 si no hay ninguno). Cada muestra queda como un recuadro numerado; tóquelo para quitarla. La app sugiere 4 muestras por hectárea, con tope de 100. No acepta valores entre 0 y 1 m (solo se suman los vacíos de 1 m o más) ni más metros vacíos que el largo de la muestra.</p>
+      <p><b>Muestras.</b> Se anotan rápido: escriba los metros vacíos de la muestra y toque <span class="ui">Agregar</span> (0 si no hay ninguno). Cada muestra queda como un recuadro numerado; tóquelo para corregir su valor o quitarla (con <span class="ui">Deshacer</span>). Si escribe una muestra y no toca <span class="ui">Agregar</span>, queda guardada igual: al terminar, la app pregunta si la agrega. La app sugiere 4 muestras por hectárea, con tope de 100. No acepta valores entre 0 y 1 m (solo se suman los vacíos de 1 m o más) ni más metros vacíos que el largo de la muestra.</p>
     </div>
     <figure><img src="img/16_despob_muestras.jpg" alt="Muestras de despoblación anotadas como recuadros numerados"><figcaption>Muestras rápidas: 7 de 44 sugeridas para un lote de 10.9 ha.</figcaption></figure>
   </div>
@@ -628,7 +630,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <p class="lead">Estas labores no tienen formato de campo de CASUR. Se evalúan con una lista corta de variables y metas fijas, en puntos de muestreo de 10 m de surco repartidos en el lote. Se sugieren 5 puntos; si se guarda con menos, la app pregunta antes.</p>
   <div class="con-fig">
     <div>
-      <p>El formulario tiene tres pasos: <b>Datos</b>, <b>Puntos</b> y <b>Cierre</b>. Las variables marcadas «una vez» valen para todo el lote y se anotan en Datos, bajo «Datos de toda la evaluación». En Puntos se anotan las demás en cada punto y se toca <span class="ui">Guardar punto 1</span>, <span class="ui">2</span>… Cada punto queda con su ubicación.</p>
+      <p>El formulario tiene tres pasos: <b>Datos</b>, <b>Puntos</b> y <b>Cierre</b>. Las variables marcadas «una vez» valen para todo el lote y se anotan en Datos, bajo «Datos de toda la evaluación». En Puntos se anotan las demás en cada punto y se toca <span class="ui">Guardar punto 1</span>, <span class="ui">2</span>… Cada punto queda con su ubicación. Un punto guardado se corrige con el lápiz de su fila, en cualquier lugar; su ubicación no cambia.</p>
       <p>El resultado es el <b>porcentaje de mediciones que cumplen su meta</b>, con la misma escala Bueno, Regular y Malo.</p>
       <h3>Cosecha</h3>
       <p>Al tocar Cosecha se elige <span class="ui">Corte manual</span> o <span class="ui">Corte mecánico</span>.</p>
@@ -733,19 +735,19 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <div class="cap-cab"><span class="cap-num">11</span><div><small>Todo lo registrado</small><h2>Pestaña Calidad</h2></div></div>
   <p class="lead">La pestaña Calidad reúne todo lo registrado en el teléfono, en tres vistas: Pendientes, Historial y Resumen. Arriba, el recuadro de ubicación: si el GPS reconoce que usted está en un lote dice «Está en el lote …» con el botón <span class="ui">Evaluar aquí</span>; si no, ofrece <span class="ui">Ir al mapa</span>.</p>
   <div class="figs">
-    <figure><img src="img/07_pendientes.jpg" alt="Vista Pendientes con una evaluación en curso y los seguimientos que tocan"><figcaption>Pendientes: la evaluación en curso y los seguimientos.</figcaption></figure>
+    <figure><img src="img/07_pendientes.jpg" alt="Vista Pendientes con dos evaluaciones en curso, en los lotes 1301 y 224, y los seguimientos que tocan"><figcaption>Pendientes: las evaluaciones en curso (una por lote) y los seguimientos.</figcaption></figure>
     <figure><img src="img/20_historial.jpg" alt="Historial con filtros de labor y período y la lista de evaluaciones con su porcentaje"><figcaption>Historial: cada evaluación con su % y el color del resultado.</figcaption></figure>
     <figure><img src="img/21_resumen.jpg" alt="Resumen con 9 evaluaciones, 82 % de cumplimiento, 5 buenas y 2 malas, y barras por labor"><figcaption>Resumen: cifras del período y cumplimiento por labor.</figcaption></figure>
   </div>
   <h3>Pendientes</h3>
   <ul>
-    <li><b>En curso:</b> la evaluación sin terminar, con <span class="ui">Continuar</span> y <span class="ui">Descartar</span>.</li>
+    <li><b>En curso:</b> las evaluaciones sin terminar (una por lote), la más reciente arriba, cada una con su avance, hace cuánto se tocó, <span class="ui">Continuar</span> y <span class="ui">Descartar</span>.</li>
     <li><b>Seguimientos que tocan:</b> germinación, calicatas, efectividad del herbicida y 2.ª evaluación de despoblación, por fecha.</li>
     <li><b>Aviso de exportación:</b> cuántas evaluaciones no se han sacado del teléfono, con el enlace <span class="ui">Exportar Excel y fotos</span>.</li>
   </ul>
   <p>Si no hay nada, dice «Nada pendiente». Con el teléfono sin evaluaciones explica en tres pasos cómo se evalúa y ofrece este manual.</p>
   <h3>Historial</h3>
-  <p>La lista de evaluaciones, la más reciente arriba. Cada fila muestra el porcentaje con el color del resultado (verde Bueno, amarillo Regular, rojo Malo), la labor, el lote, la fecha y el responsable. Las hechas por el administrador fuera del lote dicen «fuera del lote». Al tocar una fila se abre su detalle. Arriba hay dos filtros, <b>Labor</b> y <b>Período</b> (30 o 90 días, último año o todo); los botones de exportación sacan lo que muestra el filtro.</p>
+  <p>La lista de evaluaciones, la más reciente arriba. Cada fila muestra el porcentaje con el color del resultado (verde Bueno, amarillo Regular, rojo Malo), la labor, el lote, la fecha y el responsable. Las hechas por el administrador fuera del lote dicen «fuera del lote». Al tocar una fila se abre su detalle. Arriba hay dos filtros, <b>Labor</b> y <b>Período</b> (30 o 90 días, último año o todo); los botones de exportación sacan lo que muestra el filtro. Al final está la <span class="ui">Papelera de Calidad</span> cuando tiene algo (capítulo 13).</p>
   <div class="con-fig">
     <div>
       <h3>Resumen</h3>
@@ -773,6 +775,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li><b>Seguimientos:</b> cada uno con su fecha; se toca para anotarlo o corregirlo.</li>
     <li><b>Lo anotado:</b> los datos del encabezado (en herbicida, la tabla de productos y dosis) y la tabla de cada estación, con las mediciones fuera de parámetro marcadas. Después, lo anotado en cada seguimiento.</li>
     <li><b>Observaciones y fotos.</b></li>
+    <li><b>Registro de correcciones:</b> si la evaluación se corrigió, cada corrección con su fecha y hora, quién la hizo, dónde estaba y cada dato que cambió (capítulo 13).</li>
   </ol>
   <div class="con-fig">
     <div>
@@ -780,10 +783,10 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <ul>
         <li><span class="ui">Ver lote</span>: cierra el detalle y muestra el lote en el mapa.</li>
         <li><span class="ui">Excel</span>: descarga el Excel de esa evaluación sola.</li>
-        <li><span class="ui">Corregir</span>: abre la evaluación en el formulario por pasos para cambiar lo anotado; se guarda con <span class="ui">Terminar y guardar</span>. Si se descarta la corrección, la evaluación queda como estaba.</li>
-        <li><span class="ui">Eliminar</span>: borra la evaluación del teléfono con sus seguimientos y fotos, después de confirmar.</li>
+        <li><span class="ui">Corregir</span>: abre la evaluación en el formulario por pasos para cambiar lo anotado, en cualquier lugar; se guarda con <span class="ui">Terminar y guardar</span> y queda en el registro de correcciones. Si se descarta la corrección, la evaluación queda como estaba.</li>
+        <li><span class="ui">Eliminar</span>: quita la evaluación del historial, con sus seguimientos y fotos, después de confirmar.</li>
       </ul>
-      <div class="nota aviso"><b class="t">Eliminar no se puede deshacer</b>Si la evaluación le hace falta, descargue antes su Excel.</div>
+      <div class="nota consejo"><b class="t">Eliminar se puede deshacer</b>La evaluación eliminada queda 30 días en la Papelera de Calidad, con sus fotos, y el aviso trae <span class="ui">Deshacer</span>. Pasado ese plazo se borra sola.</div>
       <p>Una evaluación hecha por el administrador fuera del lote muestra el aviso «Hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación».</p>
     </div>
     <figure><img src="img/28_detalle_botones.jpg" alt="Final del detalle con los botones Ver lote, Excel, Corregir y Eliminar"><figcaption>Al final del detalle: Ver lote, Excel, Corregir y Eliminar.</figcaption></figure>
@@ -791,8 +794,90 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
 </section>
 
 <!-- 13 -->
+<section class="cap" id="proteccion">
+  <div class="cap-cab"><span class="cap-num">13</span><div><small>Seguridad de los datos</small><h2>Lo anotado no se pierde: en curso, papelera y correcciones</h2></div></div>
+  <p class="lead">El trabajo de campo no se repite: si la app se cierra, el teléfono se apaga o alguien se equivoca, lo anotado se recupera. Y un error que se nota ya fuera del lote se corrige ahí mismo, sin tocar las coordenadas que se tomaron en el campo.</p>
+  <div class="figs">
+    <figure><img src="img/31_en_curso.jpg" alt="Hoja Calidad del lote 1301 con su evaluación en curso, Continuar y Descartar"><figcaption>Hoja del lote: su evaluación en curso, con Continuar o Descartar.</figcaption></figure>
+    <figure><img src="img/32_aviso_continuar.jpg" alt="Al abrir la app, aviso con el botón Continuar"><figcaption>Al abrir la app: «Tiene una evaluación de Calidad sin terminar».</figcaption></figure>
+    <figure><img src="img/36_papelera.jpg" alt="Papelera de Calidad con una evaluación eliminada y una versión anterior, cada una con Restaurar"><figcaption>Papelera de Calidad: 30 días para restaurar.</figcaption></figure>
+  </div>
+  <h3>Evaluaciones en curso, una por lote</h3>
+  <ul>
+    <li>Cada evaluación se guarda sola mientras se escribe, al cambiar de paso y al salir de la app. No hay botón de «guardar borrador».</li>
+    <li>Puede dejar una evaluación a medias (la flecha de arriba a la izquierda) y empezar otra <b>en otro lote</b>. Cada lote tiene como mucho una en curso: nueva, corrección o seguimiento. Si intenta empezar otra en un lote que ya tiene una, la app abre la que está en curso.</li>
+    <li>Todas aparecen en <span class="ui">Calidad → Pendientes → En curso</span>, y la de cada lote en su hoja de Calidad, con <span class="ui">Continuar</span> y <span class="ui">Descartar</span>.</li>
+  </ul>
+  <h3>Copia de seguridad y aviso al abrir</h3>
+  <p>Además de guardarse en el teléfono, cada evaluación en curso se copia en una segunda memoria de la app. Al abrir la app, si la copia es más nueva, manda la copia. Si hay evaluaciones sin terminar, un aviso lo dice con el botón <span class="ui">Continuar</span>. Ese aviso espera a que se cierre cualquier otro aviso de inicio (por ejemplo «App actualizada»), para no taparlo.</p>
+  <div class="nota aviso"><b class="t">Franja roja: «El teléfono no tiene espacio…»</b>Si la memoria del teléfono se llena, la app no lo calla: muestra una franja roja fija arriba del formulario. Lo anotado sigue en la copia de seguridad y se recupera al abrir. Libere espacio antes de seguir: vacíe la papelera de Calidad o borre registros viejos de la Bitácora (exporte antes lo que necesite). Mientras falte espacio, una evaluación o una corrección que no cabe (o cuya versión anterior no cabe en la papelera) no se guarda: sigue en curso, con un aviso, y no se pierde nada. Y como lo quitado ya no cabe en la papelera, <span class="ui">Eliminar</span>, <span class="ui">Descartar</span> y <span class="ui">Quitar este seguimiento de la evaluación</span> ofrecen hacerlo definitivamente (eso sí libera espacio).</div>
+  <ul>
+    <li><b>Muestras sin «Agregar».</b> En despoblación, la muestra que se escribe y no se agrega queda guardada. Al terminar, la app pregunta si la agrega (dentro del lote); fuera del lote avisa que no entra, porque quedaría sin ubicación.</li>
+    <li><b>Muestras corregidas sin «Guardar».</b> Si toca una muestra, escribe el valor nuevo y no toca <span class="ui">Guardar</span>, al terminar la app pregunta si guarda la corrección.</li>
+    <li><b>Calculadoras de riego.</b> Las lecturas del vertedero y del área regada quedan guardadas por estación aunque se cierre la calculadora sin tocar <span class="ui">Usar</span>. <span class="ui">Usar</span> respeta la cerca: fuera del lote no empieza una estación nueva, y dentro la ubica.</li>
+    <li><b>Dos ventanas de la app.</b> Si la app está abierta dos veces (la instalada y una pestaña del navegador), las evaluaciones en curso de una no borran las de la otra.</li>
+    <li><b>Cerca cerrada.</b> Si escribe en una estación nueva estando fuera del lote, la app avisa (no borra en silencio lo escrito).</li>
+    <li><b>Todo «Bueno».</b> Los botones <span class="ui">Todo «Bueno»</span> y <span class="ui">Todo «Sí»</span> solo llenan lo vacío; lo marcado con otra respuesta se deja como estaba.</li>
+  </ul>
+  <h3>Deshacer</h3>
+  <p>El aviso de abajo trae <span class="ui">Deshacer</span> por unos segundos después de: quitar un punto, una muestra o un producto; borrar los datos de una estación; usar Todo «Bueno»; descartar una evaluación en curso; eliminar una evaluación; quitar un seguimiento. Deshacer devuelve solo lo que se quitó o se borró, a su lugar: lo que se escribió después se conserva.</p>
+  <h3>Papelera de Calidad</h3>
+  <p>Está al final del <span class="ui">Historial</span> cuando tiene algo. Guarda 30 días, con sus fotos:</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Qué llega</th><th>Cuándo</th><th>Al restaurar</th></tr></thead>
+    <tbody>
+      <tr><td>Evaluación eliminada</td><td>Eliminar en el detalle</td><td>Vuelve al historial. Si ya volvió otra versión suya, se cambian: esa pasa a la papelera</td></tr>
+      <tr><td>Evaluación en curso descartada</td><td>Descartar, si tenía algo anotado</td><td>Vuelve a En curso, si su lote no tiene otra en curso (y, si era una corrección, si su evaluación sigue en el historial)</td></tr>
+      <tr><td>Seguimiento quitado</td><td>Quitar este seguimiento</td><td>Vuelve a su evaluación (si ella sigue en el historial)</td></tr>
+      <tr><td>Versión anterior</td><td>Al guardar una corrección</td><td>La evaluación vuelve a esa versión, con los seguimientos de hoy; la de hoy pasa a la papelera y el registro lo anota. Si venía de corregir un seguimiento, vuelve solo ese seguimiento</td></tr>
+    </tbody>
+  </table></div>
+  <p>Cada elemento tiene <span class="ui">Restaurar</span> y <span class="ui">Borrar</span> (definitivo). <span class="ui">Vaciar la papelera</span> borra todo. Pasados 30 días cada elemento se borra solo, con las fotos que ya no usa ninguna evaluación.</p>
+  <h3>Corregir fuera del lote</h3>
+  <p>Las evaluaciones se hacen dentro del lote para que cada estación tenga sus coordenadas. Pero una equivocación se puede notar después, ya fuera. Por eso lo ya anotado se corrige en cualquier lugar; lo único que no se puede es cambiar las coordenadas. Las estaciones de fichas viejas, guardadas sin coordenadas, también se corrigen fuera del lote y siguen sin coordenadas.</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Qué</th><th>Dentro del lote</th><th>Fuera del lote</th></tr></thead>
+    <tbody>
+      <tr><td>Empezar una evaluación o un seguimiento</td><td>Sí</td><td>No (solo el administrador, como prueba)</td></tr>
+      <tr><td>Agregar una estación, un punto o una muestra</td><td>Sí, con su ubicación</td><td>No</td></tr>
+      <tr><td>Corregir una estación ya ubicada, un punto o una muestra</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Datos generales, cierre, productos y listas de revisión</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Borrar los datos de una estación</td><td>Sí: conserva su ubicación</td><td>Sí: conserva su ubicación</td></tr>
+      <tr><td>Coordenadas de una estación, punto o muestra</td><td>Se toman con la primera medición</td><td>Nunca cambian</td></tr>
+      <tr><td>Fotos</td><td>Con coordenadas</td><td>Sin coordenadas</td></tr>
+    </tbody>
+  </table></div>
+  <div class="figs">
+    <figure><img src="img/33_corregir_muestra.jpg" alt="Corrección de la muestra 1 de despoblación fuera del lote, con Guardar y Quitar"><figcaption>Despoblación: tocar la muestra para corregirla.</figcaption></figure>
+    <figure><img src="img/34_corregir_punto.jpg" alt="Corrección del punto 1 de cosecha con sus valores y el botón Listo"><figcaption>Cosecha: el lápiz del punto abre «Corregir el punto 1».</figcaption></figure>
+    <figure><img src="img/35_registro_correcciones.jpg" alt="Registro de correcciones en el detalle: fecha y hora, Jorge Suárez, fuera del lote a 110.3 km, Muestra 1: 4 → 2"><figcaption>Detalle: el registro dice quién, cuándo, dónde y qué cambió.</figcaption></figure>
+  </div>
+  <h3>Registro de correcciones</h3>
+  <p>Al guardar una corrección (de la evaluación o de un seguimiento) la app anota:</p>
+  <ul>
+    <li><b>Cuándo:</b> fecha y hora.</li>
+    <li><b>Quién:</b> el técnico del teléfono.</li>
+    <li><b>Dónde:</b> dentro del lote, en el borde o fuera (con la distancia), o si el GPS estaba apagado o sin señal.</li>
+    <li><b>Qué cambió:</b> cada dato, antes → después (por ejemplo «Estación 3 · Yemas: 150 → 120»). Si se quitó una muestra o un punto, cuál, con su valor, y la cantidad que queda. Cada muestra o punto se compara con el suyo aunque cambie de número, por ejemplo «Muestra 3 (ahora 2)».</li>
+  </ul>
+  <p>El registro se ve al final del detalle y sale en el Excel: en el Reporte, como tabla, y en los Datos base, una fila por corrección. La versión anterior queda en la papelera 30 días: si la corrección fue un error, se restaura, y la vuelta también queda en el registro.</p>
+  <div class="ejemplo">
+    <div class="ej-cab"><span class="eti">Ejemplo práctico</span> Una muestra mal digitada, corregida desde la oficina</div>
+    <div class="ej-cuerpo">
+      <p>En la despoblación del lote 1301 el fiscal anotó 4 m vacíos en la muestra 1, pero en su libreta dice 2 m. Ya está en la oficina, a 110 km del lote.</p>
+      <ol class="pasos">
+        <li>Historial → la evaluación → <span class="ui">Corregir</span>. La pastilla de arriba dice «A 110 km»: no se pueden agregar muestras nuevas.</li>
+        <li>En <span class="ui">Muestras</span> toque el recuadro 1, escriba 2 y toque <span class="ui">Guardar</span>. La ubicación de la muestra 1 no cambia.</li>
+        <li>En Cierre, <span class="ui">Terminar y guardar</span>.</li>
+      </ol>
+      <div class="res">Despoblación: 61 → 59 m vacíos de 1 200 m = <b>4.9 %</b> · Registro: «Muestra 1 · Metros vacíos en la muestra: 4 → 2», fuera del lote (a 110 km)</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 -->
 <section class="cap" id="parametros">
-  <div class="cap-cab"><span class="cap-num">13</span><div><small>Administrador</small><h2>Parámetros de calidad</h2></div></div>
+  <div class="cap-cab"><span class="cap-num">14</span><div><small>Administrador</small><h2>Parámetros de calidad</h2></div></div>
   <div class="con-fig">
     <div>
       <p class="lead">Los parámetros son los valores con los que se compara cada indicador: mínimos, máximos y tolerancias. Se abren en <span class="ui">Calidad → Resumen → Parámetros de calidad</span>, agrupados por ficha.</p>
@@ -825,9 +910,9 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para que los parámetros viajen entre teléfonos, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v11_calidad_param.sql</code>. Mientras no se ejecute, se guardan solo en el teléfono donde se confirmaron, y la app lo avisa.</div>
 </section>
 
-<!-- 14 -->
+<!-- 15 -->
 <section class="cap" id="reportes">
-  <div class="cap-cab"><span class="cap-num">14</span><div><small>Sacar los datos</small><h2>Reportes: Excel, fotos y capa Calidad</h2></div></div>
+  <div class="cap-cab"><span class="cap-num">15</span><div><small>Sacar los datos</small><h2>Reportes: Excel, fotos y capa Calidad</h2></div></div>
   <p class="lead">Las evaluaciones se guardan solo en el teléfono y no se suben a la nube. Los reportes son la forma de sacarlas, compartirlas y respaldarlas.</p>
   <h3>Informe en Excel</h3>
   <p>En Historial o en Resumen, toque <span class="ui">Informe en Excel</span>. Sale <code>calidad_agricola_&lt;fecha&gt;.xlsx</code> con las evaluaciones que muestra el filtro, en dos hojas:</p>
@@ -835,13 +920,13 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <thead><tr><th>Hoja</th><th>Contenido</th></tr></thead>
     <tbody>
       <tr><td><b>Reporte</b></td><td>Informe ejecutivo listo para imprimir: período y cifras principales; resumen por labor y por responsable; indicadores clave de cada ficha (promedio, parámetro y en cuántas evaluaciones cumplió, por ejemplo «4 de 5»); lotes que requieren atención (hasta 15, con su principal desviación); seguimientos por hacer, lista de evaluaciones y parámetros vigentes (confirmados o «sin confirmar»).</td></tr>
-      <tr><td><b>Datos base</b></td><td>Una fila por cada dato anotado o calculado: fecha, lote, labor, formato, responsable, etapa, estación, variable, valor, unidad, parámetro, si cumple y coordenadas. En herbicida, una fila por producto con su dosis y su unidad. Con filtros y títulos fijos, para tablas dinámicas.</td></tr>
+      <tr><td><b>Datos base</b></td><td>Una fila por cada dato anotado o calculado: fecha, lote, labor, formato, responsable, etapa, estación, variable, valor, unidad, parámetro, si cumple y coordenadas. En herbicida, una fila por producto con su dosis y su unidad. Una fila por cada corrección, con lo que cambió. Con filtros y títulos fijos, para tablas dinámicas.</td></tr>
     </tbody>
   </table></div>
   <h3>Excel y fotos (ZIP)</h3>
   <p><span class="ui">Excel y fotos (ZIP)</span> descarga un archivo comprimido con el mismo Excel y la carpeta <code>fotos/</code>. Cada foto lleva en el nombre la fecha, el lote, la labor y la evaluación. Es la forma recomendada de respaldar, porque las fotos no salen del teléfono de otra manera.</p>
   <h3>Excel de una evaluación</h3>
-  <p>En el detalle, el botón <span class="ui">Excel</span> saca solo esa evaluación: la hoja Reporte con la ficha completa (resultado, datos, indicadores, estaciones con las mediciones fuera de parámetro marcadas, seguimientos y observaciones), dos líneas para firmar (fiscal de calidad y responsable de la labor) y la hoja Datos base.</p>
+  <p>En el detalle, el botón <span class="ui">Excel</span> saca solo esa evaluación: la hoja Reporte con la ficha completa (resultado, datos, indicadores, estaciones con las mediciones fuera de parámetro marcadas, seguimientos, observaciones y, si se corrigió, el registro de correcciones), dos líneas para firmar (fiscal de calidad y responsable de la labor) y la hoja Datos base.</p>
   <div class="nota consejo"><b class="t">Aviso de datos sin exportar</b>Si hay evaluaciones sin exportar desde hace 3 días o más (o son 20 o más), Pendientes lo avisa. El aviso se apaga al exportar con «Todas» las labores y un período que incluya todas las evaluaciones. Si alguna tiene fotos, solo lo apaga <span class="ui">Excel y fotos (ZIP)</span>.</div>
   <div class="con-fig">
     <div>
@@ -852,22 +937,26 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </div>
 </section>
 
-<!-- 15 -->
+<!-- 16 -->
 <section class="cap" id="preguntas">
-  <div class="cap-cab"><span class="cap-num">15</span><div><small>Soluciones rápidas</small><h2>Preguntas frecuentes</h2></div></div>
+  <div class="cap-cab"><span class="cap-num">16</span><div><small>Soluciones rápidas</small><h2>Preguntas frecuentes</h2></div></div>
   <dl class="faq">
     <dt>No veo la pestaña Calidad.</dt><dd>El módulo no está activo en ese teléfono. Pida al administrador «Dar Calidad» en Ajustes → Usuarios y deje la app abierta con señal unos 2 minutos, o ciérrela y vuelva a abrirla.</dd>
     <dt>Los botones de labor salen apagados.</dt><dd>La app no lo ubica dentro del lote. Lea el recuadro de arriba de la hoja: dice si está fuera, si el GPS está apagado o si la precisión todavía no alcanza ±50 m. Espere unos segundos a cielo abierto.</dd>
     <dt>Aparece un candado con «Entre al lote para anotar esta estación».</dt><dd>El GPS lo ubicó fuera del polígono o sin lectura precisa. Camine hacia adentro; lo ya anotado no se pierde. Si el GPS está apagado, el aviso trae el botón Activar GPS.</dd>
-    <dt>Empecé en el lote o la labor equivocados.</dt><dd>En el Cierre toque Descartar y empiece de nuevo desde el lote correcto.</dd>
-    <dt>Me equivoqué en un dato de una evaluación guardada.</dt><dd>Abra la evaluación y toque Corregir. El resultado se recalcula al guardar.</dd>
+    <dt>Empecé en el lote o la labor equivocados.</dt><dd>En el Cierre toque Descartar y empiece de nuevo desde el lote correcto. Lo anotado queda 30 días en la Papelera de Calidad, por si acaso.</dd>
+    <dt>Me equivoqué en un dato de una evaluación guardada.</dt><dd>Abra la evaluación y toque Corregir, aunque ya no esté en el lote. El resultado se recalcula al guardar, la corrección queda registrada y la versión anterior queda en la papelera (capítulo 13).</dd>
+    <dt>¿Puedo corregir las coordenadas de una estación?</dt><dd>No. Las coordenadas se toman dentro del lote con la primera medición de cada estación, punto o muestra, y no cambian ni al corregir ni al borrar sus datos. Si una estación quedó en un lugar equivocado, bórrela con sus datos y anote otra estando en el lote.</dd>
+    <dt>Se cerró la app (o se apagó el teléfono) a media evaluación.</dt><dd>Vuelva a abrirla: el aviso «Tiene una evaluación de Calidad sin terminar» trae Continuar. También está en Calidad → Pendientes → En curso. Lo anotado se guarda al escribir y en una copia de seguridad.</dd>
+    <dt>Borré o descarté algo por error.</dt><dd>Toque Deshacer en el aviso de abajo, si todavía se ve. Si no, abra Calidad → Historial → Papelera de Calidad y toque Restaurar (30 días).</dd>
+    <dt>Apareció una franja roja: «El teléfono no tiene espacio…».</dt><dd>La memoria del teléfono se llenó. Lo anotado está en la copia de seguridad. Exporte Excel y fotos (ZIP), vacíe la papelera de Calidad o borre registros viejos de la Bitácora, y siga. Si al terminar dice «No hay espacio en el teléfono para guardar…», la evaluación sigue en curso: libere espacio y vuelva a tocar «Terminar y guardar» (en un seguimiento, «Guardar seguimiento»).</dd>
     <dt>El producto de herbicida que apliqué no está en la lista.</dt><dd>Escriba el nombre completo tal como se usa en campo (por ejemplo «Halofor 75 WG»). Las sugerencias son solo una ayuda: se acepta cualquier nombre, y desde entonces ese nombre también se sugiere en el teléfono.</dd>
-    <dt>Dice «Tiene una evaluación en curso».</dt><dd>Solo puede haber una a la vez. Toque Continuar para terminarla o Descartar para borrarla.</dd>
+    <dt>Dice «En el lote … está en curso una evaluación (…): se abrió».</dt><dd>Cada lote tiene como mucho una evaluación en curso (nueva, corrección o seguimiento), y la app abrió esa. El aviso dice cuál es. Termínela o descártela para empezar otra cosa en ese lote. En otros lotes puede empezar sin problema. Si toca justo lo que ya estaba en curso (por ejemplo, el mismo seguimiento), se abre sin aviso.</dd>
     <dt>No me aparece un seguimiento.</dt><dd>La lista muestra cada seguimiento desde 7 días antes de que toque y hasta 30 días después de vencido. Fuera de ese rango, ábralo desde el detalle de la evaluación.</dd>
     <dt>No aparece el seguimiento a 30 días del herbicida.</dt><dd>Solo se pide si se aplicó asulox. Corrija la evaluación y responda «Sí» en «¿Se aplicó asulox?», o anote el producto Asulox con su dosis.</dd>
     <dt>¿Necesito internet?</dt><dd>No. La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado. El GPS no usa internet. Este manual también: ábralo una vez con señal (Calidad → Resumen → Manual de uso) y queda guardado en el teléfono; el PDF se descarga aparte.</dd>
     <dt>¿Las evaluaciones se suben a la nube?</dt><dd>No. Quedan solo en ese teléfono, con sus fotos. Si se borran los datos de la app o se pierde el teléfono, se pierden. Exporte Excel y fotos (ZIP) con frecuencia y guárdelo en otro lugar.</dd>
-    <dt>¿Se borra algo al actualizar la app?</dt><dd>No. Las evaluaciones, el borrador y las fotos se conservan. Borrar la Bitácora tampoco borra las fotos de Calidad.</dd>
+    <dt>¿Se borra algo al actualizar la app?</dt><dd>No. Las evaluaciones, las evaluaciones en curso, la papelera y las fotos se conservan. Borrar la Bitácora tampoco borra las fotos de Calidad.</dd>
     <dt>Un indicador dice «informativo».</dt><dd>No tiene parámetro (la casilla está vacía en Parámetros de calidad) o no hay datos para calcularlo: se muestra, pero no cuenta.</dd>
     <dt>El resultado dice «sin confirmar».</dt><dd>Se calificó con los valores de partida porque el administrador todavía no confirmó los parámetros. Cuando lleguen los confirmados, se recalifica sola.</dd>
     <dt>El panel de errores muestra «WebViewJavascriptBridge is not defined».</dt><dd>Ese error no es de la app: aparece cuando el enlace se abre dentro del navegador de otra aplicación (un chat o una red social), que mete sus propios scripts en la página. Desde la versión V041226Q ya no se anota. Abra la app desde su icono o desde Chrome.</dd>
@@ -904,7 +993,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226Q, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226R, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>
