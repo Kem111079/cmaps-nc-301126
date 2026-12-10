@@ -252,7 +252,8 @@ function rgCabeza(d, logo, titulo, sub, der) { // banda de encabezado de la prim
   if (der) { d.texto(d.W - M, d.y + 15, der[0], {sz: 15, b: 1, col: RG.azul, al: 'd'}); if (der[1]) d.texto(d.W - M, d.y + 30, der[1], {sz: 9, col: RG.gris, al: 'd'}); }
   d.y += 42; d.rect(M, d.y, d.ancho, 2.2, {fill: RG.lote}); d.y += 14;
 }
-function rgSeccion(d, t, nota, junto = 0) { d.cabe(40 + junto); d.y += 8; d.texto(d.M, d.y + 11, t, {sz: 12, b: 1, col: RG.azul}); if (nota) d.texto(d.W - d.M, d.y + 11, nota, {sz: 8, col: RG.gris, al: 'd'}); d.y += 16; d.linea(d.M, d.y, d.W - d.M, d.y, {col: RG.azul, lw: 1}); d.y += 7; }
+function rgSeccion(d, t, nota, junto = 0) { d.cabe(80 + junto); // el título nunca queda solo al pie: viaja con lo que sigue
+  d.y += 8; d.texto(d.M, d.y + 11, t, {sz: 12, b: 1, col: RG.azul}); if (nota) d.texto(d.W - d.M, d.y + 11, nota, {sz: 8, col: RG.gris, al: 'd'}); d.y += 16; d.linea(d.M, d.y, d.W - d.M, d.y, {col: RG.azul, lw: 1}); d.y += 7; }
 /* Tabla: cols [{t, w (fracción), al}], filas [[celda]] con celda texto o {v, b, col, fill}. El encabezado se repite en cada página. */
 function rgTabla(d, cols, filas, o = {}) {
   const M = d.M, tw = d.ancho, ws = cols.map(c => c.w * tw), sz = o.sz || 8.5, lh = sz * 1.25, padX = 4, padY = 3.5;
@@ -262,7 +263,10 @@ function rgTabla(d, cols, filas, o = {}) {
   d.cabe(40); cab();
   filas.forEach((f, j) => {
     const cs = f.map(c => c && typeof c === 'object' ? c : {v: c}), ls = cs.map((c, i) => pdfLineas(c.v === null || c.v === undefined ? '' : String(c.v), ws[i] - 2 * padX, sz, c.b)), nL = Math.max(1, ...ls.map(l => l.length)), fin = () => d.H - d.M - 18;
-    if (d.y + nL * lh + 2 * padY > fin()) { d.pagina(); cab(); }
+    // Sin filas viudas: si las 2-3 últimas no caben, pasan juntas a la página siguiente
+    const resto = filas.length - j, alto = r => Math.max(1, ...r.map((c, i) => pdfLineas(String(c && typeof c === 'object' ? c.v ?? '' : c ?? ''), ws[i] - 2 * padX, sz, c && c.b).length)) * lh + 2 * padY;
+    const viuda = j > 1 && resto <= 3 && resto > 1 && d.y + filas.slice(j).reduce((a, r) => a + alto(r), 0) > fin();
+    if (viuda || d.y + nL * lh + 2 * padY > fin()) { d.pagina(); cab(); }
     // Una fila más alta que la página (un texto muy largo) sigue en la siguiente, con el encabezado repetido
     for (let k0 = 0; k0 < nL;) {
       let cab0 = Math.floor((fin() - d.y - 2 * padY) / lh); if (cab0 < 1) { d.pagina(); cab(); cab0 = Math.floor((fin() - d.y - 2 * padY) / lh); }
@@ -284,6 +288,35 @@ function rgPares(d, pares) { // datos generales en dos columnas
   }
   d.y += 4;
 }
+/* ── Fotos: se vuelven a comprimir para el PDF (tamaño razonable) y llevan su pie con fecha, hora y ubicación ── */
+async function rgFoto(id, max, q) {
+  let r; try { r = await fotoGet(id); } catch (_) { return null; }
+  if (!r || !r.data_url) return null;
+  try {
+    const im = new Image(); im.src = r.data_url; await im.decode();
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+    return {u8: rgJpeg(cv, q), w: cv.width, h: cv.height, r};
+  } catch (_) { return null; }
+}
+const rgFotoDonde = r => r.fuera ? 'tomada fuera del lote (sin coordenadas)' : rgNum(r.lat) !== null && rgNum(r.lng) !== null
+  ? `${(+r.lat).toFixed(6)}, ${(+r.lng).toFixed(6)}${rgNum(r.precision_m) !== null ? ` (± ${nf0.format(+r.precision_m)} m)` : ''}` : 'sin coordenadas';
+/* Cuadrícula de fotos: [{f (de rgFoto), t (título), s (detalle)}], cols por fila, alto máximo de cada foto. */
+function rgFotos(d, xs, cols, maxH) {
+  const gap = 12, cw = (d.ancho - gap * (cols - 1)) / cols;
+  for (let i = 0; i < xs.length; i += cols) {
+    const fila = xs.slice(i, i + cols).map(x => { const k = Math.min(cw / x.f.w, maxH / x.f.h); return Object.assign({iw: x.f.w * k, ih: x.f.h * k, ls: pdfLineas(x.s || '', cw, 7.2)}, x); });
+    const hImg = Math.max(...fila.map(x => x.ih)), hTxt = Math.max(...fila.map(x => 11 + x.ls.length * 9)), h = hImg + hTxt + 10;
+    d.cabe(h);
+    fila.forEach((x, k) => {
+      const x0 = d.M + k * (cw + gap), id = d.jpeg(x.f.u8, x.f.w, x.f.h), ox = x0 + (cw - x.iw) / 2;
+      d.rect(x0, d.y, cw, hImg, {fill: RG.suave}); d.imagen(id, ox, d.y + (hImg - x.ih) / 2, x.iw, x.ih); d.rect(ox, d.y + (hImg - x.ih) / 2, x.iw, x.ih, {stroke: RG.linea});
+      d.texto(x0, d.y + hImg + 11, x.t, {sz: 8, b: 1, col: RG.azul}); x.ls.forEach((l, j) => d.texto(x0, d.y + hImg + 20 + j * 9, l, {sz: 7.2, col: RG.gris}));
+    });
+    d.y += h;
+  }
+}
 function rgCifras(d, cs) { // recuadros de cifras: [{t, v, s (detalle), col, fill}]
   const M = d.M, gap = 6, w = (d.ancho - gap * (cs.length - 1)) / cs.length, h = 50; d.cabe(h + 6);
   cs.forEach((c, i) => { const x = M + i * (w + gap); d.rect(x, d.y, w, h, {fill: c.fill || RG.suave, stroke: RG.linea});
@@ -303,6 +336,19 @@ function rgLeyenda(d, v, x, y, w) { // barra de colores con sus rótulos
 const rgFechaHora = (t = Date.now()) => { const f = new Date(t), dd = x => String(x).padStart(2, '0'); return `${dd(f.getDate())}/${dd(f.getMonth() + 1)}/${f.getFullYear()} ${dd(f.getHours())}:${dd(f.getMinutes())}`; };
 const rgPie = d => `CASUR · Control de calidad de labores agrícolas · generado el ${rgFechaHora()}${typeof S !== 'undefined' && S.tecnico ? ' por ' + S.tecnico : ''}`;
 const rgArchivo = (e, ext) => `calidad_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.cod).replace(/[^\w-]/g, '')}_${e.fecha}.${ext}`;
+
+/* Enviar por WhatsApp: el informe PDF y el Excel de una evaluación (id) o del período filtrado (sin id). */
+async function calEnviarWa(id) {
+  const e = id ? calTodas().find(x => x.id === id) : null; if (id && !e) return null;
+  if (!id && !calFiltradas().length) { toast('No hay evaluaciones con este filtro.'); return null; }
+  const pdf = e ? await pdfEvalCal(id, true) : await pdfCalidad(true); if (!pdf) return null;
+  const xl = e ? await excelEvalCal(id, true) : ((await excelCalidad(true)) || {}).libro;
+  const base = e ? rgArchivo(e, '').slice(0, -1) : `calidad_agricola_${fechaLocalTxt(new Date())}`, es = e ? [e] : calFiltradas();
+  const fs = es.map(x => x.fecha).filter(Boolean).sort(), per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`;
+  const texto = e ? `Informe de control de calidad · ${calNom(e)} · lote ${e.cod}${e.hac ? ' ' + e.hac : ''} · ${fechaCorta(e.fecha)}${e.res ? ' · ' + e.res + (typeof e.pct === 'number' ? ` (${nf0.format(e.pct)} %)` : '') : ''}`
+    : `Informe de control de calidad agrícola · ${es.length} evaluaci${es.length === 1 ? 'ón' : 'ones'} · ${per}`;
+  return compartirArchivos([{nombre: base + '.pdf', blob: new Blob([pdf], {type: 'application/pdf'})}].concat(xl ? [{nombre: base + '.xlsx', blob: xl}] : []), texto);
+}
 
 /* ── Informe técnico de una evaluación ── */
 async function pdfEvalCal(id, soloBytes) {
@@ -360,10 +406,15 @@ async function pdfEvalCal(id, soloBytes) {
         .concat(x.n > (x.cambios || []).length ? [['', '', '', `… y ${x.n - x.cambios.length} cambios más`, '', '']] : [])), {sz: 7.8}); }
   const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
   if (obs) { rgSeccion(d, 'Observaciones'); d.parrafo(obs, {sz: 9.5}); }
+  // Registro fotográfico: las fotos de la evaluación, con fecha, hora y dónde se tomaron
+  const fotos = (await Promise.all((e.fotos || []).filter(Boolean).map(id => rgFoto(id, 1400, 0.85)))).filter(Boolean);
+  if (fotos.length) { rgSeccion(d, 'Registro fotográfico', `${fotos.length} foto${fotos.length === 1 ? '' : 's'} tomada${fotos.length === 1 ? '' : 's'} con la app`, 200);
+    rgFotos(d, fotos.map((f, i) => ({f, t: `Foto ${i + 1}`, s: [f.r.created_at ? rgFechaHora(Date.parse(f.r.created_at)) : '', rgFotoDonde(f.r)].filter(Boolean).join(' · ')})), 2, 250); }
+  else if ((e.fotos || []).some(Boolean)) { rgSeccion(d, 'Registro fotográfico'); d.parrafo('Las fotos de esta evaluación no están en este teléfono (se borraron o la evaluación vino de otro teléfono).', {sz: 9, col: RG.gris}); }
   const met = [F ? `Muestreo (${F.cod}): ${F.metodo}` : '', F ? 'Calificación: % de parámetros que cumplen (cada resultado total frente a su parámetro). Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %.' : 'Calificación: % de mediciones dentro de la meta. Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %.',
     'Mapas: el color de cada estación dice si su dato cumple el parámetro. Entre estaciones, el valor se estima con inverso de la distancia ponderada (IDW, potencia 2), recortado al polígono del lote: es una estimación de la tendencia, no una medición.',
     'Coordenadas WGS84 tomadas por el GPS del teléfono al anotar cada estación dentro del lote; no se pueden corregir.'].filter(Boolean).join('\n');
-  rgSeccion(d, 'Método', '', pdfLineas(met, d.ancho, 8.5).length * 8.5 * 1.32 + (F ? 0 : 110)); d.parrafo(met, {sz: 8.5, col: RG.gris});
+  rgSeccion(d, 'Método', '', pdfLineas(met, d.ancho, 8.5).length * 8.5 * 1.32 + (F && P ? 24 + (FICHA_PAR[e.fmt] || []).length * 17 : 110)); d.parrafo(met, {sz: 8.5, col: RG.gris});
   if (F && P) { const ps = FICHA_PAR[e.fmt] || []; if (ps.length) rgTabla(d, [{t: 'Parámetro', w: .78}, {t: 'Valor', w: .22, al: 'd'}], ps.map(p => [p.t, P[p.k] === null || P[p.k] === undefined ? 'sin meta' : `${nf.format(P[p.k])} ${p.u}`]), {sz: 8}); }
   d.cabe(76); d.y += 40; const fw = (d.ancho - 60) / 2;
   [[e.evaluador || '', F ? 'Fiscal de calidad' : 'Evaluador'], [e.contratista || '', F ? F.resp : 'Responsable de la labor']].forEach(([n, t], i) => { const x = d.M + i * (fw + 60); d.linea(x, d.y, x + fw, d.y, {col: RG.texto, lw: .8}); d.texto(x + fw / 2, d.y + 12, n, {sz: 9.5, b: 1, al: 'c'}); d.texto(x + fw / 2, d.y + 23, t, {sz: 8, col: RG.gris, al: 'c'}); });
@@ -417,6 +468,15 @@ async function pdfCalidad(soloBytes) {
     rgTabla(d, [{t: 'Labor', w: .2}, {t: 'Parámetro', w: .6}, {t: 'Valor', w: .2, al: 'd'}], fichas.flatMap(f => { const P = calPar(f); return FICHA_PAR[f].map((p, i) => [{v: i ? '' : FICHAS[f].t, b: 1}, p.t, P[p.k] === null || P[p.k] === undefined ? 'sin meta' : `${nf.format(P[p.k])} ${p.u}`]); }), {sz: 8}); }
   const met = 'Fichas: la calificación es el % de parámetros que cumplen (cada resultado total frente a su parámetro). Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %. El promedio del período solo cuenta las evaluaciones calificadas. El informe de cada evaluación (PDF) trae el mapa de sus estaciones con la interpolación; el KMZ del período abre todas las estaciones en Google Earth.';
   rgSeccion(d, 'Método', '', pdfLineas(met, d.ancho, 8.5).length * 8.5 * 1.32); d.parrafo(met, {sz: 8.5, col: RG.gris});
+  // Anexo: las fotos de las evaluaciones del período (en tamaño reducido; en el PDF de cada evaluación van grandes)
+  const conF = es.flatMap(e => (e.fotos || []).filter(Boolean).map((id, i) => ({e, id, i}))), TOPE = 60;
+  if (conF.length) {
+    rgSeccion(d, 'Anexo: registro fotográfico', `${conF.length} foto${conF.length === 1 ? '' : 's'}${conF.length > TOPE ? `, se muestran las primeras ${TOPE}` : ''}`, 190);
+    const xs = [];
+    for (const x of conF.slice(0, TOPE)) { const f = await rgFoto(x.id, 560, 0.72); if (f) xs.push({f, t: `Lote ${x.e.cod} · ${calNom(x.e)} · foto ${x.i + 1}`, s: [`${fechaCorta(x.e.fecha)}${x.e.res ? ' · ' + x.e.res : ''}`, rgFotoDonde(f.r)].join(' · ')}); }
+    if (xs.length) rgFotos(d, xs, 3, 150); else d.parrafo('Las fotos de estas evaluaciones no están en este teléfono.', {sz: 9, col: RG.gris});
+    if (conF.length > TOPE) d.parrafo(`Hay ${conF.length - TOPE} fotos más: están en el informe PDF de cada evaluación y en «Excel y fotos (ZIP)».`, {sz: 8.5, col: RG.gris});
+  }
   const bytes = d.bytes(); if (soloBytes) return bytes;
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.pdf`, new Blob([bytes], {type: 'application/pdf'})); toast('Informe PDF del período generado.', {tipo: 'bien'});
   return bytes;

@@ -1,5 +1,18 @@
 # Cambios
 
+## V041226T · 10-dic-2026 · Calidad: fotos en los reportes, envío por WhatsApp y mejor maquetación
+- **Enviar por WhatsApp** (en el detalle de una evaluación, y en Historial o Resumen para el período filtrado): genera el informe PDF y el Excel y abre la hoja de compartir del teléfono, con un texto de lote, labor, fecha y resultado.
+  - Si el teléfono no deja compartir el Excel desde la app (Chrome en Android solo comparte PDF), el Excel queda en Descargas y el aviso explica cómo adjuntarlo en WhatsApp (clip → Documento).
+  - Si generar el informe tardó y el teléfono ya no abre la hoja de compartir, el aviso trae el botón «Enviar».
+- **Registro fotográfico en el informe PDF de cada evaluación**: las fotos tomadas con la app, grandes, con fecha y hora, coordenadas y precisión del GPS (o «tomada fuera del lote»). Si las fotos no están en el teléfono, el informe lo dice.
+- **Anexo fotográfico en el informe PDF del período**: miniaturas de las fotos de las evaluaciones filtradas, con lote, labor, fecha, resultado y ubicación (hasta 60; si hay más, lo avisa).
+- **Excel de la evaluación**: nueva sección «Registro fotográfico» con cada foto, cuándo y dónde se tomó y el nombre del archivo en «Excel y fotos (ZIP)». Las imágenes van en el PDF y en el ZIP.
+- **Maquetación del PDF**:
+  - Un título de sección ya no queda solo al pie de la página.
+  - Una tabla no deja una o dos filas sueltas en la página siguiente.
+  - «Método» va junto con su tabla de parámetros.
+  - El anexo de fotos sigue en la misma página si hay espacio.
+
 ## V041226S · 08-dic-2026 · Calidad: informe técnico en PDF, mapa de estaciones con interpolación y Google Earth
 - **Informe técnico en PDF de una evaluación** (detalle → Informe PDF), tamaño carta y con el logo de CASUR:
   - Resultado, % de cumplimiento, parámetros que cumplen y estaciones con GPS.

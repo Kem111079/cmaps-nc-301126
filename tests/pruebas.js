@@ -1060,7 +1060,7 @@ async function suite(nav, disp, extra) {
     const bajados = [], dOrig = descargarBlob; window.descargarBlob = (n, b) => bajados.push([n, b.type, b.size]);
     try {
       mostrarTab('calidad'); abrirEvalCal('pb8-sie'); await new Promise(x => setTimeout(x, 200));
-      r.botones = !!$('calPdfUna') && !!$('calEstMapa') && !!$('calKmzUna');
+      r.botones = !!$('calPdfUna') && !!$('calWaUna') && !!$('calEstMapa') && !!$('calKmzUna');
       $('calPdfUna').click(); await new Promise(x => setTimeout(x, 20)); r.espera = $('calPdfUna').disabled && /Generando/.test($('calPdfUna').textContent);
       for (let k = 0; k < 100 && !bajados.length; k++) await new Promise(x => setTimeout(x, 50));
       r.boton = !$('calPdfUna').disabled && /Informe PDF/.test($('calPdfUna').textContent);
@@ -1068,9 +1068,9 @@ async function suite(nav, disp, extra) {
       r.bajados = bajados.map(b => b[0] + ':' + b[1]).join('|');
       r.nombres = /^calidad_siembra_1301_\d{4}-\d\d-\d\d\.pdf$/.test(bajados[0][0]) && bajados[0][1] === 'application/pdf' && /\.kmz$/.test(bajados[1][0]);
       cerrarHoja(); abrirEvalCal('pb8-sin'); await new Promise(x => setTimeout(x, 200));
-      r.sinGps = !!$('calPdfUna') && !$('calEstMapa') && !$('calKmzUna'); cerrarHoja();
+      r.sinGps = !!$('calPdfUna') && !!$('calWaUna') && !$('calEstMapa') && !$('calKmzUna'); cerrarHoja();
       calVista = 'lista'; calTabV = 'eval'; renderCalidad(); await new Promise(x => setTimeout(x, 100));
-      r.lista = !!$('calPdf') && !!$('calKmz');
+      r.lista = !!$('calPdf') && !!$('calWa') && !!$('calKmz');
     } finally { window.descargarBlob = dOrig; }
     // Estaciones en el mapa de la app: un círculo numerado por estación y la barra con «Cerrar»
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 400));
@@ -1096,6 +1096,36 @@ async function suite(nav, disp, extra) {
     r.alta = typeof pL === 'object' && ys.length > 100 && ys.every(y => y > 15 && y < 792) && pL.t.includes('( fin)') === false && /fin\)/.test(pL.t) && pL.t.includes('/Title <FEFF');
     const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
       && /<\/description><styleUrl>/.test(kL);
+    // Fotos: van en el PDF de la evaluación (con fecha y ubicación), en el anexo del período y citadas en el Excel
+    const cvF = document.createElement('canvas'); cvF.width = 400; cvF.height = 300; const gF = cvF.getContext('2d'); gF.fillStyle = '#3a7d2c'; gF.fillRect(0, 0, 400, 300);
+    await fotoPut({id: 'pb8-foto1', codlote: sie.cod, created_at: new Date().toISOString(), lat: 11.5, lng: -85.9, precision_m: 4, mime: 'image/jpeg', file_name: 'pb8.jpg', data_url: cvF.toDataURL('image/jpeg', 0.8)});
+    const fot = Object.assign({}, sie, {id: 'pb8-fot', fotos: ['pb8-foto1', '']}), fotNo = Object.assign({}, sie, {id: 'pb8-fotno', fotos: ['pb8-no-existe', '']});
+    calGuardarTodas(calTodas().concat([fot, fotNo]));
+    const pFo = valido(await pdfEvalCal('pb8-fot', true)), pFn = valido(await pdfEvalCal('pb8-fotno', true)), pPf = valido(await pdfCalidad(true));
+    const xF = JSON.stringify(calInformeEval(fot, {'pb8-foto1': await fotoGet('pb8-foto1')}));
+    r.fotos = typeof pFo === 'object' && pFo.img === pS.img + 1 && pFo.t.includes('(Registro fotogr\xe1fico)') && pFo.t.includes('(Foto 1)') && pFo.t.includes('11.500000, -85.900000')
+      && typeof pFn === 'object' && pFn.img === pS.img && pFn.t.includes('no est\xe1n en este tel\xe9fono')
+      && typeof pPf === 'object' && pPf.t.includes('(Anexo: registro fotogr\xe1fico)') && pPf.img >= 1
+      && xF.includes('Registro fotográfico') && xF.includes(calFotoArchivo(fot, 0).slice(6)) && !JSON.stringify(calInformeEval(sie)).includes('Registro fotográfico');
+    await fotoDel('pb8-foto1');
+    // Enviar por WhatsApp: el PDF por la hoja de compartir; el Excel, si el teléfono no deja compartirlo, queda en Descargas
+    const comp = [], bajadas = [], dB0 = window.descargarBlob, pausa = ms => new Promise(x => setTimeout(x, ms));
+    let falla = null; window.descargarBlob = n => bajadas.push(n);
+    navigator.share = async d => { if (falla) { const f = falla; falla = null; throw new DOMException('x', f); } comp.push(d.files.map(f => f.name).concat([d.text])); };
+    navigator.canShare = d => d.files.every(f => f.type === 'application/pdf');
+    const w1 = await calEnviarWa('pb8-sie'); await pausa(100);
+    r.wa1 = w1 === 'ok' && comp.length === 1 && comp[0][0] === rgArchivo(sie, 'pdf') && comp[0].length === 2 && comp[0][1].includes('lote ' + sie.cod) && bajadas.join() === rgArchivo(sie, 'xlsx');
+    navigator.canShare = () => true; comp.length = 0; bajadas.length = 0;
+    const w2 = await calEnviarWa('pb8-sie'); await pausa(100); r.wa2 = w2 === 'ok' && comp[0].length === 3 && comp[0][1] === rgArchivo(sie, 'xlsx') && !bajadas.length;
+    // Si generar tardó y el teléfono ya no deja abrir la hoja: aviso con «Enviar»
+    comp.length = 0; falla = 'NotAllowedError'; const w3 = await calEnviarWa('pb8-sie'), bt = document.querySelector('#toasts .t-acc');
+    r.wa3 = w3 === 'gesto' && !!bt && bt.textContent === 'Enviar'; if (bt) { bt.click(); await pausa(50); } r.wa3 = r.wa3 && comp.length === 1;
+    // Sin hoja de compartir: los dos quedan en Descargas
+    delete navigator.share; delete navigator.canShare; bajadas.length = 0;
+    const w4 = await calEnviarWa('pb8-sie'); await pausa(800); r.wa4 = w4 === 'descarga' && bajadas.length === 2;
+    navigator.share = async d => { comp.push(d.files.map(f => f.name).concat([d.text])); }; navigator.canShare = () => true; comp.length = 0;
+    calFil.labor = ''; calFil.dias = 0; const w5 = await calEnviarWa(); r.wa5 = w5 === 'ok' && /^calidad_agricola_.*\.pdf$/.test(comp[0][0]) && /\.xlsx$/.test(comp[0][1]) && comp[0][2].includes('evaluaciones');
+    delete navigator.share; delete navigator.canShare; window.descargarBlob = dB0; Object.assign(calFil, filAntes); document.querySelectorAll('.toast').forEach(t => t.remove());
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 300)); const capas0 = capasAbiertas();
     atrasUnaCapa(); r.atras = capas0 >= 1 && $('estBar').hidden && !_rgCapa.getLayers().length;
     verEstacionesCal('pb8-sie'); medirIniciar('dist'); r.medir = $('estBar').hidden && !_rgCapa.getLayers().length; medirCerrar();
@@ -1116,6 +1146,8 @@ async function suite(nav, disp, extra) {
   ok('PDF: una palabra larga se parte; una fila más alta que la página sigue en la siguiente; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
   ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
   ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
+  ok('WhatsApp: comparte PDF y Excel; el que no se puede compartir queda en Descargas; «Enviar» si tardó; período', pb8.wa1 && pb8.wa2 && pb8.wa3 && pb8.wa4 && pb8.wa5, JSON.stringify(pb8));
+  ok('Fotos: en el PDF de la evaluación con fecha y ubicación, aviso si no están, anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
