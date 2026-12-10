@@ -337,6 +337,19 @@ const rgFechaHora = (t = Date.now()) => { const f = new Date(t), dd = x => Strin
 const rgPie = d => `CASUR · Control de calidad de labores agrícolas · generado el ${rgFechaHora()}${typeof S !== 'undefined' && S.tecnico ? ' por ' + S.tecnico : ''}`;
 const rgArchivo = (e, ext) => `calidad_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.cod).replace(/[^\w-]/g, '')}_${e.fecha}.${ext}`;
 
+/* Enviar por WhatsApp: el informe PDF y el Excel de una evaluación (id) o del período filtrado (sin id). */
+async function calEnviarWa(id) {
+  const e = id ? calTodas().find(x => x.id === id) : null; if (id && !e) return null;
+  if (!id && !calFiltradas().length) { toast('No hay evaluaciones con este filtro.'); return null; }
+  const pdf = e ? await pdfEvalCal(id, true) : await pdfCalidad(true); if (!pdf) return null;
+  const xl = e ? await excelEvalCal(id, true) : ((await excelCalidad(true)) || {}).libro;
+  const base = e ? rgArchivo(e, '').slice(0, -1) : `calidad_agricola_${fechaLocalTxt(new Date())}`, es = e ? [e] : calFiltradas();
+  const fs = es.map(x => x.fecha).filter(Boolean).sort(), per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`;
+  const texto = e ? `Informe de control de calidad · ${calNom(e)} · lote ${e.cod}${e.hac ? ' ' + e.hac : ''} · ${fechaCorta(e.fecha)}${e.res ? ' · ' + e.res + (typeof e.pct === 'number' ? ` (${nf0.format(e.pct)} %)` : '') : ''}`
+    : `Informe de control de calidad agrícola · ${es.length} evaluaci${es.length === 1 ? 'ón' : 'ones'} · ${per}`;
+  return compartirArchivos([{nombre: base + '.pdf', blob: new Blob([pdf], {type: 'application/pdf'})}].concat(xl ? [{nombre: base + '.xlsx', blob: xl}] : []), texto);
+}
+
 /* ── Informe técnico de una evaluación ── */
 async function pdfEvalCal(id, soloBytes) {
   const e = calTodas().find(x => x.id === id); if (!e) return null;

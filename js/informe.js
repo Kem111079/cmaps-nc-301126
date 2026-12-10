@@ -321,10 +321,11 @@ async function excelCalidad(soloLibro = false) {
   return {libro, es};
 }
 /* Una sola evaluación: su ficha lista para imprimir y firmar, y sus datos base. */
-async function excelEvalCal(id) {
+async function excelEvalCal(id, soloLibro = false) {
   const e = calTodas().find(x => x.id === id); if (!e) return null;
   const fotos = {}; for (const fid of (e.fotos || []).filter(Boolean)) { try { const r = await fotoGet(fid); if (r) fotos[fid] = r; } catch (_) {} }
   const libro = await xlsxPro([calInformeEval(e, fotos), calHojaBase([e])], await calLogo());
+  if (soloLibro) return libro;
   descargarBlob(`calidad_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.cod).replace(/[^\w-]/g, '')}_${e.fecha}.xlsx`, libro);
   toast('Excel de la evaluación generado.', {tipo: 'bien'});
   return libro;

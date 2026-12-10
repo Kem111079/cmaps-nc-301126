@@ -510,6 +510,25 @@ function descargarBlob(nombre, blob) {
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 800);
 }
+/* Enviar archivos por WhatsApp (u otra app) con la hoja de compartir del teléfono. Los que el teléfono no deja compartir
+   (Chrome en Android no comparte Excel) quedan en Descargas para adjuntarlos. Si generar tardó y el teléfono ya no deja
+   abrir la hoja, el aviso trae «Enviar». */
+async function compartirArchivos(archivos, texto) {
+  const fs = archivos.map(a => new File([a.blob], a.nombre, {type: a.blob.type || 'application/octet-stream'}));
+  const puede = xs => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({files: xs})); } catch (_) { return false; } };
+  const ok = puede(fs) ? fs.map(() => true) : fs.map(f => puede([f])), van = fs.filter((f, i) => ok[i]), quedan = archivos.filter((a, i) => !ok[i]);
+  const bajar = xs => xs.forEach((a, i) => setTimeout(() => descargarBlob(a.nombre, a.blob), i * 600));
+  const tipos = xs => xs.map(a => a.nombre.split('.').pop().toLowerCase() === 'xlsx' ? 'el Excel' : a.nombre.split('.').pop().toLowerCase() === 'pdf' ? 'el PDF' : a.nombre).join(' y ');
+  const nota = quedan.length ? `${tipos(quedan)[0].toUpperCase()}${tipos(quedan).slice(1)} quedó en Descargas: este teléfono no deja enviarlo desde la app. En WhatsApp, adjúntelo con el clip → Documento.` : '';
+  if (!van.length) { bajar(archivos); toast(`Este teléfono no deja compartir desde la app: ${tipos(archivos)} quedaron en Descargas. En WhatsApp, adjúntelos con el clip → Documento.`, {tipo: 'bien', fijo: true}); return 'descarga'; }
+  bajar(quedan);
+  const enviar = async () => { try { await navigator.share({files: van, text: texto}); if (nota) toast(nota, {fijo: true}); return 'ok'; }
+    catch (e) { const n = e && e.name; if (n === 'AbortError') return 'cancelado'; if (n === 'NotAllowedError') return 'gesto';
+      bajar(archivos.filter((a, i) => ok[i])); toast('No se pudo abrir la hoja de compartir: los archivos quedaron en Descargas. Adjúntelos en WhatsApp con el clip → Documento.', {tipo: 'mal'}); return 'error'; } };
+  const r = await enviar();
+  if (r === 'gesto') toast(`Informe listo. ${nota}`.trim(), {accion: 'Enviar', fijo: true, alAccion: enviar});
+  return r;
+}
 const descargarTexto = (nombre, txt, mime = 'text/plain;charset=utf-8') => descargarBlob(nombre, new Blob([txt], {type: mime}));
 const csvLinea = arr => arr.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',');
 let _crcT = null;

@@ -925,6 +925,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <tbody>
       <tr><td><b>Informe PDF de una evaluación</b></td><td>Detalle → Informe PDF</td><td>Informe técnico para entregar o archivar: resultado, indicadores frente a su parámetro, mapa de las estaciones con la interpolación, coordenadas, seguimientos, correcciones, método y firmas.</td></tr>
       <tr><td><b>Informe PDF del período</b></td><td>Historial o Resumen → Informe PDF</td><td>Informe de gerencia con lo que muestra el filtro: cifras, resúmenes por labor, responsable y finca, indicadores clave, lotes que requieren atención y seguimientos por hacer, y un anexo con las fotos.</td></tr>
+      <tr><td><b>Enviar por WhatsApp</b></td><td>Detalle → Enviar por WhatsApp; Historial o Resumen</td><td>Manda el informe PDF y el Excel por WhatsApp (o por correo u otra app) sin buscarlos en Descargas.</td></tr>
       <tr><td><b>KMZ (Google Earth)</b></td><td>Detalle → KMZ, o Historial → Estaciones en KMZ</td><td>Las estaciones y el polígono del lote para abrir en Google Earth, QGIS u otro programa de mapas. Útil para atender un reclamo.</td></tr>
       <tr><td><b>Estaciones en el mapa</b></td><td>Detalle → Estaciones en el mapa</td><td>Ver en la app dónde se tomó cada estación y si cumplió.</td></tr>
       <tr><td><b>Excel</b> y <b>Excel y fotos (ZIP)</b></td><td>Detalle → Excel; Historial o Resumen</td><td>Los datos para trabajar en tablas y el respaldo con las fotos.</td></tr>
@@ -964,6 +965,13 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </div>
   <h3>Informe PDF del período</h3>
   <p>En Historial o en Resumen, toque <span class="ui">Informe PDF</span>. Sale <code>calidad_agricola_&lt;fecha&gt;.pdf</code> con las evaluaciones que muestra el filtro (labor y período). Trae una conclusión en palabras, las cifras del período, resúmenes por labor, por responsable y por finca, los indicadores clave de cada ficha, los lotes que requieren atención (de menor a mayor cumplimiento, con su principal desviación), los seguimientos por hacer, la lista de evaluaciones y los parámetros vigentes. El mapa de cada evaluación está en su propio informe PDF. Al final va el <b>anexo fotográfico</b>: las fotos de esas evaluaciones en tamaño reducido, con lote, labor, fecha, resultado y ubicación (hasta 60; si hay más, el informe lo avisa y están en el PDF de cada evaluación).</p>
+  <h3>Enviar por WhatsApp</h3>
+  <p><span class="ui">Enviar por WhatsApp</span> está en el detalle de cada evaluación (envía su informe PDF y su Excel) y en Historial o Resumen (envía el informe PDF y el Excel del período que muestra el filtro). El botón dice «Generando…» y luego se abre la hoja de compartir del teléfono: elija WhatsApp y el contacto o grupo. Va con un texto con el lote, la labor, la fecha y el resultado.</p>
+  <ul>
+    <li>Chrome en Android solo deja compartir el PDF desde la app. El Excel queda en <b>Descargas</b> y el aviso lo dice: en el mismo chat de WhatsApp toque el clip → <b>Documento</b> y elíjalo. En iPhone se envían los dos juntos.</li>
+    <li>Si el informe tardó en generarse (muchas fotos), el teléfono puede no abrir la hoja de compartir: aparece el aviso «Informe listo» con el botón <span class="ui">Enviar</span>. Tóquelo.</li>
+    <li>Si el teléfono no tiene hoja de compartir, los dos archivos quedan en Descargas para adjuntarlos.</li>
+  </ul>
   <h3>Estaciones en KMZ (Google Earth)</h3>
   <p>El botón <span class="ui">KMZ (Google Earth)</span> del detalle descarga <code>calidad_&lt;labor&gt;_&lt;lote&gt;_&lt;fecha&gt;.kmz</code>. <span class="ui">Estaciones en KMZ</span>, en Historial, junta todas las evaluaciones del filtro que tengan estaciones ubicadas, cada una en su carpeta. El archivo se abre con Google Earth (teléfono o computadora), Google My Maps, QGIS o ArcGIS.</p>
   <ul>
