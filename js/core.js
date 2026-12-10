@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226T';
+const APP_VERSION = 'V041226U';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -510,23 +510,33 @@ function descargarBlob(nombre, blob) {
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 800);
 }
-/* Enviar archivos por WhatsApp (u otra app) con la hoja de compartir del teléfono. Los que el teléfono no deja compartir
-   (Chrome en Android no comparte Excel) quedan en Descargas para adjuntarlos. Si generar tardó y el teléfono ya no deja
-   abrir la hoja, el aviso trae «Enviar». */
+/* Enviar archivos por WhatsApp (u otra app) con la hoja de compartir del teléfono.
+   Chrome (Android, Samsung Internet) solo deja compartir PDF, imágenes y texto: aunque canShare diga que sí, rechaza el
+   Excel con NotAllowedError. Por eso ahí el Excel queda en Descargas para adjuntarlo; en iPhone van juntos.
+   Si generar tardó y el teléfono ya no cuenta el toque, el aviso trae «Enviar»; si tampoco así se abre, quedan en Descargas. */
+const COMPARTIBLE_CHROME = /\.(pdf|jpe?g|jfif|png|gif|webp|bmp|ico|tiff?|svgz?|txt|text|csv|html?|css|mp3|mp4|m4a|m4v|mpe?g|oga|ogg|opus|wav|weba|webm|flac)$/i;
+const navChromium = () => !!navigator.userAgentData || (/Chrome\/|SamsungBrowser/.test(navigator.userAgent) && !/iPhone|iPad|iPod/.test(navigator.userAgent));
 async function compartirArchivos(archivos, texto) {
-  const fs = archivos.map(a => new File([a.blob], a.nombre, {type: a.blob.type || 'application/octet-stream'}));
-  const puede = xs => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({files: xs})); } catch (_) { return false; } };
+  const fs = archivos.map(a => new File([a.blob], a.nombre, {type: a.blob.type || 'application/octet-stream'})), chrome = navChromium();
+  const puede = xs => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({files: xs})) && (!chrome || xs.every(f => COMPARTIBLE_CHROME.test(f.name))); } catch (_) { return false; } };
   const ok = puede(fs) ? fs.map(() => true) : fs.map(f => puede([f])), van = fs.filter((f, i) => ok[i]), quedan = archivos.filter((a, i) => !ok[i]);
   const bajar = xs => xs.forEach((a, i) => setTimeout(() => descargarBlob(a.nombre, a.blob), i * 600));
-  const tipos = xs => xs.map(a => a.nombre.split('.').pop().toLowerCase() === 'xlsx' ? 'el Excel' : a.nombre.split('.').pop().toLowerCase() === 'pdf' ? 'el PDF' : a.nombre).join(' y ');
-  const nota = quedan.length ? `${tipos(quedan)[0].toUpperCase()}${tipos(quedan).slice(1)} quedó en Descargas: este teléfono no deja enviarlo desde la app. En WhatsApp, adjúntelo con el clip → Documento.` : '';
+  const tipo = a => { const x = a.nombre.split('.').pop().toLowerCase(); return x === 'xlsx' ? 'el Excel' : x === 'pdf' ? 'el PDF' : a.nombre; }, tipos = xs => xs.map(tipo).join(' y ');
+  const may = t => t[0].toUpperCase() + t.slice(1);
+  const nota = quedan.length ? `${may(tipos(quedan))} quedó en Descargas (este teléfono no deja enviarlo desde la app): en el chat de WhatsApp toque el clip → Documento y elíjalo.` : '';
   if (!van.length) { bajar(archivos); toast(`Este teléfono no deja compartir desde la app: ${tipos(archivos)} quedaron en Descargas. En WhatsApp, adjúntelos con el clip → Documento.`, {tipo: 'bien', fijo: true}); return 'descarga'; }
   bajar(quedan);
-  const enviar = async () => { try { await navigator.share({files: van, text: texto}); if (nota) toast(nota, {fijo: true}); return 'ok'; }
-    catch (e) { const n = e && e.name; if (n === 'AbortError') return 'cancelado'; if (n === 'NotAllowedError') return 'gesto';
-      bajar(archivos.filter((a, i) => ok[i])); toast('No se pudo abrir la hoja de compartir: los archivos quedaron en Descargas. Adjúntelos en WhatsApp con el clip → Documento.', {tipo: 'mal'}); return 'error'; } };
-  const r = await enviar();
-  if (r === 'gesto') toast(`Informe listo. ${nota}`.trim(), {accion: 'Enviar', fijo: true, alAccion: enviar});
+  const fallo = () => { bajar(archivos.filter((a, i) => ok[i])); toast(`El teléfono no abrió la hoja de compartir: ${tipos(archivos)} quedaron en Descargas. En WhatsApp, adjúntelos con el clip → Documento.`, {tipo: 'mal'}); return 'error'; };
+  // reintento: true al tocar «Enviar» (si tampoco así se abre, no se insiste)
+  const enviar = async reintento => {
+    const conToque = !navigator.userActivation || navigator.userActivation.isActive;
+    try { await navigator.share({files: van, text: texto}); if (nota) toast(nota, {fijo: true}); return 'ok'; }
+    catch (e) { const n = e && e.name; if (n === 'AbortError') return 'cancelado';
+      if (n === 'NotAllowedError' && !reintento && !(navigator.userActivation && conToque)) return 'gesto';
+      return fallo(); } };
+  // Sin el toque del usuario (generar tardó) la hoja no se abre: se pide de una vez tocar «Enviar»
+  const r = navigator.userActivation && !navigator.userActivation.isActive ? 'gesto' : await enviar(false);
+  if (r === 'gesto') toast(`Informe listo para enviar.${nota ? ' ' + nota : ''}`, {accion: 'Enviar', fijo: true, alAccion: () => enviar(true)});
   return r;
 }
 const descargarTexto = (nombre, txt, mime = 'text/plain;charset=utf-8') => descargarBlob(nombre, new Blob([txt], {type: mime}));
