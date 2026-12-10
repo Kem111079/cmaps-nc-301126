@@ -1657,10 +1657,12 @@ function pintarCalLote() {
   };
 }
 /* Las fotos de Calidad solo viven en este teléfono: el ZIP las saca junto con el Excel (fotos/fecha_lote_labor_id_n.jpg). */
+/* Nombre de cada foto dentro del ZIP (el Excel de la evaluación lo cita). */
+const calFotoArchivo = (e, i) => `fotos/${e.fecha}_${String(e.cod).replace(/[^\w-]/g, '')}_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.id).slice(-6)}_${i + 1}.jpg`;
 async function zipCalidad() {
   const x = await excelCalidad(true); if (!x) return;
   const hoy = fechaLocalTxt(new Date()), archivos = [{nombre: `calidad_agricola_${hoy}.xlsx`, datos: new Uint8Array(await x.libro.arrayBuffer()), fecha: new Date()}];
-  const nombre = new Map(); x.es.forEach(e => (e.fotos || []).filter(Boolean).forEach((id, i) => nombre.set(id, `fotos/${e.fecha}_${String(e.cod).replace(/[^\w-]/g, '')}_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.id).slice(-6)}_${i + 1}.jpg`)));
+  const nombre = new Map(); x.es.forEach(e => (e.fotos || []).filter(Boolean).forEach((id, i) => nombre.set(id, calFotoArchivo(e, i))));
   for (const [id, n] of nombre) { try { const r = await fotoGet(id); if (r && r.data_url) archivos.push({nombre: n, datos: dataUrlBytes(r.data_url), fecha: fechaValida(r.created_at) || new Date()}); } catch (_) {} } // solo las fotos de estas evaluaciones
   descargarBlob(`calidad_agricola_${hoy}.zip`, crearZip(archivos));
   if (x.es.length === calTodas().length) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); } toast(`ZIP generado: Excel y ${archivos.length - 1} foto(s).`, {tipo: 'bien'});

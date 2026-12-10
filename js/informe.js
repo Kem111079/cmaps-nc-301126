@@ -184,7 +184,7 @@ function rpCampos(filas, sec, cab, titulo) { // los campos del encabezado de la 
   if (ps.length) return rpPares(filas, xs.map(c => c.prod ? [c.t, herbDosisTxt(c.prod), null] : [c.t, fValTxt(c, cab[c.k], cab), null]));
   rpPares(filas, xs.map(c => [c.t, fValTxt(c, cab[c.k], cab), c.meta && calHay(cab[c.k]) && cab[c.k] !== c.meta ? {s: {col: XC.mal, b: 1}} : null]));
 }
-function calInformeEval(e) {
+function calInformeEval(e, fotos) {
   const filas = [], F = FICHAS[e.fmt], R = e.fmt ? fichaRes(e) : calificar(e), P = e.fmt ? fichaPar(e) : null, [col, bg] = rpCol(R.res);
   rpCabeza(filas, `Calidad de labor · ${calNom(e)}`, `${F ? 'Formato ' + F.cod + ' · ' : ''}Lote ${e.cod} · ${e.hac || ''} · ${fechaCorta(e.fecha)}`);
   rpCifras(filas, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col, bg}, {t: 'CUMPLIMIENTO', v: R.pct === null ? '—' : Math.round(R.pct), fmt: '0" %"', d: F ? 'de los parámetros cumplen' : 'de las mediciones dentro de la meta', col, span: 5}, {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', d: 'cumplen', span: 5}]);
@@ -232,6 +232,12 @@ function calInformeEval(e) {
   }
   const obs = [e.fuera ? 'Evaluación hecha fuera del lote, como prueba del administrador: no se comprobó la ubicación.' : '', e.obs || ''].filter(Boolean).join(' ');
   if (obs) { rpSeccion(filas, 'Observaciones'); filas.push({h: Math.max(30, Math.ceil(obs.length / 105) * 14 + 6), c: [xc(obs, {sz: 10, wrap: 1, v: 't'}, RP_N)]}); }
+  // Las fotos no caben en el Excel: se citan con su fecha, ubicación y el archivo del ZIP; se ven en el informe PDF.
+  const fs = (e.fotos || []).filter(Boolean);
+  if (fs.length) { rpSeccion(filas, 'Registro fotográfico', `${fs.length} foto${fs.length === 1 ? '' : 's'} · se ven en el informe PDF y van en «Excel y fotos (ZIP)»`);
+    rpTabla(filas, [{t: 'Foto'}, {t: 'Tomada', span: 2}, {t: 'Ubicación', span: 4, h: 'l'}, {t: 'Archivo en el ZIP', span: 4, h: 'l'}],
+      (e.fotos || []).map((id, i) => [id, i]).filter(([id]) => id).map(([id, i]) => { const r = (fotos || {})[id];
+        return [{v: `Foto ${i + 1}`, s: {b: 1}}, {v: r && fechaValida(r.created_at) ? rgFechaHora(fechaValida(r.created_at)) : '—'}, {v: r ? rgFotoDonde(r) : 'no está en este teléfono', s: {sz: 9, col: r ? XC.texto : XC.gris}}, {v: calFotoArchivo(e, i).slice(6), s: {sz: 9}}]; }), 19); }
   filas.push({h: 46, c: []}, {h: 16, c: [null, xc(e.evaluador || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4), null, xc(e.contratista || '', {sz: 10, h: 'c', bd: 't', bdc: XC.texto}, 4)]},
     {h: 14, c: [null, xc(F ? 'Fiscal de calidad' : 'Evaluador', {sz: 8.5, col: XC.gris, h: 'c'}, 4), null, xc(F ? F.resp : 'Responsable de la labor', {sz: 8.5, col: XC.gris, h: 'c'}, 4)]});
   rpPie(filas, calFichaSin(e));
@@ -317,7 +323,8 @@ async function excelCalidad(soloLibro = false) {
 /* Una sola evaluación: su ficha lista para imprimir y firmar, y sus datos base. */
 async function excelEvalCal(id) {
   const e = calTodas().find(x => x.id === id); if (!e) return null;
-  const libro = await xlsxPro([calInformeEval(e), calHojaBase([e])], await calLogo());
+  const fotos = {}; for (const fid of (e.fotos || []).filter(Boolean)) { try { const r = await fotoGet(fid); if (r) fotos[fid] = r; } catch (_) {} }
+  const libro = await xlsxPro([calInformeEval(e, fotos), calHojaBase([e])], await calLogo());
   descargarBlob(`calidad_${String(calTipo(e)).replace(/[^\w-]/g, '')}_${String(e.cod).replace(/[^\w-]/g, '')}_${e.fecha}.xlsx`, libro);
   toast('Excel de la evaluación generado.', {tipo: 'bien'});
   return libro;

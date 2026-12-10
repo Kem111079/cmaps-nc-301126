@@ -1096,6 +1096,18 @@ async function suite(nav, disp, extra) {
     r.alta = typeof pL === 'object' && ys.length > 100 && ys.every(y => y > 15 && y < 792) && pL.t.includes('( fin)') === false && /fin\)/.test(pL.t) && pL.t.includes('/Title <FEFF');
     const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
       && /<\/description><styleUrl>/.test(kL);
+    // Fotos: van en el PDF de la evaluación (con fecha y ubicación), en el anexo del período y citadas en el Excel
+    const cvF = document.createElement('canvas'); cvF.width = 400; cvF.height = 300; const gF = cvF.getContext('2d'); gF.fillStyle = '#3a7d2c'; gF.fillRect(0, 0, 400, 300);
+    await fotoPut({id: 'pb8-foto1', codlote: sie.cod, created_at: new Date().toISOString(), lat: 11.5, lng: -85.9, precision_m: 4, mime: 'image/jpeg', file_name: 'pb8.jpg', data_url: cvF.toDataURL('image/jpeg', 0.8)});
+    const fot = Object.assign({}, sie, {id: 'pb8-fot', fotos: ['pb8-foto1', '']}), fotNo = Object.assign({}, sie, {id: 'pb8-fotno', fotos: ['pb8-no-existe', '']});
+    calGuardarTodas(calTodas().concat([fot, fotNo]));
+    const pFo = valido(await pdfEvalCal('pb8-fot', true)), pFn = valido(await pdfEvalCal('pb8-fotno', true)), pPf = valido(await pdfCalidad(true));
+    const xF = JSON.stringify(calInformeEval(fot, {'pb8-foto1': await fotoGet('pb8-foto1')}));
+    r.fotos = typeof pFo === 'object' && pFo.img === pS.img + 1 && pFo.t.includes('(Registro fotogr\xe1fico)') && pFo.t.includes('(Foto 1)') && pFo.t.includes('11.500000, -85.900000')
+      && typeof pFn === 'object' && pFn.img === pS.img && pFn.t.includes('no est\xe1n en este tel\xe9fono')
+      && typeof pPf === 'object' && pPf.t.includes('(Anexo: registro fotogr\xe1fico)') && pPf.img >= 1
+      && xF.includes('Registro fotográfico') && xF.includes(calFotoArchivo(fot, 0).slice(6)) && !JSON.stringify(calInformeEval(sie)).includes('Registro fotográfico');
+    await fotoDel('pb8-foto1');
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 300)); const capas0 = capasAbiertas();
     atrasUnaCapa(); r.atras = capas0 >= 1 && $('estBar').hidden && !_rgCapa.getLayers().length;
     verEstacionesCal('pb8-sie'); medirIniciar('dist'); r.medir = $('estBar').hidden && !_rgCapa.getLayers().length; medirCerrar();
@@ -1116,6 +1128,7 @@ async function suite(nav, disp, extra) {
   ok('PDF: una palabra larga se parte; una fila más alta que la página sigue en la siguiente; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
   ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
   ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
+  ok('Fotos: en el PDF de la evaluación con fecha y ubicación, aviso si no están, anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
