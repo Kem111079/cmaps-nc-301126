@@ -1,5 +1,10 @@
 # Cambios
 
+## V041226U · 10-dic-2026 · Calidad: corrige «Enviar por WhatsApp» en Android
+- En Android, «Informe listo · Enviar» no abría WhatsApp: Chrome dice que puede compartir el Excel pero lo rechaza al enviarlo, y la app lo confundía con un toque vencido. Ahora en Chrome (Android y Samsung Internet) el PDF va por la hoja de compartir y el Excel queda en Descargas, con el aviso de cómo adjuntarlo. En iPhone siguen yendo juntos.
+- Si generar el informe tardó, la app ya no intenta abrir la hoja sin el toque: muestra de una vez «Informe listo para enviar» con el botón «Enviar».
+- Si la hoja de compartir no se abre, los archivos quedan en Descargas y el aviso lo dice: ya no falla en silencio.
+
 ## V041226T · 10-dic-2026 · Calidad: fotos en los reportes, envío por WhatsApp y mejor maquetación
 - **Enviar por WhatsApp** (en el detalle de una evaluación, y en Historial o Resumen para el período filtrado): genera el informe PDF y el Excel y abre la hoja de compartir del teléfono, con un texto de lote, labor, fecha y resultado.
   - Si el teléfono no deja compartir el Excel desde la app (Chrome en Android solo comparte PDF), el Excel queda en Descargas y el aviso explica cómo adjuntarlo en WhatsApp (clip → Documento).
