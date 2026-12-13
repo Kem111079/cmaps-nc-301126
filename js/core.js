@@ -231,7 +231,7 @@ function pedirRegistro() {
       <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="go" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
       <p id="regErr" class="campo-error" hidden></p>
       <button type="submit" class="btn pri ancho grande">Entrar</button>
-      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura) y no sigue por dónde anda. Con el módulo Control de calidad, las evaluaciones terminadas se guardan también en línea para la gerencia agrícola, con la ubicación de sus estaciones y sin las fotos; mientras se llenan, se ve en línea en qué lote y en qué estación van.</small>
+      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura) y no sigue por dónde anda. Con el módulo Control de calidad, las evaluaciones terminadas se guardan también en línea para la gerencia agrícola, con la ubicación de sus estaciones y sin las fotos; mientras se llenan, se ve en línea el lote, la labor, cuántas estaciones llevan y el resultado parcial (sin las mediciones ni la ubicación).</small>
     </form>`;
     document.body.appendChild(el);
     setTimeout(() => { const i = document.getElementById('regNombre'); if (i) i.focus(); }, 300);

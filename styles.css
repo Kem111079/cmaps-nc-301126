@@ -1298,7 +1298,7 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
 .qt-punto.on,.qt-envivo.on .qt-punto{background:var(--bien);opacity:1;box-shadow:0 0 0 4px var(--bien-f)}
 .qt-envivo{flex:none;display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:999px;background:var(--sup2);color:var(--texto2);font-weight:800}
 .qt-envivo.on{background:var(--bien-f);color:var(--bien)}
-.qt-estado.vivo{flex-wrap:wrap}.qt-estado.vivo span{flex:1 1 auto;white-space:nowrap}.qt-estado.vivo button{margin-left:auto}
+.qt-estado.vivo{flex-wrap:wrap}.qt-estado.vivo span{flex:1 1 auto}.qt-estado.vivo button{margin-left:auto}
 @media (min-width:480px){.qt-tabs button i{display:inline}}
 @media (prefers-reduced-motion:no-preference){.qt-envivo.on .qt-punto{animation:qtLate 2s ease-in-out infinite}}
 @keyframes qtLate{50%{box-shadow:0 0 0 7px transparent}}
@@ -1306,9 +1306,9 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
 .qt-vivo h3 span{display:inline-flex;align-items:center;gap:9px}
 .qt-sub{margin:-4px 0 10px;font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:600}
 .qt-cur{border:1px solid var(--linea);border-radius:14px;padding:11px 12px;margin-bottom:8px;background:var(--sup)}.qt-cur:last-child{margin-bottom:0}
-.qt-cur-cab{display:flex;align-items:flex-start;gap:9px}.qt-cur-cab .qt-punto{margin-top:6px}
-.qt-cur-cab span{flex:1;min-width:0;display:flex;flex-direction:column}.qt-cur-cab span b{font-size:calc(15px * var(--esc));line-height:1.25;overflow-wrap:anywhere}
-.qt-cur-cab span small{font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:600;overflow-wrap:anywhere}
+.qt-cur-cab{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 9px}.qt-cur-cab .qt-punto{margin-top:6px}
+.qt-cur-cab span{flex:1 1 9em;min-width:0;display:flex;flex-direction:column}.qt-cur-cab span b{font-size:calc(15px * var(--esc));line-height:1.25;overflow-wrap:break-word}
+.qt-cur-cab span small{font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:600;overflow-wrap:break-word}
 .qt-parc{font-weight:800;white-space:nowrap}.qt-parc.est-neutro{background:var(--sup2);color:var(--texto2)}
 .qt-prog{height:8px;border-radius:999px;background:var(--sup2);overflow:hidden;margin:10px 0 6px}.qt-prog i{display:block;height:100%;border-radius:999px;background:var(--pri)}
 .qt-cur.pausa .qt-prog i{background:var(--texto2);opacity:.6}
@@ -1320,7 +1320,7 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
   #tabCalidad.qt-on .qt-modo{max-width:420px;margin-left:0}
   .qt-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.qt-kpi b{font-size:calc(34px * var(--esc))}
   .qt-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 14px;align-items:start}.qt-cols>div{display:block;min-width:0}
-  .qt-tabs button{flex:0 0 170px}
+  .qt-tabs button{flex:0 0 auto;min-width:170px;padding:0 14px}
   .qt-vcols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 14px;align-items:start}.qt-vcols>div{min-width:0}
   .qt-inf .btn{flex:0 1 230px}
 }

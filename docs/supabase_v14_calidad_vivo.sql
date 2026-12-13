@@ -26,11 +26,11 @@ revoke all on public.cal_curso from public, anon, authenticated;
 -- Cuántos avisos «en curso» mandó cada teléfono en el día (la tabla es de la v13).
 alter table public.cal_cuota add column if not exists curso integer not null default 0;
 
--- El teléfono manda la lista completa de sus evaluaciones en curso (hasta 30): [{id, h, fila}]. Las que ya no vienen en la
+-- El teléfono manda la lista completa de sus evaluaciones en curso (hasta 30): [{id, h, fila, edad}]. Las que ya no vienen en la
 -- lista se quitan (se guardaron o se descartaron). Devuelve {ok: cuántas quedaron}; con el tope del día, {ok: 0, tope: true}.
 create or replace function public.cal_curso_subir(p_id text, p_curso jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare x jsonb; v_id text; v_h text; v_fila jsonb; ids text[] := '{}'; c int; hoy date := (now() at time zone 'utc')::date;
+declare x jsonb; v_id text; v_h text; v_fila jsonb; v_t timestamptz; ids text[] := '{}'; c int; hoy date := (now() at time zone 'utc')::date;
 begin
   if not _cal_sube(p_id) then raise exception 'sin permiso'; end if;
   if p_curso is null or jsonb_typeof(p_curso) <> 'array' then raise exception 'datos no validos'; end if;
@@ -45,8 +45,11 @@ begin
        or v_h is null or jsonb_typeof(x -> 'h') <> 'string' or v_h !~ '^[a-z0-9]{4,16}$'
        or v_fila is null or jsonb_typeof(v_fila) <> 'object' or length(v_fila::text) > 2500 or v_id = any(ids) then continue; end if;
     ids := ids || v_id;
-    insert into cal_curso (dispositivo, id, h, fila) values (p_id, v_id, v_h, v_fila)
-      on conflict (dispositivo, id) do update set h = excluded.h, fila = excluded.fila, t = now() where cal_curso.h <> excluded.h;
+    -- «edad»: segundos desde que el fiscal la tocó por última vez; así una vieja que llega tarde no parece recién tocada.
+    v_t := now() - make_interval(secs => case when jsonb_typeof(x -> 'edad') = 'number'
+      then least(greatest((x ->> 'edad')::numeric, 0), 1209600)::double precision else 0 end);
+    insert into cal_curso (dispositivo, id, h, fila, t) values (p_id, v_id, v_h, v_fila, v_t)
+      on conflict (dispositivo, id) do update set h = excluded.h, fila = excluded.fila, t = excluded.t where cal_curso.h <> excluded.h;
   end loop;
   delete from cal_curso k where k.dispositivo = p_id and not (k.id = any(ids));
   delete from cal_curso k where k.t < now() - interval '14 days';

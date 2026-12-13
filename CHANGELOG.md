@@ -7,7 +7,8 @@
   - **Recién guardadas**: las de hoy con su hora; al tocar una se abre su detalle.
   - Se actualiza solo cada minuto con la pestaña abierta. Filtra por labor, zona y fiscal.
 - **Qué avisa el teléfono del fiscal**: un resumen de cada evaluación en curso (lote, labor, fiscal, responsable, avance y resultado parcial), a lo sumo cada 45 segundos. No manda las mediciones, la ubicación ni las fotos hasta que la evaluación se guarda. Al guardarla o descartarla deja de salir «en curso».
-- El aviso del registro lo dice: mientras se llenan, se ve en línea en qué lote y en qué estación van.
+- El aviso del registro lo dice: mientras se llenan, se ve en línea el lote, la labor, cuántas estaciones llevan y el resultado parcial (sin las mediciones ni la ubicación).
+- «Hace cuánto» se cuenta desde la última vez que el fiscal tocó la evaluación, no desde que el teléfono recuperó la señal. En Fertilización mecanizada el avance suma las muestras de estático y de profundidad.
 - Un promedio que se muestra como «90 %» ya no sale rotulado «Regular»: se clasifica con el número que se ve.
 - Requiere ejecutar una vez `docs/supabase_v14_calidad_vivo.sql` en Supabase (después del v13). Sin el script, la app sigue como antes y «En vivo» avisa qué falta; lo demás del tablero funciona igual.
 - Con esto queda completo el plan de tres entregas (Administrador de Calidad, evaluaciones en línea con indicadores e informes, y «En vivo»).

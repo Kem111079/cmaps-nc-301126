@@ -125,14 +125,7 @@ function qtRespaldoHtml() {
 /* ── 1b. En curso: en qué van las evaluaciones que se están llenando en este teléfono (v14) ──
    Va un resumen corto de cada una, no lo anotado: lote, labor, fiscal, cuántas estaciones lleva y el resultado parcial.
    Se manda la lista completa; internet quita las que ya no vienen (se guardaron o se descartaron). */
-let _qtCurT = 0, _qtCurUlt = 0, _qtCurEnv = false, _qtCurAlto = '', _qtCurAltoT = 0;
-/* Avance de una evaluación en curso: [anotadas, sugeridas, «estaciones» | «muestras» | «puntos»]. */
-function qtAvance(b) {
-  if (!b.fmt) return [(b.puntos || []).length, CAL_PUNTOS, 'puntos'];
-  const s = calSecs(b).find(x => x.tipo === 'est'); if (!s) return null;
-  const base = s.base ? fCrudas(calPadre(b) || {}, s.base) : null;
-  return [((b.est || {})[s.k] || []).filter(filaCon).length, calSug(s, b, base), calVarios(s.uno)];
-}
+let _qtCurT = 0, _qtCurUlt = 0, _qtCurEnv = false, _qtCurOtra = false, _qtCurAlto = '', _qtCurAltoT = 0;
 function qtCursoFila(b) {
   const t = (s, n) => qtBien(String(s === null || s === undefined ? '' : s).slice(0, n)), ent = x => Math.max(0, Math.min(999, Math.round(Number(x) || 0)));
   const l = (typeof LOTES !== 'undefined' && LOTES[codKey(b.cod || '')]) || {}, modo = ['edita', 'seg'].includes(b.modo) ? b.modo : 'nueva';
@@ -140,7 +133,7 @@ function qtCursoFila(b) {
     act: Math.floor((b.mod || b.creado || 0) / 300000)}; // en qué tramo de 5 minutos se tocó por última vez: así se sabe si sigue activa
   if (b.fmt) { f.fmt = t(b.fmt, 24); const n = (b.cab || {}).nEval; if (n) f.nEval = t(n, 30); } else { f.labor = t(b.labor, 24); f.sub = t(b.sub, 24); }
   if (modo === 'seg') { const d = calSegDef(b); f.seg = t(d ? d.t : 'Seguimiento', 60); }
-  try { const a = qtAvance(b); if (a) { f.h = ent(a[0]); f.de = ent(a[1]); f.u = t(a[2], 20); } } catch (_) {}
+  try { const a = calAvance(b); if (a) { f.h = ent(a[0]); f.de = ent(a[1]); f.u = t(a[2], 20); } } catch (_) {}
   try {
     let r = null;
     if (b.fmt) { const ctx = calCtx(b); r = ctx ? fichaRes(ctx) : null; } else r = calificar({labor: b.labor, sub: b.sub, puntos: b.puntos || [], unaVez: b.unaVez || {}});
@@ -156,10 +149,11 @@ function qtCursoCambio(pronto) {
   clearTimeout(_qtCurT); _qtCurT = setTimeout(() => { _qtCurT = 0; qtCursoSubir(); }, ms);
 }
 async function qtCursoSubir() {
-  if (_qtCurEnv || !qtPuedeSubir() || !navigator.onLine || typeof calBorLista !== 'function') return false;
+  if (_qtCurEnv) { _qtCurOtra = true; return false; } // hay un aviso en camino: al terminar se manda lo nuevo
+  if (!qtPuedeSubir() || !navigator.onLine || typeof calBorLista !== 'function') return false;
   if (_qtCurAlto && Date.now() - _qtCurAltoT < 30 * 60000) return false; // sin permiso, sin la v14 o tope del día: no insistir
   let lista = [], ant = '';
-  try { lista = calBorLista().filter(b => b && qtIdOk(b.id)).slice(0, 30).map(b => { const fila = qtCursoFila(b); return {id: b.id, h: qtHash(JSON.stringify(fila)), fila}; }); } catch (_) { return false; }
+  try { lista = calBorLista().filter(b => b && qtIdOk(b.id)).slice(0, 30).map(b => { const fila = qtCursoFila(b); return {id: b.id, h: qtHash(JSON.stringify(fila)), fila, edad: Math.max(0, Math.min(1209600, Math.round((Date.now() - (b.mod || b.creado || Date.now())) / 1000)) || 0)}; }); } catch (_) { return false; } // edad: segundos desde que se tocó por última vez
   const hh = lista.length ? qtHash(lista.map(x => x.id + ':' + x.h).sort().join('|')) : '';
   try { ant = localStorage.getItem(QT_CURSO) || ''; } catch (_) {}
   if (hh === ant) return false; // internet ya tiene esto mismo (o nunca hubo nada en curso)
@@ -172,8 +166,9 @@ async function qtCursoSubir() {
   } catch (e) {
     const m = String(e && e.message || e);
     _qtCurAlto = /sin permiso/i.test(m) ? 'permiso' : /PGRST202|could not find|cal_curso_subir|404/i.test(m) ? 'v14' : '';
+    if (!_qtCurAlto) { try { localStorage.setItem(QT_CURSO, '?'); } catch (_) {} } // no se sabe si llegó: lo siguiente se manda aunque la lista quede vacía
     return false;
-  } finally { _qtCurEnv = false; _qtCurUlt = Date.now(); if (_qtCurAlto) _qtCurAltoT = Date.now(); }
+  } finally { _qtCurEnv = false; _qtCurUlt = Date.now(); if (_qtCurAlto) _qtCurAltoT = Date.now(); if (_qtCurOtra) { _qtCurOtra = false; qtCursoCambio(true); } }
 }
 function qtLatido() {
   if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar();
@@ -193,6 +188,7 @@ function qtUi() {
   if (!_qtUi) {
     let x = null; try { x = JSON.parse(localStorage.getItem(QT_UI) || 'null'); } catch (_) {}
     const u = Object.assign({modo: 'tel', per: '30', tab: 'vivo', labor: '', zona: '', fiscal: '', res: '', fil: false}, x && typeof x === 'object' ? x : {});
+    if (x && typeof x === 'object' && !x.v2) u.tab = 'vivo'; u.v2 = 1; // quien venía de la versión anterior también abre en «En vivo»
     if (!['tel', 'linea'].includes(u.modo)) u.modo = 'tel'; if (!['hoy', '7', '30', 'zafra'].includes(u.per)) u.per = '30'; if (!QT_TABS.includes(u.tab)) u.tab = 'vivo';
     ['labor', 'zona', 'fiscal', 'res'].forEach(k => { if (typeof u[k] !== 'string') u[k] = ''; });
     _qtUi = u;
@@ -304,6 +300,7 @@ async function qtBajar(manual = false) {
   } catch (e) {
     const t = String(e && e.message || e);
     if (/sin permiso|clave incorrecta/i.test(t) && _qtE) { _qtE.crudas.clear(); _qtE.filas.clear(); _qtE.n = 0; _qtE.t = 0; _qtDet.clear(); kvSet(QT_ESPEJO, null); } // internet ya no le da permiso: lo bajado se borra
+    if (/sin permiso|clave incorrecta/i.test(t)) { _qtV = null; _qtVErr = 'permiso'; }
     _qtErr = /sin permiso/i.test(t) ? 'Internet no reconoce a este teléfono como Administrador de Calidad. Si se lo acaban de dar, espere dos minutos y toque Actualizar.'
       : /clave incorrecta/i.test(t) ? 'La clave del panel guardada en este teléfono ya no es la correcta: ábralo de nuevo en Ajustes → Usuarios.'
       : /PGRST202|could not find|cal_lista|404/i.test(t) ? 'Falta activar el tablero en la base de datos: el administrador debe correr el script v13 en Supabase.'
@@ -344,7 +341,10 @@ async function qtVivoBajar(manual = false) {
   qtPintaSi(); return !_qtVErr;
 }
 /* Con «En vivo» a la vista, el tablero se actualiza solo cada minuto. */
-if (!navigator.webdriver) setInterval(() => { if (qtVisible() && qtUi().tab === 'vivo' && navigator.onLine) { qtBajar(); qtVivoBajar(); } }, 60000);
+if (!navigator.webdriver) setInterval(() => { if (!qtVisible() || qtUi().tab !== 'vivo') return; if (navigator.onLine) { qtBajar(); qtVivoBajar(); } else qtPintaSi(); }, 60000);
+window.addEventListener('offline', () => { if (typeof qtVisible === 'function' && qtVisible()) qtPintaSi(); }); // sin internet deja de decir «En vivo»
+/* Por qué no hay evaluaciones en curso a la vista: '' (sí hay datos), v14, permiso, clave, sinred, red o consulta. */
+const qtVivoEst = () => _qtVErr === 'v14' || _qtVErr === 'permiso' ? _qtVErr : _qtV ? '' : !(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave() ? 'clave' : !navigator.onLine ? 'sinred' : _qtVErr === 'red' ? 'red' : 'consulta';
 /* Evaluaciones completas de una lista de resumidas: las que faltan se piden de 40 en 40. */
 async function qtDetalles(es) {
   const faltan = es.filter(e => !_qtDet.has(e.id));
@@ -439,7 +439,7 @@ const qtRecFila = e => `<button type="button" class="cos-fila qt-fila qt-rec" da
 /* «En vivo»: lo de hoy, lo que se está llenando ahora y lo recién guardado. */
 function qtVivo(F) {
   const hoy = qtHoy(), es = qtDelPeriodo(F, hoy, hoy).sort((a, b) => (b.guardado || 0) - (a.guardado || 0)), n = es.length, prom = calProm(es), res = qtResProm(prom);
-  const cur = qtVivoLista(), act = cur.filter(c => c.min < QT_PAUSA).length, malas = es.filter(e => e.res === 'Malo');
+  const ve = qtVivoEst(), cur = ve ? [] : qtVivoLista(), act = cur.filter(c => c.min < QT_PAUSA).length, malas = es.filter(e => e.res === 'Malo');
   // Frente a lo habitual: evaluaciones por día (los días con evaluaciones de los 30 anteriores) y cumplimiento de los 7 días anteriores
   const ant = qtDelPeriodo(F, qtDia(hoy, -30), qtDia(hoy, -1)), dias = new Set(ant.map(e => e.fecha)).size, med = dias ? Math.round(ant.length / dias) : null;
   const dN = med === null ? `${qtPl(new Set(es.map(e => e.cod)).size, 'lote', 'lotes')} · ${qtPl(new Set(es.map(qtFiscal)).size, 'fiscal', 'fiscales')}` : n === med ? 'igual al promedio diario' : `${n > med ? '▲' : '▼'} ${nf0.format(Math.abs(n - med))} ${n > med ? 'sobre' : 'bajo'} el promedio diario`;
@@ -447,14 +447,17 @@ function qtVivo(F) {
   if (prom !== null && p7 !== null) { const d = Math.round(prom) - Math.round(p7); dP = d ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d)} punto${Math.abs(d) === 1 ? '' : 's'} frente a 7 días` : ' · igual que en 7 días'; dCls = d > 0 ? 'sube' : d < 0 ? 'baja' : ''; }
   const kpis = `<div class="qt-kpis">${qtKpi('pri', 'Evaluaciones hoy', nf0.format(n), dN, med !== null && n > med ? 'sube' : '')}
     ${qtKpi(prom === null ? 'neutro' : calCls(res), 'Cumplimiento hoy', prom === null ? '—' : `${nf0.format(prom)}<small>%</small>`, prom === null ? 'Sin evaluaciones calificadas' : `${res}${dP}`, dCls)}
-    ${qtKpi('bien', 'En curso ahora', _qtV ? nf0.format(cur.length) : '—', !_qtV ? (_qtVErr === 'v14' ? 'Falta activarlo' : 'Consultando…') : cur.length ? `${qtPl(act, 'activa', 'activas')}${cur.length - act ? ` · ${nf0.format(cur.length - act)} en pausa` : ''}` : 'Nadie evaluando')}
+    ${qtKpi('bien', 'En curso ahora', ve ? '—' : nf0.format(cur.length), ve ? ({v14: 'Falta activarlo', permiso: 'Sin permiso', clave: 'Falta la clave del panel', sinred: 'Sin internet', red: 'No se pudo consultar'})[ve] || 'Consultando…' : cur.length ? `${qtPl(act, 'activa', 'activas')}${cur.length - act ? ` · ${nf0.format(cur.length - act)} en pausa` : ''}` : 'Nadie evaluando')}
     ${qtKpi(malas.length ? 'mal' : 'neutro', 'Malas hoy', nf0.format(malas.length), malas.length ? `Lote ${esc(malas[0].cod)} · ${esc(calNom(malas[0]))}${malas.length > 1 ? ` y ${nf0.format(malas.length - 1)} más` : ''}` : 'Ninguna')}</div>`;
-  const vacioCur = _qtVErr === 'v14' ? `<p class="vacio">${ico('alert')} Para ver las evaluaciones en curso falta un paso: el administrador debe correr el script v14 en Supabase.</p>`
-    : _qtVErr === 'permiso' ? `<p class="vacio">${ico('alert')} Internet no reconoce a este teléfono como Administrador de Calidad.</p>`
-    : !_qtV ? `<p class="vacio">${navigator.onLine ? 'Consultando las evaluaciones en curso…' : 'Sin internet: no se puede ver lo que está en curso.'}</p>`
+  const vacioCur = ve === 'v14' ? `<p class="vacio">${ico('alert')} Para ver las evaluaciones en curso falta un paso: el administrador debe correr el script v14 en Supabase.</p>`
+    : ve === 'permiso' ? `<p class="vacio">${ico('alert')} Internet no reconoce a este teléfono como Administrador de Calidad, o la clave del panel ya no es la correcta.</p>`
+    : ve === 'clave' ? '<p class="vacio">Falta la clave del panel: escríbala en Ajustes → Usuarios para ver lo que está en curso.</p>'
+    : ve === 'sinred' ? '<p class="vacio">Sin internet: no se puede ver lo que está en curso.</p>'
+    : ve === 'red' ? '<p class="vacio">No se pudo consultar lo que está en curso (sin señal o internet lento). Se reintenta en un minuto.</p>'
+    : ve ? '<p class="vacio">Consultando las evaluaciones en curso…</p>'
     : '<p class="vacio">Nadie está evaluando en este momento. Cuando un fiscal empiece una evaluación, aparece aquí.</p>';
   const enCurso = `<section class="qt-tarj qt-vivo"><h3><span><i class="qt-punto${cur.length ? ' on' : ''}" aria-hidden="true"></i>En curso ahora</span>${cur.length ? `<small>${qtPl(cur.length, 'evaluación', 'evaluaciones')}</small>` : ''}</h3>
-    ${cur.length ? `<p class="qt-sub">Se van llenando conforme el fiscal anota cada estación.${_qtVErr === 'red' ? ' No se pudo actualizar: se muestra lo último.' : ''}</p>${cur.slice(0, 40).map(qtCursoHtml).join('')}` : vacioCur}</section>`;
+    ${cur.length ? `<p class="qt-sub">Se van llenando conforme el fiscal anota cada estación.${_qtVErr === 'red' ? ' No se pudo actualizar: se muestra lo último.' : ''}</p>${cur.slice(0, 40).map(qtCursoHtml).join('')}${cur.length > 40 ? `<p class="pie">Y ${nf0.format(cur.length - 40)} más, con menos movimiento.</p>` : ''}` : vacioCur}</section>`;
   const rec = `<section class="qt-tarj"><h3>Recién guardadas<small>hoy · ${nf0.format(n)}</small></h3>
     ${n ? es.slice(0, 12).map(qtRecFila).join('') + (n > 12 ? `<button type="button" class="btn ter ancho" data-qtver="hoy">Ver las ${nf0.format(n)} de hoy</button>` : '') : '<p class="vacio">Hoy todavía no se ha guardado ninguna evaluación.</p>'}</section>`;
   return `${kpis}<div class="qt-vcols"><div>${enCurso}</div><div>${rec}</div></div>`;
