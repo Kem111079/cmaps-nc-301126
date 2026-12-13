@@ -1557,6 +1557,14 @@ async function suite(nav, disp, extra) {
         if (!a.p_n) filas.push({tel: 'ff00ff00ff', id: 'calmala1', rev: 1, n: n + 1, t: 'x', nombre: '<b>N</b>', f: {cod: '<img src=x onerror="window.__xss=1">', hac: '"><script>window.__xss=2</script>', zona: 'Z', fecha: hoy, labor: 'cosecha', sub: 'manual', contratista: '<i>c</i>', evaluador: 'E', pct: 500, res: 'Bueno', desv: '<u>d</u>'}},
           {tel: 'ff00ff00ff', id: 'calmala2', rev: 1, n: n + 2, t: 'x', nombre: 'N', f: {cod: '1', fecha: hoy, fmt: 'constructor', pct: 50, res: 'Malo'}}, {tel: '../x', id: 'calmala3', n: n + 3, f: {fecha: hoy}}, {tel: 'ff00ff00ff', id: 'calmala4', n: n + 4, f: {fecha: '2026-99-99x'}});
         return {filas, n: Math.max(n, a.p_n || 0) + (a.p_n ? 0 : 4), mas: false, ahora: new Date().toISOString()}; }
+      if (fn === 'cal_curso_subir') return {ok: a.p_curso.length};
+      if (fn === 'cal_vivo') { if (modo === 'sinv14') throw new Error('Could not find the function public.cal_vivo(p_clave, p_id) in the schema cache'); const hace = m => new Date(Date.now() - m * 60000).toISOString();
+        return {ahora: new Date().toISOString(), curso: [
+          {tel: 'ab12cd34ef', id: 'calv01', t: hace(2), nombre: 'Tel. Uno', f: {cod: '1301', hac: '<b>H</b>', zona: 'Z', modo: 'nueva', fmt: 'siembra', evaluador: 'Fiscal Uno', h: 6, de: 10, u: 'estaciones', pct: 83}},
+          {tel: 'ab12cd34ef', id: 'calv02', t: hace(40), nombre: 'Tel. Uno', f: {cod: '905', modo: 'seg', seg: 'Germinación', fmt: 'siembra', h: 1, de: 3, u: 'estaciones'}},
+          {tel: 'ab12cd34ef', id: 'calqt01', t: hace(1), nombre: 'Tel. Uno', f: {cod: '1301', modo: 'nueva', fmt: 'siembra', h: 3, de: 3, u: 'estaciones', pct: 100}},
+          {tel: '../x', id: 'calv03', t: hace(1), f: {cod: '1'}}, {tel: 'ff00ff00ff', id: 'calv04', t: 'x', f: {cod: '1'}}, {tel: 'ff00ff00ff', id: 'calv05', t: hace(1), f: {cod: '<img src=x onerror="window.__xss=3">', fmt: 'constructor'}},
+          {tel: 'ff00ff00ff', id: 'calv06', t: hace(30 * 60), f: {cod: '7', labor: 'cosecha', sub: 'manual'}}]}; }
       if (fn === 'cal_detalle') return a.p_refs.map(x => [...serv.values()].find(y => y.tel === x.tel && y.id === x.id && !y.b)).filter(Boolean).map(x => ({tel: x.tel, id: x.id, rev: x.rev, t: x.t, nombre: x.nombre, d: x.d}));
       return null; };
     try {
@@ -1580,6 +1588,7 @@ async function suite(nav, disp, extra) {
       // 3. Tablero: solo con el permiso; lo que llega de internet se limpia
       mostrarTab('calidad'); calVista = 'lista'; renderCalidad(); r.sinRol = !document.querySelector('.qt-modo') && !qtEnLinea();
       localStorage.setItem(CALADM_KEY, '1'); renderCalidad(); r.boton = !!document.querySelector('.qt-modo') && !qtEnLinea() && !!document.querySelector('.q-vistas');
+      r.abreVivo = qtUi().tab === 'vivo'; qtUi().tab = 'ind'; // el tablero abre en «En vivo»; aquí se revisan primero los indicadores
       llam.length = 0; document.querySelector('[data-qtmodo=linea]').click(); await esp(700);
       const el = $('tabCalidad'), lista = llam.find(x => x.fn === 'cal_lista');
       r.tablero = qtEnLinea() && el.classList.contains('qt-on') && el.querySelectorAll('.qt-kpi').length === 4 && !!$('qtGraf') === false && /Tendencia del cumplimiento/.test(el.textContent) && !!el.querySelector('.qt-dist') && /Cumplimiento por labor/.test(el.textContent) && !document.querySelector('.q-vistas');
@@ -1616,8 +1625,24 @@ async function suite(nav, disp, extra) {
       localStorage.setItem(CALADM_KEY, '1'); modo = 'permiso'; llam.length = 0; Object.defineProperty(navigator, 'webdriver', {get: () => false, configurable: true});
       try { qtUi().modo = 'linea'; qtPinta(); await esp(500); qtPinta(); qtPinta(); await esp(300); r.sinBucle = llam.filter(x => x.fn === 'cal_lista').length === 1 && /no reconoce/.test($('tabCalidad').textContent); }
       finally { delete navigator.webdriver; modo = 'ok'; aplicarCalAdm(false); }
+      // 8. En vivo: el teléfono avisa en qué va cada evaluación en curso (sin lo anotado) y el tablero las muestra
+      const bor = {id: 'calqtb1', modo: 'nueva', cod: l.cod, tipo: 'cosecha', fmt: '', labor: 'cosecha', sub: 'manual', fecha: hoy, contratista: 'Frente 9', evaluador: 'Fiscal Vivo', puntos: [{v: {perdidas: '9', tocon: '9', despunte: '9'}, lat: 17.3, lng: -88.5}], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, creado: Date.now(), mod: Date.now()};
+      calBorMapa()[bor.id] = bor; calBorEscribir(); localStorage.removeItem(QT_CURSO); llam.length = 0; _qtCurAlto = '';
+      const env1 = await qtCursoSubir(), mio = ((llam.find(x => x.fn === 'cal_curso_subir') || {a: {}}).a.p_curso || []).find(x => x.id === 'calqtb1');
+      r.cursoSube = env1 === true && !!mio && /^[a-z0-9]{4,16}$/.test(mio.h) && mio.fila.cod === '1301' && mio.fila.h === 1 && mio.fila.de === 5 && mio.fila.u === 'puntos' && typeof mio.fila.pct === 'number' && mio.fila.evaluador === 'Fiscal Vivo' && !/puntos"|lat|17\.3|perdidas/.test(JSON.stringify(mio.fila).replace('"u":"puntos"', ''));
+      llam.length = 0; r.cursoNoRepite = (await qtCursoSubir()) === false && !llam.length;
+      delete calBorMapa()[bor.id]; calBorEscribir(); llam.length = 0; await qtCursoSubir(); const c3 = llam.find(x => x.fn === 'cal_curso_subir');
+      r.cursoQuita = !!c3 && !c3.a.p_curso.some(x => x.id === 'calqtb1');
+      localStorage.removeItem(QT_UI); _qtUi = null; localStorage.setItem(CALADM_KEY, '1'); qtUi().modo = 'linea'; llam.length = 0; pintarListaCal(); await esp(600); await qtVivoBajar(true); await esp(150);
+      const tv = $('tabCalidad'), cur = [...tv.querySelectorAll('.qt-cur')], k3 = [...tv.querySelectorAll('.qt-kpi')].find(k => /En curso ahora/i.test(k.textContent));
+      r.vivo = qtUi().tab === 'vivo' && tv.querySelectorAll('.qt-tabs button').length === 3 && !!tv.querySelector('.qt-envivo.on') && tv.querySelectorAll('.qt-kpi').length === 4 && !!k3 && k3.querySelector('b').textContent.trim() === '2'
+        && cur.length === 2 && /Lote 1301 · Siembra/.test(cur[0].textContent) && /6 de 10 estaciones/.test(cur[0].textContent) && /83 % parcial/.test(cur[0].textContent) && /hace 2 min/.test(cur[0].textContent) && !cur[0].classList.contains('pausa')
+        && /Lote 905 · Germinación/.test(cur[1].textContent) && /en pausa/.test(cur[1].textContent) && /sin resultado/.test(cur[1].textContent) && cur[1].classList.contains('pausa');
+      r.vivoLimpio = !window.__xss && !tv.querySelector('img[src=x]') && !/<b>H<\/b>/.test(tv.innerHTML) && tv.querySelectorAll('.qt-rec').length >= 1 && /Recién guardadas/.test(tv.textContent) && tv.scrollWidth <= tv.clientWidth + 1 && llam.some(x => x.fn === 'cal_vivo' && x.a.p_id === idDispositivo());
+      modo = 'sinv14'; await qtVivoBajar(true); await esp(100); r.vivoSinV14 = /script v14/.test(tv.textContent) && !tv.querySelector('.qt-cur') && !tv.querySelector('.qt-envivo.on'); modo = 'ok';
+      aplicarCalAdm(false); await esp(100); r.vivoOlvida = _qtV === null;
     } catch (e) { r.error = String(e && e.stack || e); }
-    finally { window.nubeRpc = orig; calGuardarTodas(calTodas().filter(e => !/^calqt/.test(e.id))); localStorage.removeItem(CALADM_KEY); localStorage.removeItem(QT_SYNC); localStorage.removeItem(QT_UI); _qtSync = null; _qtUi = null; _qtAlto = ''; document.querySelectorAll('.toast').forEach(t => t.remove()); renderCalidad(); }
+    finally { window.nubeRpc = orig; delete calBorMapa().calqtb1; calBorEscribir(); localStorage.removeItem(QT_CURSO); calGuardarTodas(calTodas().filter(e => !/^calqt/.test(e.id))); localStorage.removeItem(CALADM_KEY); localStorage.removeItem(QT_SYNC); localStorage.removeItem(QT_UI); _qtSync = null; _qtUi = null; _qtAlto = ''; document.querySelectorAll('.toast').forEach(t => t.remove()); renderCalidad(); }
     return r; });
   ok('Calidad en línea: cada evaluación terminada se sube completa, con coordenadas y sin fotos; lo que no cambió no se repite', qt.sube && qt.sinFotos && qt.noRepite && qt.resp && !qt.error, JSON.stringify(qt));
   ok('Calidad en línea: una corrección se vuelve a subir, una eliminada se avisa y una restaurada vuelve; lo rechazado o sin permiso no se insiste', qt.corrige && qt.borra && qt.rech && qt.rechNoInsiste && qt.restaura && qt.permiso, JSON.stringify(qt));
@@ -1625,6 +1650,8 @@ async function suite(nav, disp, extra) {
   ok('Tablero en línea: lo que llega de internet se limpia (sin etiquetas ni fichas desconocidas) y el detalle es solo de consulta', qt.limpia && qt.detalle, JSON.stringify(qt));
   ok('Tablero en línea: los informes salen con las evaluaciones bajadas sin tocar las del teléfono; al perder el permiso se borra lo bajado', qt.informe && qt.pierde, JSON.stringify(qt));
   ok('Calidad en línea: datos raros de internet no rompen los informes, una eliminada sin confirmar se avisa y un fallo al bajar no se reintenta sin fin', qt.raros && qt.borraSinConf && qt.caida && qt.unaMala && qt.sinBucle, JSON.stringify(qt));
+  ok('En vivo: el teléfono avisa en qué va cada evaluación en curso, sin lo anotado, y deja de avisar al terminarla', qt.cursoSube && qt.cursoNoRepite && qt.cursoQuita, JSON.stringify(qt));
+  ok('En vivo: el tablero abre en «En vivo» con lo que se está llenando, las cifras de hoy y lo recién guardado; limpio y sin desborde', qt.abreVivo && qt.vivo && qt.vivoLimpio && qt.vivoSinV14 && qt.vivoOlvida, JSON.stringify(qt));
 
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();

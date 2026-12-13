@@ -169,6 +169,7 @@ function calBorEscribir() {
       await kvSet(CAL_BORS, c);
     }).catch(() => {});
   }
+  if (typeof qtCursoCambio === 'function') qtCursoCambio(); // el tablero «En vivo» del Administrador de Calidad (solo el avance)
   return ok;
 }
 /* Guarda la evaluación abierta. Con calB en null, la que estaba abierta se quita (se guardó, se descartó o se cerró sin datos). */

@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226W';
+const APP_VERSION = 'V041226X';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -52,7 +52,7 @@ async function latido(apertura = false) {
     if (r && 'calidad_admin' in r) aplicarCalAdm(r.calidad_admin); // base de datos con la v12
     enviarErrores(); avisosRevisar();
     if (typeof calParNube === 'function') calParNube(); // parámetros de calidad confirmados (v11)
-    if (typeof qtLatido === 'function') qtLatido(); // evaluaciones de Calidad en línea y tablero (v13)
+    if (typeof qtLatido === 'function') qtLatido(); // evaluaciones de Calidad en línea, en curso y tablero (v13 y v14)
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Errores en campo: se anotan en el teléfono (sin datos de lotes ni textos del técnico) y se mandan con el aviso de uso
@@ -231,7 +231,7 @@ function pedirRegistro() {
       <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="go" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
       <p id="regErr" class="campo-error" hidden></p>
       <button type="submit" class="btn pri ancho grande">Entrar</button>
-      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura) y no sigue por dónde anda. Con el módulo Control de calidad, las evaluaciones terminadas se guardan también en línea para la gerencia agrícola, con la ubicación de sus estaciones y sin las fotos.</small>
+      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura) y no sigue por dónde anda. Con el módulo Control de calidad, las evaluaciones terminadas se guardan también en línea para la gerencia agrícola, con la ubicación de sus estaciones y sin las fotos; mientras se llenan, se ve en línea en qué lote y en qué estación van.</small>
     </form>`;
     document.body.appendChild(el);
     setTimeout(() => { const i = document.getElementById('regNombre'); if (i) i.focus(); }, 300);

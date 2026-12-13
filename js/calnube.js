@@ -1,9 +1,11 @@
-/* CASUR Maps · Calidad en línea (docs/supabase_v13_calidad_evals.sql).
+/* CASUR Maps · Calidad en línea (docs/supabase_v13_calidad_evals.sql y docs/supabase_v14_calidad_vivo.sql).
    1. Cada teléfono con el módulo Control de calidad sube solo, sin que nadie toque nada, una copia de sus evaluaciones
       terminadas (con las coordenadas de las estaciones; las fotos no salen del teléfono).
    2. El Administrador de Calidad las ve en el «Tablero en línea»: indicadores, lista de evaluaciones e informes.
+   3. «En vivo»: cada teléfono avisa en qué van sus evaluaciones en curso (lote, labor, avance y resultado parcial; sin
+      mediciones ni coordenadas) y el tablero las muestra mientras se llenan.
    Lo que llega de internet lo escribió otro teléfono: aquí se revisa y se limpia antes de mostrarlo. */
-const QT_SYNC = 'casur_calidad_sync', QT_UI = 'casur_calidad_tablero', QT_ESPEJO = 'cal_tablero_v1', QT_V = '1';
+const QT_SYNC = 'casur_calidad_sync', QT_UI = 'casur_calidad_tablero', QT_ESPEJO = 'cal_tablero_v1', QT_V = '1', QT_CURSO = 'casur_calidad_curso';
 
 /* ── 1. Subida: qué tiene ya internet (huella de cada evaluación) y qué se eliminó aquí ── */
 let _qtSync = null, _qtSucio = true, _qtCambios = 0, _qtSubiendo = false, _qtAlto = '', _qtAltoT = 0, _qtProg = 0;
@@ -59,7 +61,7 @@ function qtAlGuardar(antes, a) {
     const d = s.del.filter(id => !ya.has(id)); if (d.length !== s.del.length) { s.del = d; c = true; } // se restauró de la papelera
     if (c) qtSyncGuardar();
   } catch (_) {}
-  _qtHuellas = new WeakMap(); _qtSucio = true; _qtCambios++; qtProgramar();
+  _qtHuellas = new WeakMap(); _qtSucio = true; _qtCambios++; qtProgramar(); qtCursoCambio(true);
 }
 /* Las subidas automáticas no corren en las pruebas (allí se llama a qtSubir a mano). */
 function qtProgramar(ms = 4000) { if (navigator.webdriver) return; clearTimeout(_qtProg); _qtProg = setTimeout(() => { qtSubir(); }, ms); }
@@ -120,22 +122,78 @@ function qtRespaldoHtml() {
     : `${nf0.format(r.si)} de ${nf0.format(r.tot)} evaluaciones en línea. ${r.falta === 1 ? 'La que falta se envía sola' : 'Las que faltan se envían solas'} cuando haya internet.`;
   return `<p class="pie qt-resp" id="qtResp">${t}</p>`;
 }
+/* ── 1b. En curso: en qué van las evaluaciones que se están llenando en este teléfono (v14) ──
+   Va un resumen corto de cada una, no lo anotado: lote, labor, fiscal, cuántas estaciones lleva y el resultado parcial.
+   Se manda la lista completa; internet quita las que ya no vienen (se guardaron o se descartaron). */
+let _qtCurT = 0, _qtCurUlt = 0, _qtCurEnv = false, _qtCurAlto = '', _qtCurAltoT = 0;
+/* Avance de una evaluación en curso: [anotadas, sugeridas, «estaciones» | «muestras» | «puntos»]. */
+function qtAvance(b) {
+  if (!b.fmt) return [(b.puntos || []).length, CAL_PUNTOS, 'puntos'];
+  const s = calSecs(b).find(x => x.tipo === 'est'); if (!s) return null;
+  const base = s.base ? fCrudas(calPadre(b) || {}, s.base) : null;
+  return [((b.est || {})[s.k] || []).filter(filaCon).length, calSug(s, b, base), calVarios(s.uno)];
+}
+function qtCursoFila(b) {
+  const t = (s, n) => qtBien(String(s === null || s === undefined ? '' : s).slice(0, n)), ent = x => Math.max(0, Math.min(999, Math.round(Number(x) || 0)));
+  const l = (typeof LOTES !== 'undefined' && LOTES[codKey(b.cod || '')]) || {}, modo = ['edita', 'seg'].includes(b.modo) ? b.modo : 'nueva';
+  const f = {cod: t(b.cod, 24), hac: t(l.hac || b.hac, 60), zona: t(l.zona || b.zona, 40), fecha: qtFechaOk(b.fecha) ? b.fecha : '', contratista: t(b.contratista, 80), evaluador: t(b.evaluador, 60), modo,
+    act: Math.floor((b.mod || b.creado || 0) / 300000)}; // en qué tramo de 5 minutos se tocó por última vez: así se sabe si sigue activa
+  if (b.fmt) { f.fmt = t(b.fmt, 24); const n = (b.cab || {}).nEval; if (n) f.nEval = t(n, 30); } else { f.labor = t(b.labor, 24); f.sub = t(b.sub, 24); }
+  if (modo === 'seg') { const d = calSegDef(b); f.seg = t(d ? d.t : 'Seguimiento', 60); }
+  try { const a = qtAvance(b); if (a) { f.h = ent(a[0]); f.de = ent(a[1]); f.u = t(a[2], 20); } } catch (_) {}
+  try {
+    let r = null;
+    if (b.fmt) { const ctx = calCtx(b); r = ctx ? fichaRes(ctx) : null; } else r = calificar({labor: b.labor, sub: b.sub, puntos: b.puntos || [], unaVez: b.unaVez || {}});
+    if (r && r.tot && r.pct !== null && isFinite(r.pct)) f.pct = calRed(r.pct);
+  } catch (_) {}
+  return f;
+}
+/* Algo cambió en las evaluaciones en curso: se avisa con calma (a lo sumo cada 45 s; al guardar una, a los pocos segundos). */
+function qtCursoCambio(pronto) {
+  if (navigator.webdriver) return;
+  const ms = pronto ? 7000 : Math.max(6000, 45000 - (Date.now() - _qtCurUlt));
+  if (_qtCurT && !pronto) return;
+  clearTimeout(_qtCurT); _qtCurT = setTimeout(() => { _qtCurT = 0; qtCursoSubir(); }, ms);
+}
+async function qtCursoSubir() {
+  if (_qtCurEnv || !qtPuedeSubir() || !navigator.onLine || typeof calBorLista !== 'function') return false;
+  if (_qtCurAlto && Date.now() - _qtCurAltoT < 30 * 60000) return false; // sin permiso, sin la v14 o tope del día: no insistir
+  let lista = [], ant = '';
+  try { lista = calBorLista().filter(b => b && qtIdOk(b.id)).slice(0, 30).map(b => { const fila = qtCursoFila(b); return {id: b.id, h: qtHash(JSON.stringify(fila)), fila}; }); } catch (_) { return false; }
+  const hh = lista.length ? qtHash(lista.map(x => x.id + ':' + x.h).sort().join('|')) : '';
+  try { ant = localStorage.getItem(QT_CURSO) || ''; } catch (_) {}
+  if (hh === ant) return false; // internet ya tiene esto mismo (o nunca hubo nada en curso)
+  _qtCurEnv = true;
+  try {
+    const r = await nubeRpc('cal_curso_subir', {p_id: idDispositivo(), p_curso: lista}, 15000) || {};
+    _qtCurAlto = r.tope ? 'tope' : '';
+    if (!r.tope) { try { if (hh) localStorage.setItem(QT_CURSO, hh); else localStorage.removeItem(QT_CURSO); } catch (_) {} }
+    return !r.tope;
+  } catch (e) {
+    const m = String(e && e.message || e);
+    _qtCurAlto = /sin permiso/i.test(m) ? 'permiso' : /PGRST202|could not find|cal_curso_subir|404/i.test(m) ? 'v14' : '';
+    return false;
+  } finally { _qtCurEnv = false; _qtCurUlt = Date.now(); if (_qtCurAlto) _qtCurAltoT = Date.now(); }
+}
 function qtLatido() {
   if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar();
+  if (_qtCurAlto === 'permiso') _qtCurAltoT = 0; qtCursoSubir();
   if (!qtPuede() && (_qtE || !_qtLimpiado)) { _qtLimpiado = true; qtOlvidar(); } // venció el PIN o ya no tiene el permiso: no queda nada bajado
 }
-window.addEventListener('online', () => { qtProgramar(3000); if (typeof qtVisible === 'function' && qtVisible() && !navigator.webdriver) setTimeout(() => { if (qtVisible()) qtBajar(); }, 1500); });
-if (!navigator.webdriver) setTimeout(() => { qtSubir(); }, 9000);
+window.addEventListener('online', () => { qtProgramar(3000); qtCursoCambio(); if (typeof qtVisible === 'function' && qtVisible() && !navigator.webdriver) setTimeout(() => { if (qtVisible()) qtBajar(); }, 1500); });
+if (!navigator.webdriver) { setTimeout(() => { qtSubir(); }, 9000); setTimeout(() => { qtCursoSubir(); }, 13000); }
 
 /* ── 2. Tablero: lo que se baja queda en el teléfono (espejo) y después solo se piden los cambios ── */
 let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _qtVer = 60, _qtBus = '', _qtIntT = 0, _qtIntMot = '', _qtLimpiado = false;
+let _qtV = null, _qtVBaj = false, _qtVErr = '', _qtVIntT = 0, _qtVAltoT = 0; // «En vivo»: evaluaciones en curso que se bajaron, y cuándo
 const _qtDet = new Map(); // evaluaciones completas ya bajadas (detalle e informes)
 const qtPuede = () => typeof calAdminOk === 'function' && calAdminOk() && typeof nubeLista === 'function' && nubeLista();
+const QT_TABS = ['vivo', 'ind', 'eval'];
 function qtUi() {
   if (!_qtUi) {
     let x = null; try { x = JSON.parse(localStorage.getItem(QT_UI) || 'null'); } catch (_) {}
-    const u = Object.assign({modo: 'tel', per: '30', tab: 'ind', labor: '', zona: '', fiscal: '', res: '', fil: false}, x && typeof x === 'object' ? x : {});
-    if (!['tel', 'linea'].includes(u.modo)) u.modo = 'tel'; if (!['hoy', '7', '30', 'zafra'].includes(u.per)) u.per = '30'; if (!['ind', 'eval'].includes(u.tab)) u.tab = 'ind';
+    const u = Object.assign({modo: 'tel', per: '30', tab: 'vivo', labor: '', zona: '', fiscal: '', res: '', fil: false}, x && typeof x === 'object' ? x : {});
+    if (!['tel', 'linea'].includes(u.modo)) u.modo = 'tel'; if (!['hoy', '7', '30', 'zafra'].includes(u.per)) u.per = '30'; if (!QT_TABS.includes(u.tab)) u.tab = 'vivo';
     ['labor', 'zona', 'fiscal', 'res'].forEach(k => { if (typeof u[k] !== 'string') u[k] = ''; });
     _qtUi = u;
   }
@@ -216,7 +274,7 @@ async function qtEspejo() {
   return _qtEsp;
 }
 /* Sin el permiso, lo que se había bajado se borra de este teléfono. */
-function qtOlvidar() { _qtE = null; _qtDet.clear(); _qtErr = ''; kvSet(QT_ESPEJO, null); }
+function qtOlvidar() { _qtE = null; _qtV = null; _qtVErr = ''; _qtDet.clear(); _qtErr = ''; kvSet(QT_ESPEJO, null); }
 const qtDesdeIni = () => fechaLocalTxt(new Date(Date.now() - 400 * 864e5));
 async function qtBajar(manual = false) {
   if (_qtBajando || !qtPuede()) return false;
@@ -253,6 +311,40 @@ async function qtBajar(manual = false) {
   } finally { _qtBajando = false; }
   qtPintaSi(); return bien;
 }
+/* Una evaluación en curso que llegó de internet → lo justo para la tarjeta de «En vivo». */
+function qtCursoSana(r) {
+  const f = r && r.f; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const t = typeof r.t === 'string' ? Date.parse(r.t) : NaN; if (!isFinite(t)) return null;
+  const p = qtNum(f.pct), pct = p === null ? null : Math.min(100, Math.max(0, p)), ent = x => { const v = qtNum(x); return v === null ? null : Math.max(0, Math.min(999, Math.round(v))); };
+  const e = {id: `c:${r.tel}:${r.id}`, _tel: r.tel, _id: r.id, _nombre: qtTxt(r.nombre, 60), _t: t, cod: qtTxt(f.cod, 24), hac: qtTxt(f.hac, 60), zona: qtTxt(f.zona, 40), contratista: qtTxt(f.contratista, 80), evaluador: qtTxt(f.evaluador, 60),
+    pct, res: pct === null ? '' : calResDe(pct), modo: ['edita', 'seg'].includes(f.modo) ? f.modo : 'nueva', seg: qtTxt(f.seg, 60), h: ent(f.h), de: ent(f.de), u: qtTxt(f.u, 20)};
+  if (typeof f.fmt === 'string' && f.fmt) { if (!/^[a-z0-9_]{1,24}$/i.test(f.fmt) || (f.fmt in Object.prototype)) return null; e.fmt = f.fmt; e.cab = {nEval: qtTxt(f.nEval, 30)}; }
+  else { e.labor = qtTxt(f.labor, 24); e.sub = qtTxt(f.sub, 24); }
+  return e;
+}
+/* Baja las evaluaciones en curso. No se guardan en el teléfono: solo valen mientras son recientes. */
+async function qtVivoBajar(manual = false) {
+  if (_qtVBaj || !qtPuede()) return false;
+  _qtVIntT = Date.now(); // un intento que falla no se repite solo al volver a pintar
+  if (!navigator.onLine || (!(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave())) return false;
+  if (_qtVErr === 'v14' && !manual && Date.now() - _qtVAltoT < 10 * 60000) return false; // falta el script v14: no preguntar cada minuto
+  _qtVBaj = true;
+  try {
+    const r = await nubeRpc('cal_vivo', {p_id: idDispositivo(), p_clave: qtClave()}, 15000);
+    if (!r || !Array.isArray(r.curso)) throw new Error('respuesta no válida');
+    if (!qtPuede()) return false; // perdió el permiso mientras bajaba
+    const ahora = typeof r.ahora === 'string' ? Date.parse(r.ahora) : NaN;
+    _qtV = {t: Date.now(), ahora: isFinite(ahora) ? ahora : Date.now(), curso: r.curso.slice(0, 200).map(qtCursoSana).filter(Boolean)}; _qtVErr = '';
+  } catch (e) {
+    const m = String(e && e.message || e);
+    _qtVErr = /PGRST202|could not find|cal_vivo|404/i.test(m) ? 'v14' : /sin permiso|clave incorrecta/i.test(m) ? 'permiso' : 'red';
+    if (_qtVErr !== 'red') _qtV = null;
+    if (_qtVErr === 'v14') _qtVAltoT = Date.now();
+  } finally { _qtVBaj = false; }
+  qtPintaSi(); return !_qtVErr;
+}
+/* Con «En vivo» a la vista, el tablero se actualiza solo cada minuto. */
+if (!navigator.webdriver) setInterval(() => { if (qtVisible() && qtUi().tab === 'vivo' && navigator.onLine) { qtBajar(); qtVivoBajar(); } }, 60000);
 /* Evaluaciones completas de una lista de resumidas: las que faltan se piden de 40 en 40. */
 async function qtDetalles(es) {
   const faltan = es.filter(e => !_qtDet.has(e.id));
@@ -295,8 +387,9 @@ function qtSegs(E, todas = qtTodas()) {
 const qtModoHtml = () => qtPuede() ? `<div class="segmento qt-modo" role="group" aria-label="Qué evaluaciones se ven"><button type="button" data-qtmodo="linea" class="${qtEnLinea() ? 'activo' : ''}" aria-pressed="${qtEnLinea()}">Tablero en línea</button><button type="button" data-qtmodo="tel" class="${qtEnLinea() ? '' : 'activo'}" aria-pressed="${!qtEnLinea()}">Este teléfono</button></div>` : '';
 const qtTarj = (cls, tit, sub, cuerpo) => `<section class="qt-tarj ${cls}"><h3>${tit}${sub ? `<small>${sub}</small>` : ''}</h3>${cuerpo}</section>`;
 const qtKpi = (cls, rot, val, pie, pieCls = '') => `<div class="qt-kpi k-${cls}"><span>${rot}</span><b>${val}</b><em class="${pieCls}">${pie}</em></div>`;
+const qtResProm = p => p === null || p === undefined ? '' : calResDe(Math.round(p));
 const qtPl = (n, uno, varios) => `${nf0.format(n)} ${n === 1 ? uno : varios}`;
-const qtBarra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${qtPl(g.n, 'evaluación', 'evaluaciones')}${g.malos ? ` · ${qtPl(g.malos, 'mala', 'malas')}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, Number(g.pct) || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
+const qtBarra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${qtPl(g.n, 'evaluación', 'evaluaciones')}${g.malos ? ` · ${qtPl(g.malos, 'mala', 'malas')}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(qtResProm(g.pct))}" style="width:${Math.max(2, Number(g.pct) || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, qtResProm(g.pct))}</div>`;
 const qtEvalFila = (e, conDesv) => `<button type="button" class="cos-fila qt-fila" data-qtid="${esc(e.id)}">${calPctChip(e.pct, e.res)}
   <span class="cos-nom"><b>Lote ${esc(e.cod)} · ${esc(calNom(e))}</b><small>${esc(fechaCortaDM(e.fecha))}${e.hac ? ' · ' + esc(e.hac) : ''}${e.contratista ? ' · ' + esc(e.contratista) : ''}${e.fuera ? ' · fuera del lote' : ''}</small><small>${conDesv && e._desv ? esc(e._desv) : 'Fiscal: ' + esc(qtFiscal(e))}</small></span>${ico('chevRight')}</button>`;
 /* Tendencia del cumplimiento: un punto por día (o por semana si el período es largo). */
@@ -322,8 +415,52 @@ function qtTendencia(E, desde) {
     <p class="qt-lect" id="qtGrafLect" aria-live="polite">${esc(txt(ult))}</p>
     <p class="qt-ley"><span><i class="est-bien"></i>Bueno ≥ 90 %</span><span><i class="est-medio"></i>Regular 75–89 %</span><span><i class="est-mal"></i>Malo &lt; 75 %</span></p>`);
 }
+/* Las evaluaciones en curso que se muestran: con el filtro, sin las que ya se guardaron y con «hace cuánto» según la hora de internet. */
+function qtVivoLista() {
+  if (!_qtV) return [];
+  const u = qtUi(), ya = _qtE ? _qtE.filas : new Map(), ahora = _qtV.ahora + (Date.now() - _qtV.t);
+  return _qtV.curso.filter(c => !(c.modo === 'nueva' && ya.has(`${c._tel}:${c._id}`)) && ahora - c._t < 24 * 36e5
+      && (!u.labor || calTipo(c) === u.labor) && (!u.zona || c.zona === u.zona) && (!u.fiscal || qtFiscal(c) === u.fiscal))
+    .map(c => Object.assign({}, c, {min: Math.max(0, Math.round((ahora - c._t) / 6e4))})).sort((a, b) => a.min - b.min);
+}
+const QT_PAUSA = 15; // minutos sin movimiento para decir «en pausa»
+const qtHace = m => m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`;
+const qtCursoNom = c => c.modo === 'seg' ? (c.seg || 'Seguimiento') : calNom(c) + (c.modo === 'edita' ? ' · corrección' : '');
+function qtCursoHtml(c) {
+  const pausa = c.min >= QT_PAUSA, av = c.h !== null && c.u ? (c.de ? `${nf0.format(c.h)} de ${nf0.format(c.de)} ${esc(c.u)}` : `${nf0.format(c.h)} ${esc(c.u)}`) : '', w = c.h !== null && c.de ? Math.min(100, c.h / c.de * 100) : 0;
+  return `<div class="qt-cur${pausa ? ' pausa' : ''}"><div class="qt-cur-cab"><i class="qt-punto${pausa ? '' : ' on'}" aria-hidden="true"></i><span><b>Lote ${esc(c.cod)} · ${esc(qtCursoNom(c))}</b><small>${c.hac ? esc(c.hac) + ' · ' : ''}${esc(qtFiscal(c))}</small></span>
+    <b class="cal-pct qt-parc est-${c.pct === null ? 'neutro' : calCls(c.res)}">${c.pct === null ? 'sin resultado' : `${nf0.format(c.pct)} % parcial`}</b></div>
+    ${av ? `<div class="qt-prog" role="img" aria-label="${av}"><i style="width:${w.toFixed(0)}%"></i></div>` : ''}
+    <div class="qt-cur-pie"><span>${av}</span><span>${qtHace(c.min)}${pausa ? ' · en pausa' : ''}</span></div></div>`;
+}
+const qtHoraDe = t => t ? new Date(t).toLocaleTimeString('es-NI', {hour: '2-digit', minute: '2-digit', hour12: false}) : '';
+const qtRecFila = e => `<button type="button" class="cos-fila qt-fila qt-rec" data-qtid="${esc(e.id)}">${calPctChip(e.pct, e.res)}
+  <span class="cos-nom"><b>Lote ${esc(e.cod)} · ${esc(calNom(e))}</b><small>${e.hac ? esc(e.hac) + ' · ' : ''}${esc(qtFiscal(e))}${e.fuera ? ' · fuera del lote' : ''}</small></span><time>${e.guardado && fechaLocalTxt(new Date(e.guardado)) === e.fecha ? qtHoraDe(e.guardado) : ''}</time></button>`;
+/* «En vivo»: lo de hoy, lo que se está llenando ahora y lo recién guardado. */
+function qtVivo(F) {
+  const hoy = qtHoy(), es = qtDelPeriodo(F, hoy, hoy).sort((a, b) => (b.guardado || 0) - (a.guardado || 0)), n = es.length, prom = calProm(es), res = qtResProm(prom);
+  const cur = qtVivoLista(), act = cur.filter(c => c.min < QT_PAUSA).length, malas = es.filter(e => e.res === 'Malo');
+  // Frente a lo habitual: evaluaciones por día (los días con evaluaciones de los 30 anteriores) y cumplimiento de los 7 días anteriores
+  const ant = qtDelPeriodo(F, qtDia(hoy, -30), qtDia(hoy, -1)), dias = new Set(ant.map(e => e.fecha)).size, med = dias ? Math.round(ant.length / dias) : null;
+  const dN = med === null ? `${qtPl(new Set(es.map(e => e.cod)).size, 'lote', 'lotes')} · ${qtPl(new Set(es.map(qtFiscal)).size, 'fiscal', 'fiscales')}` : n === med ? 'igual al promedio diario' : `${n > med ? '▲' : '▼'} ${nf0.format(Math.abs(n - med))} ${n > med ? 'sobre' : 'bajo'} el promedio diario`;
+  const p7 = calProm(qtDelPeriodo(F, qtDia(hoy, -7), qtDia(hoy, -1))); let dP = '', dCls = '';
+  if (prom !== null && p7 !== null) { const d = Math.round(prom) - Math.round(p7); dP = d ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d)} punto${Math.abs(d) === 1 ? '' : 's'} frente a 7 días` : ' · igual que en 7 días'; dCls = d > 0 ? 'sube' : d < 0 ? 'baja' : ''; }
+  const kpis = `<div class="qt-kpis">${qtKpi('pri', 'Evaluaciones hoy', nf0.format(n), dN, med !== null && n > med ? 'sube' : '')}
+    ${qtKpi(prom === null ? 'neutro' : calCls(res), 'Cumplimiento hoy', prom === null ? '—' : `${nf0.format(prom)}<small>%</small>`, prom === null ? 'Sin evaluaciones calificadas' : `${res}${dP}`, dCls)}
+    ${qtKpi('bien', 'En curso ahora', _qtV ? nf0.format(cur.length) : '—', !_qtV ? (_qtVErr === 'v14' ? 'Falta activarlo' : 'Consultando…') : cur.length ? `${qtPl(act, 'activa', 'activas')}${cur.length - act ? ` · ${nf0.format(cur.length - act)} en pausa` : ''}` : 'Nadie evaluando')}
+    ${qtKpi(malas.length ? 'mal' : 'neutro', 'Malas hoy', nf0.format(malas.length), malas.length ? `Lote ${esc(malas[0].cod)} · ${esc(calNom(malas[0]))}${malas.length > 1 ? ` y ${nf0.format(malas.length - 1)} más` : ''}` : 'Ninguna')}</div>`;
+  const vacioCur = _qtVErr === 'v14' ? `<p class="vacio">${ico('alert')} Para ver las evaluaciones en curso falta un paso: el administrador debe correr el script v14 en Supabase.</p>`
+    : _qtVErr === 'permiso' ? `<p class="vacio">${ico('alert')} Internet no reconoce a este teléfono como Administrador de Calidad.</p>`
+    : !_qtV ? `<p class="vacio">${navigator.onLine ? 'Consultando las evaluaciones en curso…' : 'Sin internet: no se puede ver lo que está en curso.'}</p>`
+    : '<p class="vacio">Nadie está evaluando en este momento. Cuando un fiscal empiece una evaluación, aparece aquí.</p>';
+  const enCurso = `<section class="qt-tarj qt-vivo"><h3><span><i class="qt-punto${cur.length ? ' on' : ''}" aria-hidden="true"></i>En curso ahora</span>${cur.length ? `<small>${qtPl(cur.length, 'evaluación', 'evaluaciones')}</small>` : ''}</h3>
+    ${cur.length ? `<p class="qt-sub">Se van llenando conforme el fiscal anota cada estación.${_qtVErr === 'red' ? ' No se pudo actualizar: se muestra lo último.' : ''}</p>${cur.slice(0, 40).map(qtCursoHtml).join('')}` : vacioCur}</section>`;
+  const rec = `<section class="qt-tarj"><h3>Recién guardadas<small>hoy · ${nf0.format(n)}</small></h3>
+    ${n ? es.slice(0, 12).map(qtRecFila).join('') + (n > 12 ? `<button type="button" class="btn ter ancho" data-qtver="hoy">Ver las ${nf0.format(n)} de hoy</button>` : '') : '<p class="vacio">Hoy todavía no se ha guardado ninguna evaluación.</p>'}</section>`;
+  return `${kpis}<div class="qt-vcols"><div>${enCurso}</div><div>${rec}</div></div>`;
+}
 function qtIndicadores(F, es, desde) {
-  const u = qtUi(), n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, b = cuenta('Bueno'), g = cuenta('Regular'), m = cuenta('Malo'), cal = b + g + m, sinCal = n - cal;
+  const u = qtUi(), n = es.length, prom = calProm(es), res = qtResProm(prom), cuenta = r => es.filter(e => e.res === r).length, b = cuenta('Bueno'), g = cuenta('Regular'), m = cuenta('Malo'), cal = b + g + m, sinCal = n - cal;
   const lotes = new Set(es.map(e => e.cod)).size, fiscales = new Set(es.map(qtFiscal)).size, segs = qtSegs(F), atras = segs.filter(p => p.x.estado === 'atrasado').length;
   let delta = '', dCls = '';
   if (u.per !== 'zafra' && prom !== null) { const dias = qtDifDias(qtHoy(), desde) + 1, ant = calProm(qtDelPeriodo(F, qtDia(desde, -dias), qtDia(desde, -1)));
@@ -368,6 +505,8 @@ function qtPinta() {
   if (!_qtE) { qtEspejo().then(() => { qtPintaSi(); qtBajar(); }); }
   else if (!_qtBajando && navigator.onLine && !navigator.webdriver && (_qtIntMot === 'clave' ? !!((typeof calAdmRol === 'function' && calAdmRol()) || qtClave()) // ya escribió la clave del panel
     : _qtIntMot === 'red' || Date.now() - Math.max(_qtE.t || 0, _qtIntT) > 60000)) qtBajar(); // ya volvió la señal, o pasó un minuto
+  const vivo = u.tab === 'vivo';
+  if (vivo && _qtE && !_qtVBaj && navigator.onLine && !navigator.webdriver && Date.now() - _qtVIntT > 55000) qtVivoBajar();
   const E = qtTodas(), F = qtDelFiltro(E), desde = qtDesde(), es = qtDelPeriodo(F, desde);
   const opc = (vals, sel) => vals.map(v => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join(''), uniq = f => [...new Set(E.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const nFil = [u.labor, u.zona, u.fiscal].filter(Boolean).length;
@@ -377,12 +516,12 @@ function qtPinta() {
     <label><span>Fiscal de calidad</span><select id="qtFiscal"><option value="">Todos los fiscales</option>${opc(uniq(qtFiscal), u.fiscal)}</select></label></div>` : '';
   el.innerHTML = `${calCab('Tablero en línea · evaluaciones de todos los teléfonos')}
     ${qtModoHtml()}
-    <div class="qt-estado"><span>${esc(est)}</span><button type="button" id="qtAct" ${_qtBajando ? 'disabled' : ''}>${ico('rotate')} Actualizar</button></div>
+    <div class="qt-estado${vivo ? ' vivo' : ''}">${vivo ? `<b class="qt-envivo${_qtV && navigator.onLine && Date.now() - _qtV.t < 150000 ? ' on' : ''}"><i class="qt-punto" aria-hidden="true"></i>En vivo</b>` : ''}<span>${esc(vivo && _qtV && !_qtBajando ? `Actualizado ${qtHoraDe(_qtV.t)}` : est)}</span><button type="button" id="qtAct" ${_qtBajando || _qtVBaj ? 'disabled' : ''}>${ico('rotate')} Actualizar</button></div>
     ${_qtErr ? `<p class="nota est-medio qt-err">${ico('alert')} ${esc(_qtErr)}</p>` : ''}
-    <div class="qt-chips" role="group" aria-label="Período">${QT_PER.map(([k, t]) => `<button type="button" data-qtper="${k}" class="${u.per === k ? 'activo' : ''}" aria-pressed="${u.per === k}">${t}</button>`).join('')}<button type="button" class="fil${nFil ? ' activo' : ''}" id="qtFil" aria-expanded="${!!u.fil}">Filtros${nFil ? ` (${nFil})` : ''}</button></div>
+    <div class="qt-chips" role="group" aria-label="${vivo ? 'Filtros' : 'Período'}">${vivo ? `<span class="qt-hoy">Hoy · ${esc(fechaCortaDM(qtHoy()))}</span>` : QT_PER.map(([k, t]) => `<button type="button" data-qtper="${k}" class="${u.per === k ? 'activo' : ''}" aria-pressed="${u.per === k}">${t}</button>`).join('')}<button type="button" class="fil${nFil ? ' activo' : ''}" id="qtFil" aria-expanded="${!!u.fil}">Filtros${nFil ? ` (${nFil})` : ''}</button></div>
     ${fil}
-    <div class="qt-tabs" role="group" aria-label="Vista del tablero"><button type="button" data-qttab="ind" class="${u.tab === 'ind' ? 'activo' : ''}" aria-pressed="${u.tab === 'ind'}">Indicadores</button><button type="button" data-qttab="eval" class="${u.tab === 'eval' ? 'activo' : ''}" aria-pressed="${u.tab === 'eval'}">Evaluaciones${es.length ? ` <i>${nf0.format(es.length)}</i>` : ''}</button></div>
-    <div class="qt-cuerpo">${!_qtE ? '<p class="vacio">Cargando el tablero…</p>' : u.tab === 'ind' ? qtIndicadores(F, es, desde) : qtEvaluaciones(es)}</div>
+    <div class="qt-tabs" role="group" aria-label="Vista del tablero"><button type="button" data-qttab="vivo" class="${vivo ? 'activo' : ''}" aria-pressed="${vivo}">En vivo</button><button type="button" data-qttab="ind" class="${u.tab === 'ind' ? 'activo' : ''}" aria-pressed="${u.tab === 'ind'}">Indicadores</button><button type="button" data-qttab="eval" class="${u.tab === 'eval' ? 'activo' : ''}" aria-pressed="${u.tab === 'eval'}">Evaluaciones${es.length ? ` <i>${nf0.format(es.length)}</i>` : ''}</button></div>
+    <div class="qt-cuerpo">${!_qtE ? '<p class="vacio">Cargando el tablero…</p>' : vivo ? qtVivo(F) : u.tab === 'ind' ? qtIndicadores(F, es, desde) : qtEvaluaciones(es)}</div>
     <button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>`;
   const b = $('qtBus'); if (b) b.oninput = () => { _qtBus = b.value; _qtVer = 60; const l = $('qtLista'); if (l) l.innerHTML = qtListaHtml(qtDelPeriodo(qtDelFiltro(), qtDesde())); };
   const g = $('qtGraf'); if (g) { // tocar o pasar el puntero por la gráfica dice el dato de ese día
@@ -400,10 +539,11 @@ function qtClic(t) {
   if (d.qtmodo) { if (!qtPuede()) return true; u.modo = d.qtmodo === 'linea' ? 'linea' : 'tel'; if (u.modo === 'tel') $('tabCalidad').classList.remove('qt-on'); return listo(); }
   if (!qtEnLinea()) return false;
   if (d.qtper) { if (QT_PER.some(p => p[0] === d.qtper)) u.per = d.qtper; _qtVer = 60; return listo(); }
-  if (d.qttab) { u.tab = d.qttab === 'eval' ? 'eval' : 'ind'; _qtVer = 60; return listo(); }
+  if (d.qttab) { u.tab = QT_TABS.includes(d.qttab) ? d.qttab : 'ind'; _qtVer = 60; return listo(); }
   if (d.qtres !== undefined) { u.res = d.qtres; _qtVer = 60; return listo(); }
   if (t.id === 'qtFil') { u.fil = !u.fil; return listo(); }
-  if (t.id === 'qtAct') { qtBajar(true); return true; }
+  if (t.id === 'qtAct') { qtBajar(true); if (u.tab === 'vivo') qtVivoBajar(true); return true; }
+  if (d.qtver === 'hoy') { u.tab = 'eval'; u.per = 'hoy'; u.res = ''; _qtBus = ''; _qtVer = 60; qtUiGuardar(); pintarListaCal(); $('tabCalidad').scrollTop = 0; return true; }
   if (d.qtver === 'mal') { u.tab = 'eval'; u.res = ''; _qtBus = ''; _qtVer = 60; qtUiGuardar(); pintarListaCal(); $('tabCalidad').scrollTop = 0; return true; }
   if (d.qtver === 'mas') { _qtVer += 120; const l = $('qtLista'); if (l) l.innerHTML = qtListaHtml(qtDelPeriodo(qtDelFiltro(), qtDesde())); return true; }
   if (d.qtid) { qtAbrir(d.qtid, t); return true; }
