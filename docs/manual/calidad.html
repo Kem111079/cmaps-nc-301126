@@ -959,12 +959,26 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <ol class="pasos">
         <li>Elija el período: <span class="ui">Hoy</span>, <span class="ui">7 días</span>, <span class="ui">30 días</span> o <span class="ui">Zafra</span> (desde el 1 de noviembre).</li>
         <li>Con <span class="ui">Filtros</span> puede dejar una sola labor, una zona o un fiscal.</li>
-        <li><span class="ui">Actualizar</span> trae lo nuevo. Con el tablero abierto, además, se actualiza solo cada dos minutos.</li>
+        <li><span class="ui">Actualizar</span> trae lo nuevo. Con el tablero abierto, además, se actualiza solo: cada minuto en «En vivo» y cada dos minutos en las otras pestañas.</li>
       </ol>
       <p>Arriba dice a qué hora se actualizó y cuántas evaluaciones y teléfonos hay. Lo que se baja queda guardado: sin señal se ve lo último que se bajó.</p>
     </div>
     <figure><img src="img/42_tablero_indicadores.jpg" alt="Tablero en línea con las cifras de evaluaciones, cumplimiento, malas y seguimientos atrasados, y la gráfica de tendencia"><figcaption>Tablero en línea: indicadores del período.</figcaption></figure>
   </div>
+  <h3>En vivo</h3>
+  <div class="con-fig">
+    <div>
+      <p>Es la pestaña con la que abre el tablero. Muestra lo de <b>hoy</b>, sin esperar a que el fiscal termine:</p>
+      <ul>
+        <li><b>Cifras de hoy.</b> Evaluaciones guardadas y cómo van frente al promedio diario; cumplimiento de hoy frente a los siete días anteriores; cuántas están en curso; y las malas, con el lote de la primera.</li>
+        <li><b>En curso ahora.</b> Una tarjeta por cada evaluación que se está llenando: lote, labor, finca y fiscal, cuántas estaciones, muestras o puntos lleva, el resultado parcial y hace cuánto se tocó. Si pasa más de 15 minutos sin movimiento dice <b>en pausa</b>.</li>
+        <li><b>Recién guardadas.</b> Las de hoy, de la más reciente a la más antigua, con su hora. Toque una para ver su detalle.</li>
+      </ul>
+      <p>Cuando el fiscal guarda la evaluación, la tarjeta sale de «En curso» y la evaluación aparece en «Recién guardadas». Si la descarta, la tarjeta desaparece.</p>
+    </div>
+    <figure><img src="img/44_tablero_en_vivo.jpg" alt="Pestaña En vivo del tablero con las cifras de hoy y las tarjetas de las evaluaciones en curso con su avance y resultado parcial"><figcaption>En vivo: lo que se está evaluando ahora.</figcaption></figure>
+  </div>
+  <div class="nota info"><b class="t">Qué avisa el teléfono del fiscal mientras evalúa</b>Solo un resumen: lote, labor, fiscal, responsable, cuántas estaciones lleva y el resultado parcial. Las mediciones, la ubicación de las estaciones y las fotos no se mandan mientras la evaluación está en curso. El aviso sale a lo sumo cada 45 segundos y gasta muy pocos datos; sin señal, el fiscal trabaja igual y el tablero muestra lo último que supo.</div>
   <h3>Indicadores</h3>
   <div class="tabla"><table>
     <thead><tr><th>Recuadro</th><th>Qué dice</th></tr></thead>
@@ -998,7 +1012,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li>Si a un teléfono le quitan el permiso, o el administrador bloquea su modo administrador, lo que había bajado del tablero se borra de ese teléfono.</li>
     <li>En el tablero cada evaluación sale con el nombre del fiscal. El identificador interno de los teléfonos no se muestra ni se comparte.</li>
   </ul>
-  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para activar las evaluaciones en línea y el tablero, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v13_calidad_evals.sql</code>, después del v12. Mientras no se ejecute, las evaluaciones siguen solo en cada teléfono y el tablero avisa qué falta.</div>
+  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para activar las evaluaciones en línea y el tablero, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v13_calidad_evals.sql</code>, después del v12. Para «En vivo» hace falta además <code>docs/supabase_v14_calidad_vivo.sql</code>, después del v13. Mientras no se ejecuten, las evaluaciones siguen solo en cada teléfono y el tablero avisa qué falta.</div>
 </section>
 
 <!-- 16 -->
@@ -1154,7 +1168,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226W, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226X, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>

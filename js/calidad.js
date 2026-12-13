@@ -169,6 +169,7 @@ function calBorEscribir() {
       await kvSet(CAL_BORS, c);
     }).catch(() => {});
   }
+  if (typeof qtCursoCambio === 'function') qtCursoCambio(); // el tablero «En vivo» del Administrador de Calidad (solo el avance)
   return ok;
 }
 /* Guarda la evaluación abierta. Con calB en null, la que estaba abierta se quita (se guardó, se descartó o se cerró sin datos). */
@@ -358,12 +359,16 @@ const calSegFila = ({e, x}, conLote) => `<button type="button" class="cos-fila" 
 const calEvalFila = (e, conLote) => `<button type="button" class="cos-fila cal-fila" data-id="${esc(e.id)}">${calPctChip(e.pct, e.res)}
   <span class="cos-nom"><b>${conLote ? `Lote ${esc(e.cod)} · ` : ''}${esc(calNom(e))}</b><small>${esc(fechaCortaDM(e.fecha))}${conLote && e.hac ? ' · ' + esc(e.hac) : ''}${e.contratista ? ' · ' + esc(e.contratista) : ''}${e.fuera ? ' · fuera del lote' : ''}</small></span>${ico('chevRight')}</button>`;
 /* En qué va la evaluación en curso: estaciones, muestras o puntos anotados. */
-function calAvanceTxt(b) {
-  if (!b.fmt) return `${(b.puntos || []).length} de ${CAL_PUNTOS} puntos`;
-  const s = calSecs(b).find(x => x.tipo === 'est'); if (!s) return '';
-  const base = s.base ? fCrudas(calPadre(b) || {}, s.base) : null;
-  return `${(b.est[s.k] || []).filter(filaCon).length} de ${calSug(s, b, base)} ${calVarios(s.uno)}`;
+/* Avance de una evaluación en curso: [anotadas, sugeridas, «estaciones» | «muestras» | «puntos»]. Suma todas las secciones
+   de estaciones de la ficha (Fertilización lleva dos); null si la ficha no lleva estaciones. */
+function calAvance(b) {
+  if (!b.fmt) return [(b.puntos || []).length, CAL_PUNTOS, 'puntos'];
+  const ss = calSecs(b).filter(x => x.tipo === 'est'); if (!ss.length) return null;
+  let h = 0, de = 0;
+  ss.forEach(s => { h += ((b.est || {})[s.k] || []).filter(filaCon).length; de += calSug(s, b, s.base ? fCrudas(calPadre(b) || {}, s.base) : null); });
+  return [h, de, calVarios(ss[0].uno)];
 }
+function calAvanceTxt(b) { const a = calAvance(b); return a ? `${a[0]} de ${a[1]} ${a[2]}` : ''; }
 const calBorTit = b => b.modo === 'seg' ? `${(calSegDef(b) || {t: 'Seguimiento'}).t} en curso` : b.modo === 'edita' ? 'Corrección en curso' : 'Evaluación en curso';
 const calBorSub = b => `Lote ${b.cod}${b.modo === 'seg' ? '' : ' · ' + calNom(b)}${calAvanceTxt(b) ? ' · ' + calAvanceTxt(b) : ''}`;
 const calAquiClave = () => calLoteAqui() || (calFix() ? 'fuera' : typeof GPS !== 'undefined' && GPS.watch !== null ? 'busca' : 'apagado');

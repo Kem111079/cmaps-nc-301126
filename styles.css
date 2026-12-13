@@ -1257,8 +1257,8 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
 .qt-chips button.activo{background:var(--info-f);border-color:var(--info);color:var(--info)}
 .qt-chips .fil{margin-left:auto;border-style:dashed}
 .qt-filtros{margin-bottom:12px}
-.qt-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:2px solid var(--linea);margin-bottom:12px}
-.qt-tabs button{border:0;background:none;min-height:46px;font-weight:800;font-size:calc(14.5px * var(--esc));color:var(--texto2);border-bottom:3px solid transparent;margin-bottom:-2px;padding:0 4px}
+.qt-tabs{display:flex;border-bottom:2px solid var(--linea);margin-bottom:12px}.qt-tabs button{flex:1 1 auto;min-width:0;white-space:nowrap}.qt-tabs button i{display:none}
+.qt-tabs button{border:0;background:none;min-height:46px;font-weight:800;font-size:min(calc(14.5px * var(--esc)),4.4vw);color:var(--texto2);border-bottom:3px solid transparent;margin-bottom:-2px;padding:0 4px}
 .qt-tabs button.activo{color:var(--pri);border-bottom-color:#d9a521}
 .qt-tabs button i{font-style:normal;margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--sup2);font-size:.86em;font-variant-numeric:tabular-nums}
 .qt-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -1293,11 +1293,34 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
 .qt-bus input{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:2px solid var(--linea);background:var(--sup);color:var(--texto);font-size:calc(15px * var(--esc));margin-bottom:8px}
 .qt-inf{margin:2px 0 10px}
 .qt-resp{display:flex;gap:6px;align-items:flex-start}.qt-resp .ico{color:var(--bien)}
+/* «En vivo»: evaluaciones que se están llenando */
+.qt-punto{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--texto2);opacity:.55}
+.qt-punto.on,.qt-envivo.on .qt-punto{background:var(--bien);opacity:1;box-shadow:0 0 0 4px var(--bien-f)}
+.qt-envivo{flex:none;display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:999px;background:var(--sup2);color:var(--texto2);font-weight:800}
+.qt-envivo.on{background:var(--bien-f);color:var(--bien)}
+.qt-estado.vivo{flex-wrap:wrap}.qt-estado.vivo span{flex:1 1 auto}.qt-estado.vivo button{margin-left:auto}
+@media (min-width:480px){.qt-tabs button i{display:inline}}
+@media (prefers-reduced-motion:no-preference){.qt-envivo.on .qt-punto{animation:qtLate 2s ease-in-out infinite}}
+@keyframes qtLate{50%{box-shadow:0 0 0 7px transparent}}
+.qt-hoy{display:inline-flex;align-items:center;min-height:40px;font-weight:800;font-size:calc(13.5px * var(--esc));color:var(--texto2)}
+.qt-vivo h3 span{display:inline-flex;align-items:center;gap:9px}
+.qt-sub{margin:-4px 0 10px;font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:600}
+.qt-cur{border:1px solid var(--linea);border-radius:14px;padding:11px 12px;margin-bottom:8px;background:var(--sup)}.qt-cur:last-child{margin-bottom:0}
+.qt-cur-cab{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 9px}.qt-cur-cab .qt-punto{margin-top:6px}
+.qt-cur-cab .qt-parc{margin-left:auto}.qt-cur-cab span{flex:1 1 8em;min-width:0;display:flex;flex-direction:column}.qt-cur-cab span b{font-size:calc(15px * var(--esc));line-height:1.25;overflow-wrap:break-word}
+.qt-cur-cab span small{font-size:calc(13px * var(--esc));color:var(--texto2);font-weight:600;overflow-wrap:break-word}
+.qt-parc{font-weight:800;white-space:nowrap}.qt-parc.est-neutro{background:var(--sup2);color:var(--texto2)}
+.qt-prog{height:8px;border-radius:999px;background:var(--sup2);overflow:hidden;margin:10px 0 6px}.qt-prog i{display:block;height:100%;border-radius:999px;background:var(--pri)}
+.qt-cur.pausa .qt-prog i{background:var(--texto2);opacity:.6}
+.qt-cur-pie{display:flex;justify-content:space-between;gap:10px;font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2);font-variant-numeric:tabular-nums}
+.qt-cur-pie span:last-child{text-align:right}
+.qt-rec time{flex:none;font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2);font-variant-numeric:tabular-nums}
 @media (min-width:900px){
   #tabCalidad.qt-on>*{max-width:1180px}
   #tabCalidad.qt-on .qt-modo{max-width:420px;margin-left:0}
   .qt-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.qt-kpi b{font-size:calc(34px * var(--esc))}
   .qt-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 14px;align-items:start}.qt-cols>div{display:block;min-width:0}
-  .qt-tabs{grid-template-columns:repeat(2,170px)}
+  .qt-tabs button{flex:0 0 auto;min-width:170px;padding:0 14px}
+  .qt-vcols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 14px;align-items:start}.qt-vcols>div{min-width:0}
   .qt-inf .btn{flex:0 1 230px}
 }

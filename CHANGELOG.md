@@ -1,5 +1,18 @@
 # Cambios
 
+## V041226X · 13-dic-2026 · Calidad: tablero «En vivo»
+- **En vivo** (pestaña nueva del tablero en línea, con la que abre): lo que está pasando hoy, sin esperar a que el fiscal termine.
+  - **En curso ahora**: una tarjeta por cada evaluación que se está llenando, con lote, labor, finca, fiscal, avance («6 de 10 estaciones»), resultado parcial y hace cuánto se tocó. Con más de 15 minutos sin movimiento dice «en pausa».
+  - **Cifras de hoy**: evaluaciones frente al promedio diario, cumplimiento frente a los 7 días anteriores, en curso y malas.
+  - **Recién guardadas**: las de hoy con su hora; al tocar una se abre su detalle.
+  - Se actualiza solo cada minuto con la pestaña abierta. Filtra por labor, zona y fiscal.
+- **Qué avisa el teléfono del fiscal**: un resumen de cada evaluación en curso (lote, labor, fiscal, responsable, avance y resultado parcial), a lo sumo cada 45 segundos. No manda las mediciones, la ubicación ni las fotos hasta que la evaluación se guarda. Al guardarla o descartarla deja de salir «en curso».
+- El aviso del registro lo dice: mientras se llenan, se ve en línea el lote, la labor, cuántas estaciones llevan y el resultado parcial (sin las mediciones ni la ubicación).
+- «Hace cuánto» se cuenta desde la última vez que el fiscal tocó la evaluación, no desde que el teléfono recuperó la señal. En Fertilización mecanizada el avance suma las muestras de estático y de profundidad.
+- Un promedio que se muestra como «90 %» ya no sale rotulado «Regular»: se clasifica con el número que se ve.
+- Requiere ejecutar una vez `docs/supabase_v14_calidad_vivo.sql` en Supabase (después del v13). Sin el script, la app sigue como antes y «En vivo» avisa qué falta; lo demás del tablero funciona igual.
+- Con esto queda completo el plan de tres entregas (Administrador de Calidad, evaluaciones en línea con indicadores e informes, y «En vivo»).
+
 ## V041226W · 13-dic-2026 · Calidad: evaluaciones en línea y tablero del Administrador de Calidad
 - **Evaluaciones en línea**: cada teléfono con el módulo Control de calidad guarda en línea, solo, una copia de sus evaluaciones terminadas. También sube las que ya tenía guardadas.
   - Va la evaluación completa, con las coordenadas de las estaciones. **Las fotos no se suben**: quedan en el teléfono del fiscal.
