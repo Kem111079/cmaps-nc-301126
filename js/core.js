@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226U';
+const APP_VERSION = 'V041226V';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -49,6 +49,7 @@ async function latido(apertura = false) {
     if (r && 'cosecha' in r) aplicarCosecha(r.cosecha); // base de datos con la v5
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
     if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
+    if (r && 'calidad_admin' in r) aplicarCalAdm(r.calidad_admin); // base de datos con la v12
     enviarErrores(); avisosRevisar();
     if (typeof calParNube === 'function') calParNube(); // parámetros de calidad confirmados (v11)
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
@@ -175,7 +176,7 @@ function aplicarAlcance(a) {
 /* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
    Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
 /* Igual para el módulo Control de calidad (v6). */
-const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok', COORD_KEY = 'casur_coord';
+const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok', COORD_KEY = 'casur_coord', CALADM_KEY = 'casur_calidad_adm';
 const permitidoModulo = k => { try { return localStorage.getItem(k) === '1'; } catch (_) { return false; } };
 const cosechaPermitida = () => permitidoModulo(COS_KEY), calidadPermitida = () => permitidoModulo(CALP_KEY);
 const coordPermitido = () => permitidoModulo(COORD_KEY); // Coordinador de cosecha (v7): cambia el programa y ve Cosecha
@@ -189,6 +190,29 @@ function aplicarModulo(k, ok, nombre) {
   if (!(typeof adminOk === 'function' && adminOk())) toast(v ? `El administrador le activó el módulo ${nombre}.` : `El administrador quitó el módulo ${nombre} de este teléfono.`, {tipo: v ? 'bien' : ''});
 }
 const aplicarCosecha = ok => aplicarModulo(COS_KEY, ok, 'Cosecha'), aplicarCalidad = ok => aplicarModulo(CALP_KEY, ok, 'Control de calidad');
+/* Administrador de Calidad (v12): un teléfono al que el administrador le da el permiso en el panel de Usuarios. Cambia los
+   parámetros de calidad sin la clave del panel; no ve el panel de Usuarios ni nada fuera de Control de calidad.
+   Internet lo vuelve a revisar en cada guardado: la marca del teléfono solo decide qué se muestra. */
+const calAdmRol = () => permitidoModulo(CALADM_KEY) && calidadPermitida();
+const calAdminOk = () => (typeof adminOk === 'function' && adminOk()) || calAdmRol();
+function aplicarCalAdm(ok) {
+  const v = ok === true; if (v === permitidoModulo(CALADM_KEY)) return;
+  try { if (v) localStorage.setItem(CALADM_KEY, '1'); else localStorage.removeItem(CALADM_KEY); } catch (_) {}
+  if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'Ahora es Administrador de Calidad: puede cambiar los parámetros de calidad.' : 'Este teléfono ya no es Administrador de Calidad.', {tipo: v ? 'bien' : ''});
+  if (!v && typeof calParSinPermiso === 'function') calParSinPermiso(); // lo que no había enviado ya no se puede enviar
+  if (document.body.dataset.tab === 'calidad' && typeof renderCalidad === 'function') renderCalidad();
+  // Si la hoja de Parámetros está abierta (no solo en la página) y ya no puede editar, vuelve a solo lectura
+  if (!v && !calAdminOk() && $('parGuardar') && $('hoja').classList.contains('abierta') && typeof abrirParCal === 'function') abrirParCal();
+}
+/* Código corto del teléfono (sale de su identificador, que nunca se muestra): el técnico lo lee en Ajustes → Estado de la app
+   y el administrador lo compara en el panel de Usuarios antes de dar un permiso, para no dárselo a otro con el mismo nombre. */
+function codigoTelefono(id = idDispositivo()) {
+  let h = 0x811c9dc5; const s = 'casur:' + id;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = '';
+  for (let i = 0; i < 6; i++) { c += A[h & 31]; h = (h >>> 5) | ((h & 31) << 27); }
+  return c.slice(0, 3) + '-' + c.slice(3);
+}
 const aplicarCoord = ok => { aplicarModulo(COORD_KEY, ok, 'Coordinador de cosecha'); if (typeof progRefrescar === 'function' && COSECHA) progRefrescar(); };
 function zonaPrincipalFincas(pares) {
   const c = {}; pares.forEach(([h, z]) => { if (!h || !z) return; const o = c[h] || (c[h] = {}); o[z] = (o[z] || 0) + 1; });

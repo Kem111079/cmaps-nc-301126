@@ -887,7 +887,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <div class="con-fig">
     <div>
       <p class="lead">Los parámetros son los valores con los que se compara cada indicador: mínimos, máximos y tolerancias. Se abren en <span class="ui">Calidad → Resumen → Parámetros de calidad</span>, agrupados por ficha.</p>
-      <p><b>Quién los cambia.</b> Solo el administrador. En los demás teléfonos se ven, pero las casillas no se pueden editar.</p>
+      <p><b>Quién los cambia.</b> El administrador y los teléfonos que él nombre <b>Administrador de Calidad</b>. En los demás teléfonos se ven, pero las casillas no se pueden editar.</p>
       <p><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores; el de siembra remite a «los parámetros indicados por la gerencia agrícola». Por eso la app trae valores de partida (Anexo A). Mientras el administrador no los confirme, la hoja dice «Valores de partida, sin confirmar», y cada evaluación calificada con ellos lo lleva anotado en el detalle y en el Excel.</p>
     </div>
     <figure><img src="img/29_parametros.jpg" alt="Hoja Parámetros de calidad con los valores de siembra y el aviso de valores de partida"><figcaption>Parámetros de calidad (vista del administrador).</figcaption></figure>
@@ -902,7 +902,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <ul>
     <li>Las evaluaciones del teléfono calificadas con valores sin confirmar se recalifican solas. Si hay evaluaciones calificadas con parámetros confirmados antes, la app pregunta si también se recalifican.</li>
     <li>Los parámetros se suben a internet y llegan a los demás teléfonos en unos minutos, con la app abierta y con señal. Sin señal, quedan en el teléfono del administrador y se suben solos después; mientras tanto la hoja dice «Todavía no se subieron a internet».</li>
-    <li>Para subirlos, ese teléfono tiene que haber entrado antes al panel de Usuarios con la clave; si no, o si la clave cambió, la app avisa.</li>
+    <li>Para subirlos, el teléfono del administrador tiene que haber entrado antes al panel de Usuarios con la clave; si no, o si la clave cambió, la app avisa. Un Administrador de Calidad no necesita la clave.</li>
     <li>Si mientras tanto se confirmaron otros parámetros desde otro teléfono, los de internet no se pisan: el teléfono baja esos, recalifica con ellos y avisa, para que el administrador los revise.</li>
     <li>En los teléfonos de los técnicos, los parámetros nuevos valen para las evaluaciones que se hagan desde ese momento y para las que estaban sin confirmar.</li>
   </ul>
@@ -913,7 +913,30 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <div class="res">14.37 &lt; 15 → yemas viables pasa a <span class="pill mal">No cumple</span> · ahora 3 de 5 = <b>60 %</b> <span class="pill mal">Malo</span> · la marca «sin confirmar» desaparece</div>
     </div>
   </div>
-  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para que los parámetros viajen entre teléfonos, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v11_calidad_param.sql</code>. Mientras no se ejecute, se guardan solo en el teléfono donde se confirmaron, y la app lo avisa.</div>
+  <h3>Administrador de Calidad</h3>
+  <div class="con-fig">
+    <div>
+      <p>Es un permiso solo para Control de calidad. El teléfono que lo tiene puede cambiar los parámetros y ver su historial, sin el PIN ni la clave del panel. No ve el panel de Usuarios ni cambia nada fuera de Calidad. Puede haber varios.</p>
+      <ol class="pasos">
+        <li>Pídale a la persona que abra <span class="ui">Ajustes → Estado de la app</span> y le lea el <b>Código de este teléfono</b> (seis letras y números, por ejemplo WZK-7XJ).</li>
+        <li>En su teléfono, abra <span class="ui">Usuarios</span>, toque la fila de esa persona y compruebe que el código es el mismo.</li>
+        <li>Toque <span class="ui">Dar Adm. de Calidad</span> y confirme. El teléfono lo recibe al abrir la app con internet, y la fila queda con la etiqueta «Adm. de Calidad».</li>
+      </ol>
+      <p>Para quitarlo, toque <span class="ui">Quitar Adm. de Calidad</span>. También se quita solo si le quita el módulo Calidad o si suspende el teléfono. Internet revisa el permiso cada vez que se guardan parámetros. Si ese teléfono tenía cambios sin enviar, se descartan y vuelve a usar los parámetros de internet.</p>
+      <p>Si dos teléfonos de la lista muestran el mismo código, el panel lo marca <b>(repetido)</b> y no deja dar el permiso a ninguno: quite de la lista el que no corresponda y vuelva a intentar.</p>
+    </div>
+    <figure><img src="img/40_adm_calidad.jpg" alt="Panel de Usuarios con las opciones de un teléfono abiertas y el botón Dar Adm. de Calidad"><figcaption>Panel de Usuarios: «Dar Adm. de Calidad» y el código de cada teléfono.</figcaption></figure>
+  </div>
+  <h3>Historial de cambios</h3>
+  <div class="con-fig">
+    <div>
+      <p>Al final de la hoja de parámetros, <span class="ui">Historial de cambios</span> muestra los últimos 30 cambios, del más reciente al más antiguo: la fecha y la hora, quién guardó y cada valor que cambió (anterior → nuevo). Se consulta con internet y lo ven el administrador y los Administradores de Calidad.</p>
+      <p>Cada registro dice con qué permiso se guardó: <b>Administrador · con la clave del panel</b>, o el nombre del Administrador de Calidad con el código de su teléfono. El nombre lo escribe cada persona en su teléfono; el código no se puede elegir, así que es la referencia segura.</p>
+      <p>Un mismo teléfono puede enviar hasta 20 cambios de parámetros por día. Si llega al tope, lo que guarde queda en el teléfono y se envía solo al día siguiente.</p>
+    </div>
+    <figure><img src="img/41_historial_parametros.jpg" alt="Hoja Historial de parámetros con tres cambios: fecha, quién guardó y el valor anterior y el nuevo"><figcaption>Historial de parámetros: quién, cuándo y qué cambió.</figcaption></figure>
+  </div>
+  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para que los parámetros viajen entre teléfonos, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v11_calidad_param.sql</code>. Para nombrar Administradores de Calidad y guardar el historial, también <code>docs/supabase_v12_calidad_admin.sql</code>. Mientras no se ejecuten, los parámetros se guardan solo en el teléfono donde se confirmaron (o solo los cambia el administrador), y la app lo avisa.</div>
 </section>
 
 <!-- 15 -->
@@ -1068,7 +1091,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226U, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226V, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>

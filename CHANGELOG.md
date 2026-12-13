@@ -1,5 +1,19 @@
 # Cambios
 
+## V041226V · 13-dic-2026 · Calidad: Administrador de Calidad e historial de parámetros
+- **Administrador de Calidad**: un permiso nuevo, solo para Control de calidad. En el panel de Usuarios, cada teléfono tiene «Dar Adm. de Calidad». Ese teléfono puede cambiar los parámetros de calidad sin el PIN ni la clave del panel; no ve el panel de Usuarios ni cambia nada fuera de Calidad.
+  - Puede haber varios. Darle el permiso a un teléfono también le activa el módulo; quitarle el módulo o suspenderlo le quita el permiso.
+  - Internet revisa el permiso cada vez que se guardan parámetros: si se lo quitan, el teléfono vuelve a solo lectura.
+- **Código del teléfono**: cada teléfono muestra un código corto en Ajustes → Estado de la app. El mismo código sale en el panel de Usuarios y en la pregunta de confirmación, para dar el permiso al teléfono correcto aunque dos personas tengan el mismo nombre.
+  - Si dos teléfonos de la lista tienen el mismo código, el panel lo marca «(repetido)» y no deja dar el permiso a ninguno hasta quitar el que no corresponde.
+- **Historial de parámetros** (Parámetros de calidad → Historial de cambios): quién guardó, cuándo y qué valores cambió (antes → después). Lo ven el administrador y los Administradores de Calidad.
+  - Dice con qué permiso se guardó: «Administrador · con la clave del panel» o el nombre del Administrador de Calidad con el código de su teléfono (el nombre lo escribe cada quien; el código no se puede elegir).
+  - Los parámetros que ya estaban confirmados quedan como primer registro.
+- Si a un Administrador de Calidad le quitan el permiso con cambios sin enviar, esos cambios se descartan y su teléfono vuelve a usar los parámetros de internet: no quedan como «confirmados» solo en ese teléfono.
+- Los parámetros se revisan también en internet (solo números, hasta 1 000 000) y un teléfono no puede enviar más de 20 cambios por día.
+- Requiere ejecutar una vez `docs/supabase_v12_calidad_admin.sql` en Supabase. Sin el script, la app sigue como antes: solo el administrador cambia los parámetros.
+- Este es el primer paso de tres: siguen las evaluaciones en línea con el tablero de indicadores y reportes, y después el tablero «En vivo».
+
 ## V041226U · 10-dic-2026 · Calidad: corrige «Enviar por WhatsApp» en Android
 - En Android, «Informe listo · Enviar» no abría WhatsApp: Chrome dice que puede compartir el Excel pero lo rechaza al enviarlo, y la app lo confundía con un toque vencido. Ahora en Chrome (Android y Samsung Internet) el PDF va por la hoja de compartir y el Excel queda en Descargas, con el aviso de cómo adjuntarlo. En iPhone siguen yendo juntos.
 - Si generar el informe tardó, la app ya no intenta abrir la hoja sin el toque: muestra de una vez «Informe listo para enviar» con el botón «Enviar».

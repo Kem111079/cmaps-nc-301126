@@ -1238,3 +1238,9 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
   .q-labs{grid-template-columns:repeat(2,minmax(0,1fr))}.q-labs button{min-height:64px}
 }
 @media (max-width:360px){.cal-segs .cal-pct,.hoja .cos-fila .cal-pct{min-width:60px}}
+
+/* Historial de parámetros de calidad (v12) */
+.par-hist{border:1px solid var(--linea);border-radius:14px;padding:10px 12px;margin:10px 0;background:var(--sup)}
+.par-hist>b{display:block;font-size:calc(15px * var(--esc))}.par-hist>small{display:block;color:var(--texto2);font-size:calc(13px * var(--esc));font-weight:600}
+.par-hist ul{list-style:none;margin:8px 0 0;padding:0}.par-hist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--linea);font-size:calc(14px * var(--esc))}
+.par-hist li span{min-width:0;overflow-wrap:anywhere}.par-hist li b{flex:none;max-width:55%;text-align:right;overflow-wrap:anywhere}
