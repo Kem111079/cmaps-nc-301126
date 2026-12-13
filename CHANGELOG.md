@@ -1,5 +1,20 @@
 # Cambios
 
+## V041226W · 13-dic-2026 · Calidad: evaluaciones en línea y tablero del Administrador de Calidad
+- **Evaluaciones en línea**: cada teléfono con el módulo Control de calidad guarda en línea, solo, una copia de sus evaluaciones terminadas. También sube las que ya tenía guardadas.
+  - Va la evaluación completa, con las coordenadas de las estaciones. **Las fotos no se suben**: quedan en el teléfono del fiscal.
+  - Si una evaluación se corrige, en línea queda la versión nueva (y se conservan las 3 anteriores). Si se elimina, en línea queda marcada como eliminada; si se restaura de la papelera, vuelve.
+  - Se envía al guardar, al abrir la app y cuando vuelve el internet. En Calidad → Pendientes y en Ajustes → Estado de la app dice cuántas ya están en línea.
+- **Tablero en línea** (solo para el Administrador de Calidad y el administrador): en Calidad aparece el botón «Tablero en línea | Este teléfono».
+  - **Indicadores** por período (hoy, 7 días, 30 días o zafra) y con filtros por labor, zona y fiscal: evaluaciones, cumplimiento con su cambio frente al período anterior, malas y seguimientos atrasados; tendencia del cumplimiento; resultado (buenas, regulares y malas); cumplimiento por labor, por responsable y por fiscal; lotes que requieren atención con su principal desviación; seguimientos por hacer.
+  - **Evaluaciones**: la lista de todos los teléfonos, con buscador y filtro por resultado. Al tocar una se baja completa y se ve como en el teléfono que la hizo, solo para consulta.
+  - **Informes en línea**: los mismos informes de Calidad (PDF, Excel, WhatsApp y KMZ) con las evaluaciones de todos los teléfonos, del período o de una sola.
+  - En pantalla ancha (computadora o tableta) el tablero usa todo el ancho.
+  - Lo que se baja queda en el teléfono para verlo sin internet y después solo se piden los cambios. Si al teléfono le quitan el permiso, se borra.
+- Quien no es Administrador de Calidad no puede leer las evaluaciones de otros teléfonos: internet revisa el permiso en cada consulta, y ningún teléfono ve el identificador de otro.
+- El aviso del registro ahora dice que las evaluaciones de Calidad se guardan en línea con la ubicación de sus estaciones.
+- Requiere ejecutar una vez `docs/supabase_v13_calidad_evals.sql` en Supabase (después del v12). Sin el script, la app sigue como antes y el tablero avisa qué falta.
+
 ## V041226V · 13-dic-2026 · Calidad: Administrador de Calidad e historial de parámetros
 - **Administrador de Calidad**: un permiso nuevo, solo para Control de calidad. En el panel de Usuarios, cada teléfono tiene «Dar Adm. de Calidad». Ese teléfono puede cambiar los parámetros de calidad sin el PIN ni la clave del panel; no ve el panel de Usuarios ni cambia nada fuera de Calidad.
   - Puede haber varios. Darle el permiso a un teléfono también le activa el módulo; quitarle el módulo o suspenderlo le quita el permiso.

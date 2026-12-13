@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226V';
+const APP_VERSION = 'V041226W';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -52,6 +52,7 @@ async function latido(apertura = false) {
     if (r && 'calidad_admin' in r) aplicarCalAdm(r.calidad_admin); // base de datos con la v12
     enviarErrores(); avisosRevisar();
     if (typeof calParNube === 'function') calParNube(); // parámetros de calidad confirmados (v11)
+    if (typeof qtLatido === 'function') qtLatido(); // evaluaciones de Calidad en línea y tablero (v13)
   } catch (e) { if (/latido|function|PGRST202|404/i.test(e.message)) nubeRpc('latido', base, 8000).catch(() => {}); } // base de datos aún sin la v2
 }
 /* ── Errores en campo: se anotan en el teléfono (sin datos de lotes ni textos del técnico) y se mandan con el aviso de uso
@@ -200,6 +201,7 @@ function aplicarCalAdm(ok) {
   try { if (v) localStorage.setItem(CALADM_KEY, '1'); else localStorage.removeItem(CALADM_KEY); } catch (_) {}
   if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'Ahora es Administrador de Calidad: puede cambiar los parámetros de calidad.' : 'Este teléfono ya no es Administrador de Calidad.', {tipo: v ? 'bien' : ''});
   if (!v && typeof calParSinPermiso === 'function') calParSinPermiso(); // lo que no había enviado ya no se puede enviar
+  if (!v && !calAdminOk() && typeof qtOlvidar === 'function') qtOlvidar(); // lo que bajó del tablero en línea se borra de este teléfono
   if (document.body.dataset.tab === 'calidad' && typeof renderCalidad === 'function') renderCalidad();
   // Si la hoja de Parámetros está abierta (no solo en la página) y ya no puede editar, vuelve a solo lectura
   if (!v && !calAdminOk() && $('parGuardar') && $('hoja').classList.contains('abierta') && typeof abrirParCal === 'function') abrirParCal();
@@ -229,7 +231,7 @@ function pedirRegistro() {
       <label class="campo">Nombre y apellido<input id="regNombre" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="go" required minlength="5" placeholder="Ej.: Juan Pérez"></label>
       <p id="regErr" class="campo-error" hidden></p>
       <button type="submit" class="btn pri ancho grande">Entrar</button>
-      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura). No registra su ubicación.</small>
+      <small class="reg-nota">La app registra de forma anónima el uso de este teléfono (versión y última apertura) y no sigue por dónde anda. Con el módulo Control de calidad, las evaluaciones terminadas se guardan también en línea para la gerencia agrícola, con la ubicación de sus estaciones y sin las fotos.</small>
     </form>`;
     document.body.appendChild(el);
     setTimeout(() => { const i = document.getElementById('regNombre'); if (i) i.focus(); }, 300);

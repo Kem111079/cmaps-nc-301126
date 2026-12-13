@@ -116,8 +116,8 @@ function calDesvio(e) {
 const calSegsPorHacer = es => es.filter(e => e.fmt && FICHAS[e.fmt]).flatMap(e => fichaSegs(e).concat(calDesp2(e, es)).filter(x => !x.hecho).map(x => ({e, x}))).sort((a, b) => a.x.toca.localeCompare(b.x.toca));
 /* Los del período: también los de evaluaciones anteriores cuya ventana llega al período (la 2.ª despoblación toca unos 130 días después de la 1.ª). */
 function calSegsPorHacerDe(es) {
-  const desde = calFil.dias ? fechaLocalTxt(new Date(Date.now() - calFil.dias * 864e5)) : '';
-  return calSegsPorHacer([...new Set(es.concat(calFiltradas(null, true)))]).filter(p => es.includes(p.e) || !desde || p.x.hasta >= desde);
+  const desde = _calFuente ? _calFuente.desde || '' : calFil.dias ? fechaLocalTxt(new Date(Date.now() - calFil.dias * 864e5)) : '';
+  return calSegsPorHacer([...new Set(es.concat(_calFuente ? _calFuente.todas || [] : calFiltradas(null, true)))]).filter(p => es.includes(p.e) || !desde || p.x.hasta >= desde);
 }
 /* ── Reporte ejecutivo del período ── */
 function calInformeGeneral(es) {
@@ -310,19 +310,20 @@ async function calLogo() {
 }
 /* Informe del período filtrado. soloLibro: devuelve el libro sin descargarlo (para el ZIP con fotos). */
 async function excelCalidad(soloLibro = false) {
-  const es = calFiltradas(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
+  const es = calRepEs(), linea = !!_calFuente; if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
   const libro = await xlsxPro([calInformeGeneral(es), calHojaBase(es)], await calLogo());
   if (soloLibro) return {libro, es};
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.xlsx`, libro);
   // Las fotos no van en el Excel: si hay fotos, el respaldo completo es el ZIP.
   const fotos = es.some(e => (e.fotos || []).some(Boolean));
+  if (linea) { toast('Informe del tablero en línea generado: hojas «Reporte» y «Datos base». Las fotos quedan en el teléfono de cada fiscal.', {tipo: 'bien'}); return {libro, es}; }
   if (es.length === calTodas().length && !fotos) { marcarExportado('cal'); if (document.body.dataset.tab === 'calidad' && calVista === 'lista') pintarListaCal(); }
   toast(fotos ? 'Informe de calidad generado. Las fotos no van en el Excel: para respaldarlas use «Excel y fotos (ZIP)».' : 'Informe de calidad generado: hojas «Reporte» y «Datos base».', {tipo: 'bien'});
   return {libro, es};
 }
 /* Una sola evaluación: su ficha lista para imprimir y firmar, y sus datos base. */
 async function excelEvalCal(id, soloLibro = false) {
-  const e = calTodas().find(x => x.id === id); if (!e) return null;
+  const e = calRepUna(id); if (!e) return null;
   const fotos = {}; for (const fid of (e.fotos || []).filter(Boolean)) { try { const r = await fotoGet(fid); if (r) fotos[fid] = r; } catch (_) {} }
   const libro = await xlsxPro([calInformeEval(e, fotos), calHojaBase([e])], await calLogo());
   if (soloLibro) return libro;

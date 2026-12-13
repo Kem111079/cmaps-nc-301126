@@ -339,11 +339,11 @@ const rgArchivo = (e, ext) => `calidad_${String(calTipo(e)).replace(/[^\w-]/g, '
 
 /* Enviar por WhatsApp: el informe PDF y el Excel de una evaluación (id) o del período filtrado (sin id). */
 async function calEnviarWa(id) {
-  const e = id ? calTodas().find(x => x.id === id) : null; if (id && !e) return null;
-  if (!id && !calFiltradas().length) { toast('No hay evaluaciones con este filtro.'); return null; }
+  const e = id ? calRepUna(id) : null; if (id && !e) return null;
+  if (!id && !calRepEs().length) { toast('No hay evaluaciones con este filtro.'); return null; }
   const pdf = e ? await pdfEvalCal(id, true) : await pdfCalidad(true); if (!pdf) return null;
   const xl = e ? await excelEvalCal(id, true) : ((await excelCalidad(true)) || {}).libro;
-  const base = e ? rgArchivo(e, '').slice(0, -1) : `calidad_agricola_${fechaLocalTxt(new Date())}`, es = e ? [e] : calFiltradas();
+  const base = e ? rgArchivo(e, '').slice(0, -1) : `calidad_agricola_${fechaLocalTxt(new Date())}`, es = e ? [e] : calRepEs();
   const fs = es.map(x => x.fecha).filter(Boolean).sort(), per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`;
   const texto = e ? `Informe de control de calidad · ${calNom(e)} · lote ${e.cod}${e.hac ? ' ' + e.hac : ''} · ${fechaCorta(e.fecha)}${e.res ? ' · ' + e.res + (typeof e.pct === 'number' ? ` (${nf0.format(e.pct)} %)` : '') : ''}`
     : `Informe de control de calidad agrícola · ${es.length} evaluaci${es.length === 1 ? 'ón' : 'ones'} · ${per}`;
@@ -352,7 +352,7 @@ async function calEnviarWa(id) {
 
 /* ── Informe técnico de una evaluación ── */
 async function pdfEvalCal(id, soloBytes) {
-  const e = calTodas().find(x => x.id === id); if (!e) return null;
+  const e = calRepUna(id); if (!e) return null;
   const F = e.fmt ? FICHAS[e.fmt] : null, R = F ? fichaRes(e) : calificar(e), P = F ? fichaPar(e) : null, l = LOTES[codKey(e.cod)] || {}, vars = calMapaVars(e), geo = calFilasGeo(e);
   const d = pdfNuevo(`Informe de calidad · ${calNom(e)} · lote ${e.cod} · ${fechaCorta(e.fecha)}`); d.pie = rgPie(d) + ` · ${calNom(e)} · lote ${e.cod}`; d.pagina();
   const logo = await rgLogo(d);
@@ -426,12 +426,12 @@ async function pdfEvalCal(id, soloBytes) {
 
 /* ── Informe técnico del período filtrado ── */
 async function pdfCalidad(soloBytes) {
-  const es = calFiltradas(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
+  const es = calRepEs(); if (!es.length) { toast('No hay evaluaciones con este filtro.'); return null; }
   const n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size;
-  const per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`, tipo = calTipoDef(calFil.labor);
+  const per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`, tipo = calTipoDef(_calFuente ? _calFuente.labor : calFil.labor);
   const d = pdfNuevo(`Informe de calidad · ${per}`); d.pie = rgPie(d) + ` · ${per}`; d.pagina();
   const logo = await rgLogo(d);
-  rgCabeza(d, logo, 'Informe técnico de control de calidad', `Labores agrícolas · ${per}${tipo ? ' · ' + tipo.t : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
+  rgCabeza(d, logo, 'Informe técnico de control de calidad', `Labores agrícolas · ${per}${tipo ? ' · ' + tipo.t : ''}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
   const [cc, cf] = rgResCol(res), porHacer = calSegsPorHacerDe(es);
   rgCifras(d, [{t: 'CUMPLIMIENTO', v: prom === null ? '—' : `${nf0.format(prom)} %`, s: res || 'sin calificar', col: cc, fill: cf}, {t: 'BUENAS', v: cuenta('Bueno'), s: '≥ 90 %', col: RG.bien}, {t: 'REGULARES', v: cuenta('Regular'), s: '75–89 %', col: RG.medio},
     {t: 'MALAS', v: cuenta('Malo'), s: '< 75 %', col: RG.mal}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, s: 'ya tocan'}]);
@@ -520,14 +520,14 @@ async function kmzDe(nombre, kml) {
   return crearZip([Object.assign({nombre: 'doc.kml', datos, fecha: new Date()}, comp ? {comp} : {})]);
 }
 async function kmzEvalCal(id, soloKml) {
-  const e = calTodas().find(x => x.id === id); if (!e) return null;
+  const e = calRepUna(id); if (!e) return null;
   if (!calFilasGeo(e).length) { toast('Esta evaluación no tiene estaciones con ubicación GPS: no hay nada que llevar a Google Earth.', {tipo: 'mal'}); return null; }
   const kml = kmlDoc(`${calNom(e)} · lote ${e.cod} · ${fechaCorta(e.fecha)}`, kmlEval(e)); if (soloKml) return kml;
   descargarBlob(rgArchivo(e, 'kmz'), await kmzDe('', kml)); toast('KMZ generado: ábralo con Google Earth.', {tipo: 'bien'});
   return kml;
 }
 async function kmzCalidad(soloKml) {
-  const es = calFiltradas().filter(e => calFilasGeo(e).length); if (!es.length) { toast('Ninguna evaluación de este filtro tiene estaciones con ubicación GPS.', {tipo: 'mal'}); return null; }
+  const es = calRepEs().filter(e => calFilasGeo(e).length); if (!es.length) { toast('Ninguna evaluación de este filtro tiene estaciones con ubicación GPS.', {tipo: 'mal'}); return null; }
   const kml = kmlDoc(`Control de calidad · ${es.length} evaluaci${es.length === 1 ? 'ón' : 'ones'}`, es.map(kmlEval).join('')); if (soloKml) return kml;
   descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.kmz`, await kmzDe('', kml)); toast(`KMZ generado con ${es.length} evaluaci${es.length === 1 ? 'ón' : 'ones'}: ábralo con Google Earth.`, {tipo: 'bien'});
   return kml;
@@ -536,7 +536,7 @@ async function kmzCalidad(soloKml) {
 /* ── Ver las estaciones en el mapa de la app ── */
 let _rgCapa = null;
 function verEstacionesCal(id) {
-  const e = calTodas().find(x => x.id === id); if (!e) return;
+  const e = calRepUna(id); if (!e) return;
   const geo = calFilasGeo(e), vars = calMapaVars(e), v0 = vars[0];
   if (!geo.length) { toast('Esta evaluación no tiene estaciones con ubicación GPS.', {tipo: 'mal'}); return; }
   if (typeof cerrarHoja === 'function') cerrarHoja();

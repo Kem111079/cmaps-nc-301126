@@ -201,8 +201,9 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <li><a href="#detalle"><span class="n">12</span><span class="t">Detalle de una evaluación</span><span class="pag" data-sec="detalle"></span></a></li>
     <li><a href="#proteccion"><span class="n">13</span><span class="t">Lo anotado no se pierde: en curso, papelera y correcciones</span><span class="pag" data-sec="proteccion"></span></a></li>
     <li><a href="#parametros"><span class="n">14</span><span class="t">Parámetros de calidad</span><span class="pag" data-sec="parametros"></span></a></li>
-    <li><a href="#reportes"><span class="n">15</span><span class="t">Reportes: PDF, mapa de estaciones, Google Earth y Excel</span><span class="pag" data-sec="reportes"></span></a></li>
-    <li><a href="#preguntas"><span class="n">16</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
+    <li><a href="#enlinea"><span class="n">15</span><span class="t">Calidad en línea y tablero del Administrador de Calidad</span><span class="pag" data-sec="enlinea"></span></a></li>
+    <li><a href="#reportes"><span class="n">16</span><span class="t">Reportes: PDF, mapa de estaciones, Google Earth y Excel</span><span class="pag" data-sec="reportes"></span></a></li>
+    <li><a href="#preguntas"><span class="n">17</span><span class="t">Preguntas frecuentes</span><span class="pag" data-sec="preguntas"></span></a></li>
     <li><a href="#anexo"><span class="n">A</span><span class="t">Anexo: parámetros de partida</span><span class="pag" data-sec="anexo"></span></a></li>
   </ol>
 </nav>
@@ -244,7 +245,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <tr><td>Otras labores</td><td>Lista de la app</td><td>5 puntos de 10 m de surco</td><td>—</td></tr>
     </tbody>
   </table></div>
-  <div class="nota info"><b class="t">Sin internet también funciona</b>La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado en el teléfono. El GPS no usa internet. Las evaluaciones se guardan solo en el teléfono: respáldelas con <a href="#reportes">Excel y fotos (ZIP)</a>.</div>
+  <div class="nota info"><b class="t">Sin internet también funciona</b>La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado en el teléfono. El GPS no usa internet. Las evaluaciones se guardan en el teléfono y, al haber señal, una copia sin fotos sube sola a internet (<a href="#enlinea">capítulo 15</a>). Las fotos quedan solo en el teléfono: respáldelas con <a href="#reportes">Excel y fotos (ZIP)</a>.</div>
   <h3>Cómo leer este manual</h3>
   <p>Los nombres de botones y pantallas van en <span class="ui">azul</span>. Los recuadros <b>Ejemplo práctico</b> resuelven cada cálculo con datos de campo, con los mismos números que muestra la app en las imágenes. Los valores de los parámetros son los <b>de partida</b> de la app; el administrador puede cambiarlos (ver <a href="#parametros">Parámetros de calidad</a>).</p>
 </section>
@@ -785,7 +786,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <ul>
         <li><span class="ui">Ver lote</span>: cierra el detalle y muestra el lote en el mapa.</li>
         <li><span class="ui">Excel</span>: descarga el Excel de esa evaluación sola.</li>
-        <li><span class="ui">Informe PDF</span>: el informe técnico de la evaluación, con el mapa de las estaciones (capítulo 15).</li>
+        <li><span class="ui">Informe PDF</span>: el informe técnico de la evaluación, con el mapa de las estaciones (capítulo 16).</li>
         <li><span class="ui">Estaciones en el mapa</span>: muestra en el mapa de la app cada estación, punto o muestra con su número y su color.</li>
         <li><span class="ui">KMZ (Google Earth)</span>: las estaciones con sus datos, para abrir en Google Earth o enviar con un reclamo.</li>
         <li><span class="ui">Corregir</span>: abre la evaluación en el formulario por pasos para cambiar lo anotado, en cualquier lugar; se guarda con <span class="ui">Terminar y guardar</span> y queda en el registro de correcciones. Si se descarta la corrección, la evaluación queda como estaba.</li>
@@ -940,9 +941,70 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
 </section>
 
 <!-- 15 -->
+<section class="cap" id="enlinea">
+  <div class="cap-cab"><span class="cap-num">15</span><div><small>Gerencia agrícola</small><h2>Calidad en línea y tablero del Administrador de Calidad</h2></div></div>
+  <p class="lead">Cada teléfono con el módulo Control de calidad guarda en línea una copia de sus evaluaciones terminadas. El Administrador de Calidad las ve juntas en el <b>Tablero en línea</b>, sin esperar a que cada fiscal mande su reporte.</p>
+  <h3>Qué sube cada teléfono</h3>
+  <ul>
+    <li><b>Sube sola.</b> Al guardar una evaluación, al abrir la app y cuando vuelve la señal. El fiscal no tiene que tocar nada. La primera vez sube también las evaluaciones que ya tenía guardadas.</li>
+    <li><b>Va completa, sin fotos.</b> Sube lo anotado, el resultado y la ubicación de cada estación. Las fotos no se suben: quedan en el teléfono del fiscal.</li>
+    <li><b>Correcciones y eliminadas.</b> Si una evaluación se corrige, en línea queda la versión nueva. Si se elimina, en línea queda marcada como eliminada y deja de contar; si se restaura de la papelera, vuelve.</li>
+    <li><b>Cómo saber si ya subió.</b> <span class="ui">Calidad → Pendientes</span> dice cuántas evaluaciones ya están en línea. Lo mismo sale en <span class="ui">Ajustes → Estado de la app</span>.</li>
+  </ul>
+  <div class="nota info"><b class="t">Sin señal no se pierde nada</b>La evaluación queda en el teléfono como siempre y sube cuando haya internet. Una evaluación pesa poco: unas pocas decenas de kilobytes.</div>
+  <h3>Tablero en línea</h3>
+  <div class="con-fig">
+    <div>
+      <p>Lo ven el administrador y los teléfonos con el permiso <a href="#parametros">Administrador de Calidad</a>. En la pestaña Calidad aparece el botón <span class="ui">Tablero en línea | Este teléfono</span>. «Este teléfono» es la pestaña de siempre; «Tablero en línea» muestra las evaluaciones de todos los teléfonos.</p>
+      <ol class="pasos">
+        <li>Elija el período: <span class="ui">Hoy</span>, <span class="ui">7 días</span>, <span class="ui">30 días</span> o <span class="ui">Zafra</span> (desde el 1 de noviembre).</li>
+        <li>Con <span class="ui">Filtros</span> puede dejar una sola labor, una zona o un fiscal.</li>
+        <li><span class="ui">Actualizar</span> trae lo nuevo. Con el tablero abierto, además, se actualiza solo cada dos minutos.</li>
+      </ol>
+      <p>Arriba dice a qué hora se actualizó y cuántas evaluaciones y teléfonos hay. Lo que se baja queda guardado: sin señal se ve lo último que se bajó.</p>
+    </div>
+    <figure><img src="img/42_tablero_indicadores.jpg" alt="Tablero en línea con las cifras de evaluaciones, cumplimiento, malas y seguimientos atrasados, y la gráfica de tendencia"><figcaption>Tablero en línea: indicadores del período.</figcaption></figure>
+  </div>
+  <h3>Indicadores</h3>
+  <div class="tabla"><table>
+    <thead><tr><th>Recuadro</th><th>Qué dice</th></tr></thead>
+    <tbody>
+      <tr><td><b>Evaluaciones</b></td><td>Cuántas hay en el período, en cuántos lotes y de cuántos fiscales.</td></tr>
+      <tr><td><b>Cumplimiento</b></td><td>Promedio de las evaluaciones calificadas y cuántos puntos subió o bajó frente al período anterior de igual duración.</td></tr>
+      <tr><td><b>Malas</b></td><td>Evaluaciones con menos de 75 %, qué parte del total son y cuántas regulares hay.</td></tr>
+      <tr><td><b>Seguimientos atrasados</b></td><td>Germinación, calicatas, efectividad y 2.ª despoblación que ya se pasaron de fecha, y cuántos más tocan en estos días.</td></tr>
+      <tr><td><b>Tendencia del cumplimiento</b></td><td>El promedio de cada día (o de cada semana en la zafra). Toque la gráfica para leer el dato de un día. Las bandas marcan Bueno, Regular y Malo.</td></tr>
+      <tr><td><b>Resultado de las evaluaciones</b></td><td>Cuántas buenas, regulares y malas.</td></tr>
+      <tr><td><b>Por labor, por responsable y por fiscal</b></td><td>Cumplimiento de cada grupo, de menor a mayor: lo que está peor queda arriba.</td></tr>
+      <tr><td><b>Lotes que requieren atención</b></td><td>Las evaluaciones regulares y malas, con lo que más se desvió. Toque una para ver su detalle.</td></tr>
+      <tr><td><b>Seguimientos</b></td><td>Los que están atrasados o tocan en los próximos siete días, con el lote y el fiscal.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Evaluaciones y detalle</h3>
+  <div class="con-fig">
+    <div>
+      <p>La pestaña <span class="ui">Evaluaciones</span> lista las del período, de la más reciente a la más antigua. Puede buscar por lote, finca, responsable o fiscal, y dejar solo las malas, las regulares o las buenas.</p>
+      <p>Al tocar una, la app la baja completa y la muestra igual que en el teléfono que la hizo: resultado, indicadores, estaciones y seguimientos. Es <b>solo para consulta</b>: una evaluación se corrige o se elimina en el teléfono del fiscal, y el cambio llega al tablero.</p>
+      <p>Desde el detalle puede sacar el <span class="ui">Informe PDF</span>, el <span class="ui">Excel</span>, enviarlos por <span class="ui">WhatsApp</span>, ver las <span class="ui">Estaciones en el mapa</span> o bajarlas en <span class="ui">KMZ</span>. Las fotos no salen, porque están en el teléfono del fiscal.</p>
+    </div>
+    <figure><img src="img/43_tablero_evaluaciones.jpg" alt="Pestaña Evaluaciones del tablero en línea con el buscador, los filtros por resultado y la lista de evaluaciones de varios fiscales"><figcaption>Evaluaciones de todos los teléfonos.</figcaption></figure>
+  </div>
+  <h3>Informes en línea</h3>
+  <p>Al final de <span class="ui">Indicadores</span> están <span class="ui">Informe PDF</span>, <span class="ui">Informe en Excel</span>, <span class="ui">Enviar por WhatsApp</span> y <span class="ui">Estaciones en KMZ</span>. Son los mismos informes del <a href="#reportes">capítulo 16</a>, hechos con las evaluaciones de todos los teléfonos que cumplen el período y los filtros. Para armarlos la app baja las evaluaciones completas, así que necesitan internet. Un informe admite hasta 600 evaluaciones: si hay más, acorte el período o filtre por labor.</p>
+  <h3>Quién ve qué</h3>
+  <ul>
+    <li>Solo el administrador y los Administradores de Calidad leen las evaluaciones de otros teléfonos. Internet revisa el permiso en cada consulta.</li>
+    <li>Un fiscal sin ese permiso solo ve las suyas, en su teléfono.</li>
+    <li>Si a un teléfono le quitan el permiso, lo que había bajado del tablero se borra de ese teléfono.</li>
+    <li>En el tablero cada evaluación sale con el nombre del fiscal. El identificador interno de los teléfonos no se muestra ni se comparte.</li>
+  </ul>
+  <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para activar las evaluaciones en línea y el tablero, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v13_calidad_evals.sql</code>, después del v12. Mientras no se ejecute, las evaluaciones siguen solo en cada teléfono y el tablero avisa qué falta.</div>
+</section>
+
+<!-- 16 -->
 <section class="cap" id="reportes">
-  <div class="cap-cab"><span class="cap-num">15</span><div><small>Sacar los datos</small><h2>Reportes: PDF, mapa de estaciones, Google Earth y Excel</h2></div></div>
-  <p class="lead">Las evaluaciones se guardan solo en el teléfono y no se suben a la nube. Los reportes son la forma de sacarlas, compartirlas y respaldarlas. Todos se generan en el teléfono, sin internet.</p>
+  <div class="cap-cab"><span class="cap-num">16</span><div><small>Sacar los datos</small><h2>Reportes: PDF, mapa de estaciones, Google Earth y Excel</h2></div></div>
+  <p class="lead">Los reportes son la forma de sacar las evaluaciones del teléfono, compartirlas y respaldarlas con sus fotos. Todos se generan en el teléfono, sin internet. Los del <a href="#enlinea">tablero en línea</a> son los mismos, con las evaluaciones de todos los teléfonos.</p>
   <div class="tabla"><table>
     <thead><tr><th>Reporte</th><th>Dónde</th><th>Para qué</th></tr></thead>
     <tbody>
@@ -1035,7 +1097,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
 
 <!-- 16 -->
 <section class="cap" id="preguntas">
-  <div class="cap-cab"><span class="cap-num">16</span><div><small>Soluciones rápidas</small><h2>Preguntas frecuentes</h2></div></div>
+  <div class="cap-cab"><span class="cap-num">17</span><div><small>Soluciones rápidas</small><h2>Preguntas frecuentes</h2></div></div>
   <dl class="faq">
     <dt>No veo la pestaña Calidad.</dt><dd>El módulo no está activo en ese teléfono. Pida al administrador «Dar Calidad» en Ajustes → Usuarios y deje la app abierta con señal unos 2 minutos, o ciérrela y vuelva a abrirla.</dd>
     <dt>Los botones de labor salen apagados.</dt><dd>La app no lo ubica dentro del lote. Lea el recuadro de arriba de la hoja: dice si está fuera, si el GPS está apagado o si la precisión todavía no alcanza ±50 m. Espere unos segundos a cielo abierto.</dd>
@@ -1053,7 +1115,8 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <dt>No me aparece un seguimiento.</dt><dd>La lista muestra cada seguimiento desde 7 días antes de que toque y hasta 30 días después de vencido. Fuera de ese rango, ábralo desde el detalle de la evaluación.</dd>
     <dt>No aparece el seguimiento a 30 días del herbicida.</dt><dd>Solo se pide si se aplicó asulox. Corrija la evaluación y responda «Sí» en «¿Se aplicó asulox?», o anote el producto Asulox con su dosis.</dd>
     <dt>¿Necesito internet?</dt><dd>No. La evaluación, los cálculos, las fotos y los Excel funcionan sin señal, siempre que el mapa ya esté cargado. El GPS no usa internet. Este manual también: ábralo una vez con señal (Calidad → Resumen → Manual de uso) y queda guardado en el teléfono; el PDF se descarga aparte.</dd>
-    <dt>¿Las evaluaciones se suben a la nube?</dt><dd>No. Quedan solo en ese teléfono, con sus fotos. Si se borran los datos de la app o se pierde el teléfono, se pierden. Exporte Excel y fotos (ZIP) con frecuencia y guárdelo en otro lugar.</dd>
+    <dt>¿Las evaluaciones se suben a la nube?</dt><dd>Sí, las terminadas suben solas cuando hay señal, con la ubicación de las estaciones y sin las fotos (capítulo 15). Las ve el Administrador de Calidad en el tablero en línea. Las fotos y las evaluaciones en curso quedan solo en el teléfono: exporte Excel y fotos (ZIP) con frecuencia y guárdelo en otro lugar.</dd>
+    <dt>¿Por qué el tablero en línea no muestra una evaluación que acabo de hacer?</dt><dd>Sube cuando el teléfono del fiscal tiene señal y la app abierta. En ese teléfono, Calidad → Pendientes dice cuántas ya están en línea. En el tablero, toque Actualizar.</dd>
     <dt>¿Se borra algo al actualizar la app?</dt><dd>No. Las evaluaciones, las evaluaciones en curso, la papelera y las fotos se conservan. Borrar la Bitácora tampoco borra las fotos de Calidad.</dd>
     <dt>Un indicador dice «informativo».</dt><dd>No tiene parámetro (la casilla está vacía en Parámetros de calidad) o no hay datos para calcularlo: se muestra, pero no cuenta.</dd>
     <dt>El resultado dice «sin confirmar».</dt><dd>Se calificó con los valores de partida porque el administrador todavía no confirmó los parámetros. Cuando lleguen los confirmados, se recalifica sola.</dd>
@@ -1091,7 +1154,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226V, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226W, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>
