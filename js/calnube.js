@@ -16,7 +16,7 @@ function qtSync() {
   return _qtSync;
 }
 const qtSyncGuardar = () => { if (!_qtSync) return; try { localStorage.setItem(QT_SYNC, JSON.stringify(_qtSync)); } catch (_) {} };
-window.addEventListener('storage', ev => { if (ev.key === QT_SYNC || ev.key === null) { _qtSync = null; _qtSucio = true; _qtHuellas.clear(); } if (ev.key === QT_UI || ev.key === null) _qtUi = null; });
+window.addEventListener('storage', ev => { if (ev.key === QT_SYNC || ev.key === null) { _qtSync = null; _qtSucio = true; } _qtHuellas = new WeakMap(); if (ev.key === QT_UI || ev.key === null) _qtUi = null; });
 /* Huella del contenido (FNV-1a de 32 bits y el largo): si no cambia, la evaluación no se vuelve a subir. */
 function qtHash(s) {
   let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -28,12 +28,12 @@ const qtBien = s => s.replace(/\u0000/g, '').replace(/[\uD800-\uDBFF][\uDC00-\uD
 /* La evaluación que se sube: completa, sin las fotos (solo cuántas tiene). */
 function qtDatos(e) { const d = Object.assign({}, e), n = (e.fotos || []).filter(Boolean).length; delete d.fotos; if (n) d.nFotos = n; return d; }
 /* Lo que se sube de una evaluación y su huella; se calcula una vez y se guarda hasta el siguiente guardado. */
-const _qtHuellas = new Map();
+let _qtHuellas = new WeakMap(); // por evaluación en memoria: si otra ventana guarda, las evaluaciones se releen y la huella se recalcula
 function qtHuella(e) {
-  let x = _qtHuellas.get(e.id); if (x) return x;
+  let x = _qtHuellas.get(e); if (x) return x;
   const lim = (k, v) => typeof v === 'string' ? qtBien(v) : v; let d = qtDatos(e), js = JSON.stringify(d, lim);
   if (js.length > 58000 && d.correcciones) { delete d.correcciones; js = JSON.stringify(d, lim); } // muy larga: va sin el historial de correcciones
-  x = {h: qtHash(QT_V + js), js, grande: js.length > 58000}; _qtHuellas.set(e.id, x); return x;
+  x = {h: qtHash(QT_V + js), js, grande: js.length > 58000}; _qtHuellas.set(e, x); return x;
 }
 /* Resumen para el tablero: lo justo para los indicadores, sin las estaciones. */
 function qtFila(e) {
@@ -59,7 +59,7 @@ function qtAlGuardar(antes, a) {
     const d = s.del.filter(id => !ya.has(id)); if (d.length !== s.del.length) { s.del = d; c = true; } // se restauró de la papelera
     if (c) qtSyncGuardar();
   } catch (_) {}
-  _qtHuellas.clear(); _qtSucio = true; _qtCambios++; qtProgramar();
+  _qtHuellas = new WeakMap(); _qtSucio = true; _qtCambios++; qtProgramar();
 }
 /* Las subidas automáticas no corren en las pruebas (allí se llama a qtSubir a mano). */
 function qtProgramar(ms = 4000) { if (navigator.webdriver) return; clearTimeout(_qtProg); _qtProg = setTimeout(() => { qtSubir(); }, ms); }
@@ -86,7 +86,7 @@ async function qtSubir(manual = false) {
       while (pend.length && lote.length < max && (!lote.length || tam + pend[0].tam <= 250000)) { tam += pend[0].tam; lote.push(pend.shift()); }
       try { r = await nubeRpc('cal_subir', {p_id: idDispositivo(), p_evals: lote.map(x => x.borrar ? {id: x.id, borrar: true} : {id: x.id, h: x.h, fecha: x.fecha, fila: x.fila, datos: x.datos})}, 30000) || {}; }
       catch (err) { // internet no aceptó el contenido de alguna: se reintenta de una en una y la que falle no tranca a las demás
-        if (!/json|unicode|escape|syntax|22P0|invalid input|HTTP 400/i.test(String(err && err.message))) throw err;
+        if (!(err && err.status === 400 && /^(22P02|22P05|PGRST102)$/.test(err.code || ''))) throw err; // solo si internet dice que el contenido no es válido; una caída del servicio no marca nada
         s = qtSync();
         if (lote.length > 1) { pend.unshift(...lote); max = 1; continue; }
         if (!lote[0].borrar) { s.h[lote[0].id] = '!' + lote[0].h; qtSyncGuardar(); }
@@ -124,11 +124,11 @@ function qtLatido() {
   if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar();
   if (!qtPuede() && (_qtE || !_qtLimpiado)) { _qtLimpiado = true; qtOlvidar(); } // venció el PIN o ya no tiene el permiso: no queda nada bajado
 }
-window.addEventListener('online', () => qtProgramar(3000));
+window.addEventListener('online', () => { qtProgramar(3000); if (typeof qtVisible === 'function' && qtVisible() && !navigator.webdriver) setTimeout(() => { if (qtVisible()) qtBajar(); }, 1500); });
 if (!navigator.webdriver) setTimeout(() => { qtSubir(); }, 9000);
 
 /* ── 2. Tablero: lo que se baja queda en el teléfono (espejo) y después solo se piden los cambios ── */
-let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _qtVer = 60, _qtBus = '', _qtIntT = 0, _qtLimpiado = false;
+let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _qtVer = 60, _qtBus = '', _qtIntT = 0, _qtIntMot = '', _qtLimpiado = false;
 const _qtDet = new Map(); // evaluaciones completas ya bajadas (detalle e informes)
 const qtPuede = () => typeof calAdminOk === 'function' && calAdminOk() && typeof nubeLista === 'function' && nubeLista();
 function qtUi() {
@@ -159,7 +159,7 @@ function qtLimpio(x, prof = 0) {
 }
 /* Fila del tablero → evaluación resumida, con los mismos campos que usan los promedios y las listas de Calidad. */
 function qtSana(r) {
-  const f = r && r.f; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !f || typeof f !== 'object' || !qtFechaOk(f.fecha) || !parseISO(f.fecha) || f.fecha > qtDia(qtHoy(), 2)) return null;
+  const f = r && r.f; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !f || typeof f !== 'object' || !qtFechaOk(f.fecha) || !parseISO(f.fecha)) return null;
   const p = qtNum(f.pct), pct = p === null ? null : Math.min(100, Math.max(0, p));
   const e = {id: `n:${r.tel}:${r.id}`, _nube: true, _tel: r.tel, _id: r.id, _rev: qtNum(r.rev) || 0, _nombre: qtTxt(r.nombre, 60),
     cod: qtTxt(f.cod, 24), hac: qtTxt(f.hac, 60), zona: qtTxt(f.zona, 40), fecha: f.fecha, contratista: qtTxt(f.contratista, 80), evaluador: qtTxt(f.evaluador, 60),
@@ -175,12 +175,12 @@ function qtSana(r) {
 }
 /* El registro de correcciones de una evaluación de internet, con la forma exacta que esperan el detalle y los informes. */
 const qtCorrs = xs => (Array.isArray(xs) ? xs : []).filter(x => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 200).map(x => ({t: qtNum(x.t) || 0, por: qtTxt(x.por, 60), geo: qtTxt(x.geo, 20), d: qtNum(x.d), seg: qtTxt(x.seg, 24), n: qtNum(x.n) || 0,
-  cambios: (Array.isArray(x.cambios) ? x.cambios : []).filter(c => c && typeof c === 'object' && !Array.isArray(c)).slice(0, 80).map(c => ({q: qtTxt(c.q, 200), de: qtTxt(c.de, 300), a: qtTxt(c.a, 300)}))}));
+  cambios: (Array.isArray(x.cambios) ? x.cambios : []).filter(c => c && typeof c === 'object' && !Array.isArray(c)).slice(0, 80).map(c => ({q: qtTxt(c.q, 300), de: qtTxt(c.de, 2000), a: qtTxt(c.a, 2000)}))}));
 /* Evaluación completa que llegó de internet → evaluación como las de este teléfono (sin fotos), vuelta a calificar aquí. */
 function qtEvalSana(r) {
   const d = r && r.d; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !d || typeof d !== 'object' || Array.isArray(d)) return null;
   try {
-    const e = qtLimpio(d); if (!qtFechaOk(e.fecha) || !parseISO(e.fecha) || e.fecha > qtDia(qtHoy(), 2)) return null;
+    const e = qtLimpio(d); if (!qtFechaOk(e.fecha) || !parseISO(e.fecha)) return null;
     ['cod', 'hac', 'zona', 'contratista', 'evaluador', 'informado', 'obs'].forEach(k => { e[k] = qtTxt(e[k], k === 'obs' ? 2000 : 80); });
     Object.assign(e, {id: `n:${r.tel}:${r.id}`, _nube: true, _tel: r.tel, _id: r.id, _rev: qtNum(r.rev) || 0, _nombre: qtTxt(r.nombre, 60), _nFotos: qtNum(e.nFotos) || 0, fotos: []});
     ['creado', 'guardado'].forEach(k => { e[k] = qtNum(e[k]) || 0; });
@@ -220,9 +220,9 @@ function qtOlvidar() { _qtE = null; _qtDet.clear(); _qtErr = ''; kvSet(QT_ESPEJO
 const qtDesdeIni = () => fechaLocalTxt(new Date(Date.now() - 400 * 864e5));
 async function qtBajar(manual = false) {
   if (_qtBajando || !qtPuede()) return false;
-  _qtIntT = Date.now(); // un intento que falla no se repite solo al volver a pintar
-  if (!(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave()) { await qtEspejo(); _qtErr = 'Para ver el tablero con el PIN de administrador, abra antes Ajustes → Usuarios y escriba la clave del panel.'; qtPintaSi(); return false; }
-  if (!navigator.onLine) { _qtErr = 'Sin internet: se muestra lo último que se bajó.'; qtPintaSi(); return false; }
+  _qtIntT = Date.now(); _qtIntMot = ''; // un intento que falla no se repite solo al volver a pintar
+  if (!(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave()) { _qtIntMot = 'clave'; await qtEspejo(); _qtErr = 'Para ver el tablero con el PIN de administrador, abra antes Ajustes → Usuarios y escriba la clave del panel.'; qtPintaSi(); return false; }
+  if (!navigator.onLine) { _qtIntMot = 'red'; _qtErr = 'Sin internet: se muestra lo último que se bajó.'; qtPintaSi(); return false; }
   _qtBajando = true; let bien = false;
   try {
     const m = await qtEspejo(); let pag = 0, mas = true, cambio = false, reinicio = false; if (manual) qtPintaSi();
@@ -275,7 +275,8 @@ function qtDesde(per = qtUi().per) {
 const QT_PER = [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días'], ['zafra', 'Zafra']];
 const qtPerTxt = () => ({hoy: 'hoy', 7: 'últimos 7 días', 30: 'últimos 30 días', zafra: 'zafra'})[qtUi().per];
 const qtFiscal = e => e.evaluador || e._nombre || 'Sin nombre';
-const qtTodas = () => _qtE ? [..._qtE.filas.values()] : [];
+/* Las de fecha futura (más de dos días) no se muestran, pero siguen guardadas: si el reloj de este teléfono estaba atrasado, vuelven solas. */
+const qtTodas = () => { if (!_qtE) return []; const tope = qtDia(qtHoy(), 2); return [..._qtE.filas.values()].filter(e => e.fecha <= tope); };
 /* Las del filtro (labor, zona y fiscal), sin mirar el período. */
 function qtDelFiltro(E = qtTodas()) { const u = qtUi(); return E.filter(e => (!u.labor || calTipo(e) === u.labor) && (!u.zona || e.zona === u.zona) && (!u.fiscal || qtFiscal(e) === u.fiscal)); }
 const qtDelPeriodo = (E, desde, hasta) => E.filter(e => e.fecha >= desde && (!hasta || e.fecha <= hasta)).sort(calOrden);
@@ -365,7 +366,8 @@ function qtEvaluaciones(es) {
 function qtPinta() {
   const el = $('tabCalidad'), u = qtUi(); if (!el) return; el.classList.add('qt-on');
   if (!_qtE) { qtEspejo().then(() => { qtPintaSi(); qtBajar(); }); }
-  else if (!_qtBajando && navigator.onLine && Date.now() - Math.max(_qtE.t || 0, _qtIntT) > 60000 && !navigator.webdriver) qtBajar();
+  else if (!_qtBajando && navigator.onLine && !navigator.webdriver && (_qtIntMot === 'clave' ? !!((typeof calAdmRol === 'function' && calAdmRol()) || qtClave()) // ya escribió la clave del panel
+    : _qtIntMot === 'red' || Date.now() - Math.max(_qtE.t || 0, _qtIntT) > 60000)) qtBajar(); // ya volvió la señal, o pasó un minuto
   const E = qtTodas(), F = qtDelFiltro(E), desde = qtDesde(), es = qtDelPeriodo(F, desde);
   const opc = (vals, sel) => vals.map(v => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join(''), uniq = f => [...new Set(E.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const nFil = [u.labor, u.zona, u.fiscal].filter(Boolean).length;

@@ -23,8 +23,8 @@ async function nubeRpc(fn, args, ms = 12000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(`${NUBE.url}/rest/v1/rpc/${fn}`, {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', apikey: NUBE.key}, body: JSON.stringify(args)});
-    const txt = await r.text(); const j = txt ? JSON.parse(txt) : null;
-    if (!r.ok) throw new Error((j && (j.message || j.hint)) || 'HTTP ' + r.status);
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { if (r.ok) throw e; } // un error del servidor puede no venir en JSON
+    if (!r.ok) throw Object.assign(new Error((j && (j.message || j.hint)) || 'HTTP ' + r.status), {status: r.status, code: (j && typeof j.code === 'string' && j.code) || ''});
     return j;
   } finally { clearTimeout(t); }
 }
