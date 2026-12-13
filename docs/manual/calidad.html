@@ -955,7 +955,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <h3>Tablero en línea</h3>
   <div class="con-fig">
     <div>
-      <p>Lo ven el administrador y los teléfonos con el permiso <a href="#parametros">Administrador de Calidad</a>. En la pestaña Calidad aparece el botón <span class="ui">Tablero en línea | Este teléfono</span>. «Este teléfono» es la pestaña de siempre; «Tablero en línea» muestra las evaluaciones de todos los teléfonos.</p>
+      <p>Lo ven el administrador y los teléfonos con el permiso <a href="#parametros">Administrador de Calidad</a>. En la pestaña Calidad aparece el botón <span class="ui">Tablero en línea | Este teléfono</span>. «Este teléfono» es la pestaña de siempre; «Tablero en línea» muestra las evaluaciones de todos los teléfonos. El administrador que entra con su PIN debe abrir antes <span class="ui">Ajustes → Usuarios</span> con la clave del panel; el Administrador de Calidad no necesita nada más.</p>
       <ol class="pasos">
         <li>Elija el período: <span class="ui">Hoy</span>, <span class="ui">7 días</span>, <span class="ui">30 días</span> o <span class="ui">Zafra</span> (desde el 1 de noviembre).</li>
         <li>Con <span class="ui">Filtros</span> puede dejar una sola labor, una zona o un fiscal.</li>
@@ -995,7 +995,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <ul>
     <li>Solo el administrador y los Administradores de Calidad leen las evaluaciones de otros teléfonos. Internet revisa el permiso en cada consulta.</li>
     <li>Un fiscal sin ese permiso solo ve las suyas, en su teléfono.</li>
-    <li>Si a un teléfono le quitan el permiso, lo que había bajado del tablero se borra de ese teléfono.</li>
+    <li>Si a un teléfono le quitan el permiso, o el administrador bloquea su modo administrador, lo que había bajado del tablero se borra de ese teléfono.</li>
     <li>En el tablero cada evaluación sale con el nombre del fiscal. El identificador interno de los teléfonos no se muestra ni se comparte.</li>
   </ul>
   <div class="nota aviso"><b class="t">Una sola vez, en Supabase</b>Para activar las evaluaciones en línea y el tablero, el administrador debe ejecutar una vez en Supabase el script <code>docs/supabase_v13_calidad_evals.sql</code>, después del v12. Mientras no se ejecute, las evaluaciones siguen solo en cada teléfono y el tablero avisa qué falta.</div>

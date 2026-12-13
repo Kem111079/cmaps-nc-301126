@@ -15,19 +15,29 @@ function qtSync() {
   }
   return _qtSync;
 }
-const qtSyncGuardar = () => { try { localStorage.setItem(QT_SYNC, JSON.stringify(_qtSync)); } catch (_) {} };
-window.addEventListener('storage', ev => { if (ev.key === QT_SYNC || ev.key === null) { _qtSync = null; _qtSucio = true; } if (ev.key === QT_UI || ev.key === null) _qtUi = null; });
+const qtSyncGuardar = () => { if (!_qtSync) return; try { localStorage.setItem(QT_SYNC, JSON.stringify(_qtSync)); } catch (_) {} };
+window.addEventListener('storage', ev => { if (ev.key === QT_SYNC || ev.key === null) { _qtSync = null; _qtSucio = true; _qtHuellas.clear(); } if (ev.key === QT_UI || ev.key === null) _qtUi = null; });
 /* Huella del contenido (FNV-1a de 32 bits y el largo): si no cambia, la evaluación no se vuelve a subir. */
 function qtHash(s) {
   let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36).padStart(7, '0') + (s.length % 46656).toString(36).padStart(3, '0');
 }
 const qtIdOk = id => typeof id === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(id), qtFechaOk = f => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f);
+/* Textos que internet no acepta (un carácter nulo o medio emoji suelto, por ejemplo al cortar un texto): se quitan. */
+const qtBien = s => s.replace(/\u0000/g, '').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, m => m.length === 2 ? m : '');
 /* La evaluación que se sube: completa, sin las fotos (solo cuántas tiene). */
 function qtDatos(e) { const d = Object.assign({}, e), n = (e.fotos || []).filter(Boolean).length; delete d.fotos; if (n) d.nFotos = n; return d; }
+/* Lo que se sube de una evaluación y su huella; se calcula una vez y se guarda hasta el siguiente guardado. */
+const _qtHuellas = new Map();
+function qtHuella(e) {
+  let x = _qtHuellas.get(e.id); if (x) return x;
+  const lim = (k, v) => typeof v === 'string' ? qtBien(v) : v; let d = qtDatos(e), js = JSON.stringify(d, lim);
+  if (js.length > 58000 && d.correcciones) { delete d.correcciones; js = JSON.stringify(d, lim); } // muy larga: va sin el historial de correcciones
+  x = {h: qtHash(QT_V + js), js, grande: js.length > 58000}; _qtHuellas.set(e.id, x); return x;
+}
 /* Resumen para el tablero: lo justo para los indicadores, sin las estaciones. */
-function qtFila(e, todas) {
-  const t = (s, n) => String(s === null || s === undefined ? '' : s).slice(0, n), num = x => typeof x === 'number' && isFinite(x) ? x : null;
+function qtFila(e) {
+  const t = (s, n) => qtBien(String(s === null || s === undefined ? '' : s).slice(0, n)), num = x => typeof x === 'number' && isFinite(x) ? x : null;
   const f = {cod: t(e.cod, 24), hac: t(e.hac, 60), zona: t(e.zona, 40), fecha: e.fecha, contratista: t(e.contratista, 80), evaluador: t(e.evaluador, 60),
     ok: num(e.ok), tot: num(e.tot), pct: num(e.pct), res: t(e.res, 10), creado: num(e.creado), guardado: num(e.guardado)};
   if (e.fmt) { const c = e.cab || {}; f.fmt = t(e.fmt, 24); if (c.nEval) f.nEval = t(c.nEval, 30); if (c.fCorte) f.fCorte = t(c.fCorte, 10); f.parSin = e.parSin !== false; }
@@ -37,7 +47,7 @@ function qtFila(e, todas) {
   try { const g = typeof calFilasGeo === 'function' ? calFilasGeo(e).length : 0; if (g) f.geo = g; } catch (_) {}
   try { const d = typeof calDesvio === 'function' ? t(calDesvio(e), 220) : ''; if (d) f.desv = d; } catch (_) {}
   try {
-    if (e.fmt && FICHAS[e.fmt]) { const s = fichaSegs(e).concat(calDesp2(e, todas)).filter(x => !x.hecho).slice(0, 6).map(x => ({k: t(x.s.k, 24), t: t(x.s.t, 60), d: x.desde, c: x.toca, h: x.hasta})); if (s.length) f.segs = s; }
+    if (e.fmt && FICHAS[e.fmt]) { const s = fichaSegs(e).concat(calDesp2(e, [])).filter(x => !x.hecho).slice(0, 6).map(x => ({k: t(x.s.k, 24), t: t(x.s.t, 60), d: x.desde, c: x.toca, h: x.hasta})); if (s.length) f.segs = s; }
   } catch (_) {}
   return f;
 }
@@ -45,11 +55,11 @@ function qtFila(e, todas) {
 function qtAlGuardar(antes, a) {
   try {
     const ya = new Set(a.map(e => e && e.id)), s = qtSync(); let c = false;
-    antes.forEach(id => { if (!ya.has(id) && Object.prototype.hasOwnProperty.call(s.h, id) && !s.del.includes(id)) { s.del.push(id); c = true; } });
+    antes.forEach(id => { if (!ya.has(id) && qtIdOk(id) && !s.del.includes(id)) { s.del.push(id); c = true; } }); // aunque su subida no esté confirmada: pudo llegar
     const d = s.del.filter(id => !ya.has(id)); if (d.length !== s.del.length) { s.del = d; c = true; } // se restauró de la papelera
     if (c) qtSyncGuardar();
   } catch (_) {}
-  _qtSucio = true; _qtCambios++; qtProgramar();
+  _qtHuellas.clear(); _qtSucio = true; _qtCambios++; qtProgramar();
 }
 /* Las subidas automáticas no corren en las pruebas (allí se llama a qtSubir a mano). */
 function qtProgramar(ms = 4000) { if (navigator.webdriver) return; clearTimeout(_qtProg); _qtProg = setTimeout(() => { qtSubir(); }, ms); }
@@ -61,22 +71,28 @@ async function qtSubir(manual = false) {
   if (!_qtSucio && !manual) return 0;
   _qtSubiendo = true; _qtAlto = ''; let n = 0; const c0 = _qtCambios;
   try {
-    const s = qtSync(), todas = calTodas(), pend = [];
+    let s = qtSync(); const todas = calTodas(), pend = [];
     for (const e of todas) {
       if (!e || !qtIdOk(e.id) || !qtFechaOk(e.fecha)) continue;
-      let d = qtDatos(e), js = JSON.stringify(d);
-      if (js.length > 58000 && d.correcciones) { delete d.correcciones; js = JSON.stringify(d); } // muy larga: va sin el historial de correcciones
-      const h = qtHash(QT_V + js);
+      const {h, js, grande} = qtHuella(e);
       if (s.h[e.id] === h || s.h[e.id] === '!' + h) continue;
-      if (js.length > 58000) { s.h[e.id] = '!' + h; continue; }
-      pend.push({id: e.id, h, fecha: e.fecha, fila: qtFila(e, todas), datos: d, tam: js.length});
+      if (grande) { s.h[e.id] = '!' + h; continue; }
+      pend.push({id: e.id, h, fecha: e.fecha, fila: qtFila(e), datos: JSON.parse(js), tam: js.length});
     }
     const ids = new Set(todas.map(e => e && e.id)); s.del.filter(id => !ids.has(id) && qtIdOk(id)).forEach(id => pend.push({id, borrar: true, tam: 60}));
-    let tandas = 0;
-    while (pend.length && tandas++ < 60) {
-      const lote = []; let tam = 0;
-      while (pend.length && lote.length < 20 && (!lote.length || tam + pend[0].tam <= 250000)) { tam += pend[0].tam; lote.push(pend.shift()); }
-      const r = await nubeRpc('cal_subir', {p_id: idDispositivo(), p_evals: lote.map(x => x.borrar ? {id: x.id, borrar: true} : {id: x.id, h: x.h, fecha: x.fecha, fila: x.fila, datos: x.datos})}, 30000) || {};
+    let tandas = 0, max = 20;
+    while (pend.length && tandas++ < 80) {
+      const lote = []; let tam = 0, r;
+      while (pend.length && lote.length < max && (!lote.length || tam + pend[0].tam <= 250000)) { tam += pend[0].tam; lote.push(pend.shift()); }
+      try { r = await nubeRpc('cal_subir', {p_id: idDispositivo(), p_evals: lote.map(x => x.borrar ? {id: x.id, borrar: true} : {id: x.id, h: x.h, fecha: x.fecha, fila: x.fila, datos: x.datos})}, 30000) || {}; }
+      catch (err) { // internet no aceptó el contenido de alguna: se reintenta de una en una y la que falle no tranca a las demás
+        if (!/json|unicode|escape|syntax|22P0|invalid input|HTTP 400/i.test(String(err && err.message))) throw err;
+        s = qtSync();
+        if (lote.length > 1) { pend.unshift(...lote); max = 1; continue; }
+        if (!lote[0].borrar) { s.h[lote[0].id] = '!' + lote[0].h; qtSyncGuardar(); }
+        continue;
+      }
+      s = qtSync(); // otra ventana de la app pudo cambiarlo mientras se subía
       const de = id => lote.find(x => x.id === id), rech = Array.isArray(r.rech) ? r.rech : [];
       (Array.isArray(r.ok) ? r.ok : []).forEach(o => { const x = de(o && o.id); if (!x) return; if (x.borrar) { delete s.h[x.id]; s.del = s.del.filter(i => i !== x.id); } else s.h[x.id] = x.h; n++; });
       rech.forEach(o => { const x = de(o && o.id); if (x && !x.borrar && o.motivo !== 'tope') s.h[x.id] = '!' + x.h; }); // no se reintenta hasta que cambie
@@ -94,7 +110,7 @@ async function qtSubir(manual = false) {
 /* Cuántas evaluaciones de este teléfono ya están en internet. */
 function qtRespaldo() {
   const s = qtSync(), todas = calTodas().filter(e => e && qtIdOk(e.id)); let si = 0;
-  todas.forEach(e => { const h = s.h[e.id]; if (typeof h === 'string' && h[0] !== '!') si++; });
+  todas.forEach(e => { if (qtFechaOk(e.fecha) && s.h[e.id] === qtHuella(e).h) si++; }); // solo cuenta si lo que hay en línea es lo de ahora
   return {tot: todas.length, si, falta: todas.length - si};
 }
 function qtRespaldoHtml() {
@@ -104,12 +120,15 @@ function qtRespaldoHtml() {
     : `${nf0.format(r.si)} de ${nf0.format(r.tot)} evaluaciones en línea. ${r.falta === 1 ? 'La que falta se envía sola' : 'Las que faltan se envían solas'} cuando haya internet.`;
   return `<p class="pie qt-resp" id="qtResp">${t}</p>`;
 }
-function qtLatido() { if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar(); }
+function qtLatido() {
+  if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar();
+  if (!qtPuede() && (_qtE || !_qtLimpiado)) { _qtLimpiado = true; qtOlvidar(); } // venció el PIN o ya no tiene el permiso: no queda nada bajado
+}
 window.addEventListener('online', () => qtProgramar(3000));
 if (!navigator.webdriver) setTimeout(() => { qtSubir(); }, 9000);
 
 /* ── 2. Tablero: lo que se baja queda en el teléfono (espejo) y después solo se piden los cambios ── */
-let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _qtVer = 60, _qtBus = '';
+let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _qtVer = 60, _qtBus = '', _qtIntT = 0, _qtLimpiado = false;
 const _qtDet = new Map(); // evaluaciones completas ya bajadas (detalle e informes)
 const qtPuede = () => typeof calAdminOk === 'function' && calAdminOk() && typeof nubeLista === 'function' && nubeLista();
 function qtUi() {
@@ -127,20 +146,20 @@ const qtEnLinea = () => qtPuede() && qtUi().modo === 'linea';
 const qtVisible = () => document.body.dataset.tab === 'calidad' && typeof calVista !== 'undefined' && calVista === 'lista' && qtEnLinea() && document.visibilityState !== 'hidden';
 const qtClave = () => typeof calParClaveEnv === 'function' ? calParClaveEnv() || null : null;
 /* Textos y números que llegan de internet: sin etiquetas, con largo máximo y del tipo esperado. */
-const qtTxt = (x, n) => (typeof x === 'string' ? x : typeof x === 'number' && isFinite(x) ? String(x) : '').slice(0, n).replace(/</g, '‹').replace(/>/g, '›');
+const qtTxt = (x, n) => qtBien((typeof x === 'string' ? x : typeof x === 'number' && isFinite(x) ? String(x) : '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').slice(0, n)).replace(/</g, '‹').replace(/>/g, '›');
 const qtNum = x => typeof x === 'number' && isFinite(x) ? x : null;
 const qtFmtOk = k => typeof k === 'string' && Object.prototype.hasOwnProperty.call(FICHAS, k);
 function qtLimpio(x, prof = 0) {
   if (x === null || typeof x === 'boolean') return x;
   if (typeof x === 'number') return isFinite(x) ? x : null;
-  if (typeof x === 'string') return qtTxt(x, 4000);
+  if (typeof x === 'string') return qtTxt(x, 2000);
   if (typeof x !== 'object' || prof > 8) return null;
   if (Array.isArray(x)) return x.slice(0, 500).map(v => qtLimpio(v, prof + 1));
   const o = {}; Object.keys(x).slice(0, 400).forEach(k => { if (k.length <= 60 && !(k in Object.prototype) && !/[<>"'&]/.test(k)) o[k] = qtLimpio(x[k], prof + 1); }); return o;
 }
 /* Fila del tablero → evaluación resumida, con los mismos campos que usan los promedios y las listas de Calidad. */
 function qtSana(r) {
-  const f = r && r.f; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !f || typeof f !== 'object' || !qtFechaOk(f.fecha)) return null;
+  const f = r && r.f; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !f || typeof f !== 'object' || !qtFechaOk(f.fecha) || !parseISO(f.fecha) || f.fecha > qtDia(qtHoy(), 2)) return null;
   const p = qtNum(f.pct), pct = p === null ? null : Math.min(100, Math.max(0, p));
   const e = {id: `n:${r.tel}:${r.id}`, _nube: true, _tel: r.tel, _id: r.id, _rev: qtNum(r.rev) || 0, _nombre: qtTxt(r.nombre, 60),
     cod: qtTxt(f.cod, 24), hac: qtTxt(f.hac, 60), zona: qtTxt(f.zona, 40), fecha: f.fecha, contratista: qtTxt(f.contratista, 80), evaluador: qtTxt(f.evaluador, 60),
@@ -154,11 +173,14 @@ function qtSana(r) {
   if (Array.isArray(f.segs)) e._segs = f.segs.slice(0, 6).filter(s => s && qtFechaOk(s.d) && qtFechaOk(s.c) && qtFechaOk(s.h)).map(s => ({k: qtTxt(s.k, 24), t: qtTxt(s.t, 60), d: s.d, c: s.c, h: s.h}));
   return e;
 }
+/* El registro de correcciones de una evaluación de internet, con la forma exacta que esperan el detalle y los informes. */
+const qtCorrs = xs => (Array.isArray(xs) ? xs : []).filter(x => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 200).map(x => ({t: qtNum(x.t) || 0, por: qtTxt(x.por, 60), geo: qtTxt(x.geo, 20), d: qtNum(x.d), seg: qtTxt(x.seg, 24), n: qtNum(x.n) || 0,
+  cambios: (Array.isArray(x.cambios) ? x.cambios : []).filter(c => c && typeof c === 'object' && !Array.isArray(c)).slice(0, 80).map(c => ({q: qtTxt(c.q, 200), de: qtTxt(c.de, 300), a: qtTxt(c.a, 300)}))}));
 /* Evaluación completa que llegó de internet → evaluación como las de este teléfono (sin fotos), vuelta a calificar aquí. */
 function qtEvalSana(r) {
   const d = r && r.d; if (!r || typeof r.tel !== 'string' || !/^[0-9a-f]{6,16}$/.test(r.tel) || !qtIdOk(r.id) || !d || typeof d !== 'object' || Array.isArray(d)) return null;
   try {
-    const e = qtLimpio(d); if (!qtFechaOk(e.fecha)) return null;
+    const e = qtLimpio(d); if (!qtFechaOk(e.fecha) || !parseISO(e.fecha) || e.fecha > qtDia(qtHoy(), 2)) return null;
     ['cod', 'hac', 'zona', 'contratista', 'evaluador', 'informado', 'obs'].forEach(k => { e[k] = qtTxt(e[k], k === 'obs' ? 2000 : 80); });
     Object.assign(e, {id: `n:${r.tel}:${r.id}`, _nube: true, _tel: r.tel, _id: r.id, _rev: qtNum(r.rev) || 0, _nombre: qtTxt(r.nombre, 60), _nFotos: qtNum(e.nFotos) || 0, fotos: []});
     ['creado', 'guardado'].forEach(k => { e[k] = qtNum(e[k]) || 0; });
@@ -167,13 +189,13 @@ function qtEvalSana(r) {
       ['cab', 'est', 'seg'].forEach(k => { if (!e[k] || typeof e[k] !== 'object' || Array.isArray(e[k])) e[k] = {}; });
       Object.keys(e.est).forEach(k => { e.est[k] = Array.isArray(e.est[k]) ? e.est[k].filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []; });
       if (e.par && (typeof e.par !== 'object' || Array.isArray(e.par))) delete e.par;
-      if (!Array.isArray(e.correcciones)) delete e.correcciones;
+      e.correcciones = qtCorrs(e.correcciones); if (!e.correcciones.length) delete e.correcciones;
       calCalificar(e);
     } else {
       delete e.fmt; e.labor = qtTxt(e.labor, 24); e.sub = qtTxt(e.sub, 24);
       e.puntos = (Array.isArray(e.puntos) ? e.puntos : []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => { if (!p.v || typeof p.v !== 'object' || Array.isArray(p.v)) p.v = {}; return p; });
       if (!e.unaVez || typeof e.unaVez !== 'object' || Array.isArray(e.unaVez)) e.unaVez = {};
-      if (!Array.isArray(e.correcciones)) delete e.correcciones;
+      e.correcciones = qtCorrs(e.correcciones); if (!e.correcciones.length) delete e.correcciones;
       if (calSub(e.labor, e.sub)) { const q = calificar(e); Object.assign(e, {ok: q.ok, tot: q.tot, pct: q.pct === null ? null : calRed(q.pct), res: q.res}); }
       else Object.assign(e, {ok: 0, tot: 0, pct: null, res: ''});
     }
@@ -186,7 +208,7 @@ async function qtEspejo() {
   if (!_qtEsp) _qtEsp = (async () => {
     const m = {n: 0, t: 0, crudas: new Map(), filas: new Map()};
     try {
-      const x = await kvGet(QT_ESPEJO);
+      const x = (typeof calAdmRol === 'function' && calAdmRol()) || qtClave() ? await kvGet(QT_ESPEJO) : (kvSet(QT_ESPEJO, null), null); // solo con el PIN no alcanza: internet pide el permiso o la clave
       if (x && x.v === QT_V && x.de === idDispositivo() && Array.isArray(x.filas)) { m.n = qtNum(x.n) || 0; m.t = qtNum(x.t) || 0; x.filas.forEach(r => { const e = qtSana(r); if (e) { const k = `${r.tel}:${r.id}`; m.crudas.set(k, r); m.filas.set(k, e); } }); }
     } catch (_) {}
     _qtE = m; _qtEsp = null; return m;
@@ -198,6 +220,8 @@ function qtOlvidar() { _qtE = null; _qtDet.clear(); _qtErr = ''; kvSet(QT_ESPEJO
 const qtDesdeIni = () => fechaLocalTxt(new Date(Date.now() - 400 * 864e5));
 async function qtBajar(manual = false) {
   if (_qtBajando || !qtPuede()) return false;
+  _qtIntT = Date.now(); // un intento que falla no se repite solo al volver a pintar
+  if (!(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave()) { await qtEspejo(); _qtErr = 'Para ver el tablero con el PIN de administrador, abra antes Ajustes → Usuarios y escriba la clave del panel.'; qtPintaSi(); return false; }
   if (!navigator.onLine) { _qtErr = 'Sin internet: se muestra lo último que se bajó.'; qtPintaSi(); return false; }
   _qtBajando = true; let bien = false;
   try {
@@ -221,6 +245,7 @@ async function qtBajar(manual = false) {
     if (cambio || m.t - tAntes > 10 * 60000) kvSet(QT_ESPEJO, {v: QT_V, de: idDispositivo(), n: m.n, t: m.t, filas: [...m.crudas.values()]}); // sin cambios no se reescribe todo cada dos minutos
   } catch (e) {
     const t = String(e && e.message || e);
+    if (/sin permiso|clave incorrecta/i.test(t) && _qtE) { _qtE.crudas.clear(); _qtE.filas.clear(); _qtE.n = 0; _qtE.t = 0; _qtDet.clear(); kvSet(QT_ESPEJO, null); } // internet ya no le da permiso: lo bajado se borra
     _qtErr = /sin permiso/i.test(t) ? 'Internet no reconoce a este teléfono como Administrador de Calidad. Si se lo acaban de dar, espere dos minutos y toque Actualizar.'
       : /clave incorrecta/i.test(t) ? 'La clave del panel guardada en este teléfono ya no es la correcta: ábralo de nuevo en Ajustes → Usuarios.'
       : /PGRST202|could not find|cal_lista|404/i.test(t) ? 'Falta activar el tablero en la base de datos: el administrador debe correr el script v13 en Supabase.'
@@ -255,10 +280,10 @@ const qtTodas = () => _qtE ? [..._qtE.filas.values()] : [];
 function qtDelFiltro(E = qtTodas()) { const u = qtUi(); return E.filter(e => (!u.labor || calTipo(e) === u.labor) && (!u.zona || e.zona === u.zona) && (!u.fiscal || qtFiscal(e) === u.fiscal)); }
 const qtDelPeriodo = (E, desde, hasta) => E.filter(e => e.fecha >= desde && (!hasta || e.fecha <= hasta)).sort(calOrden);
 /* Seguimientos por hacer, con el estado de hoy. La 2.ª despoblación deja de pedirse si otro teléfono ya la hizo. */
-function qtSegs(E) {
+function qtSegs(E, todas = qtTodas()) {
   const hoy = qtHoy(), out = [];
   E.forEach(e => (e._segs || []).forEach(s => {
-    if (s.k === 'desp2' && E.some(x => x.fmt === 'despob' && x.cod === e.cod && /^2/.test((x.cab || {}).nEval || '') && x.fecha >= ((e.cab || {}).fCorte || ''))) return;
+    if (s.k === 'desp2' && todas.some(x => x.fmt === 'despob' && x.cod === e.cod && /^2/.test((x.cab || {}).nEval || '') && x.fecha >= ((e.cab || {}).fCorte || ''))) return;
     const pasa = qtDifDias(hoy, s.h), falta = qtDifDias(s.c, hoy);
     out.push({e, x: {s: {k: s.k, t: s.t}, toca: s.c, desde: s.d, hasta: s.h, falta, atraso: Math.max(0, pasa), estado: pasa > 0 ? 'atrasado' : hoy >= s.d ? 'toca' : 'espera'}});
   }));
@@ -340,7 +365,7 @@ function qtEvaluaciones(es) {
 function qtPinta() {
   const el = $('tabCalidad'), u = qtUi(); if (!el) return; el.classList.add('qt-on');
   if (!_qtE) { qtEspejo().then(() => { qtPintaSi(); qtBajar(); }); }
-  else if (!_qtBajando && Date.now() - (_qtE.t || 0) > 60000 && !navigator.webdriver) qtBajar();
+  else if (!_qtBajando && navigator.onLine && Date.now() - Math.max(_qtE.t || 0, _qtIntT) > 60000 && !navigator.webdriver) qtBajar();
   const E = qtTodas(), F = qtDelFiltro(E), desde = qtDesde(), es = qtDelPeriodo(F, desde);
   const opc = (vals, sel) => vals.map(v => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join(''), uniq = f => [...new Set(E.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const nFil = [u.labor, u.zona, u.fiscal].filter(Boolean).length;

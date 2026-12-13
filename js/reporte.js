@@ -185,11 +185,12 @@ const pdfCad = s => { let o = ''; for (const ch of pdfLimpio(s)) { const c = ch.
   o += b === 40 || b === 41 || b === 92 ? '\\' + String.fromCharCode(b) : b < 32 ? ' ' : String.fromCharCode(b); } return '(' + o + ')'; };
 /* Parte un texto en líneas que caben en «w» puntos. */
 function pdfLineas(txt, w, sz, b) {
+  const corte = l => { let lo = 1, hi = l.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pdfAncho(l.slice(0, m), sz, b) <= w) lo = m; else hi = m - 1; } return lo; }; // lo más que cabe de una palabra larga
   const out = []; String(txt === null || txt === undefined ? '' : txt).split('\n').forEach(par => {
     let l = ''; par.split(/ +/).forEach(p => {
-      const prueba = l ? l + ' ' + p : p; if (pdfAncho(prueba, sz, b) <= w || !l) { l = prueba; while (pdfAncho(l, sz, b) > w && l.length > 1) { let k = l.length - 1; while (k > 1 && pdfAncho(l.slice(0, k), sz, b) > w) k--; out.push(l.slice(0, k)); l = l.slice(k); } }
+      const prueba = l ? l + ' ' + p : p; if (pdfAncho(prueba, sz, b) <= w || !l) { l = prueba; while (pdfAncho(l, sz, b) > w && l.length > 1) { const k = corte(l); out.push(l.slice(0, k)); l = l.slice(k); } }
       else { out.push(l); l = p; }
-      while (pdfAncho(l, sz, b) > w && l.length > 1) { let k = l.length - 1; while (k > 1 && pdfAncho(l.slice(0, k), sz, b) > w) k--; out.push(l.slice(0, k)); l = l.slice(k); } // una palabra más larga que el ancho
+      while (pdfAncho(l, sz, b) > w && l.length > 1) { const k = corte(l); out.push(l.slice(0, k)); l = l.slice(k); } // una palabra más larga que el ancho
     }); out.push(l);
   });
   return out;

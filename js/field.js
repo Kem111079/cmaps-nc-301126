@@ -1329,7 +1329,7 @@ function pintarPanelUsuarios(filas, hist = [], errs = [], avisos = []) {
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
-function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pintarNavAdmin(); _adminAbrir = false; ajSec = ''; renderAjustes(); histPedir(); toast('Administración bloqueada.'); }
+function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} if (typeof qtOlvidar === 'function' && !calAdminOk()) qtOlvidar(); pintarNavAdmin(); _adminAbrir = false; ajSec = ''; renderAjustes(); histPedir(); toast('Administración bloqueada.'); }
 
 /* ── Pestaña Ajustes: preferencias del teléfono, datos y actualización ── */
 function renderAjustes() {

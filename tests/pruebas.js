@@ -1602,6 +1602,15 @@ async function suite(nav, disp, extra) {
       // 6. Sin el permiso: se borra lo bajado y vuelve a «Este teléfono»
       aplicarCalAdm(false); await esp(150);
       r.pierde = !document.querySelector('.qt-modo') && !!document.querySelector('.q-vistas') && _qtE === null && !qtEvalDe('n:ab12cd34ef:calqt01') && (await kvGet(QT_ESPEJO)) === null && !$('tabCalidad').classList.contains('qt-on');
+      // 7. Datos raros y fallos: no rompen los informes ni se reintenta sin fin
+      const cz = qtEvalSana({tel: 'ab12cd34ef', id: 'calqt01', rev: 1, t: new Date().toISOString(), nombre: 'T', d: Object.assign(qtDatos(sie), {correcciones: [null, 'x', 5, {t: 1, por: 'A<b>', cambios: [null, 'z', {q: 'a', de: 'b', a: 'c'}]}]})});
+      const t0 = performance.now(), L = pdfLineas('x'.repeat(4000) + ' fin', 200, 9, false), tL = performance.now() - t0;
+      r.raros = !!cz && cz.correcciones.length === 1 && cz.correcciones[0].cambios.length === 1 && cz.correcciones[0].por === 'A‹b›' && qtBien('a\uD83Db\u0000c\uD83D\uDE00') === 'abc\uD83D\uDE00' && tL < 500 && L.join('').replace(/ /g, '').length === 4003
+        && qtSana({tel: 'ff00ff00ff', id: 'calfut1', n: 9, f: {fecha: qtDia(hoy, 9), fmt: 'siembra'}}) === null && xlEsc('a\uffffb\ufffe') === 'ab';
+      calGuardarTodas(calTodas().concat([Object.assign({}, cos, {id: 'calqt03'})])); calGuardarTodas(calTodas().filter(e => e.id !== 'calqt03')); r.borraSinConf = qtSync().del.includes('calqt03');
+      localStorage.setItem(CALADM_KEY, '1'); modo = 'permiso'; llam.length = 0; Object.defineProperty(navigator, 'webdriver', {get: () => false, configurable: true});
+      try { qtUi().modo = 'linea'; qtPinta(); await esp(500); qtPinta(); qtPinta(); await esp(300); r.sinBucle = llam.filter(x => x.fn === 'cal_lista').length === 1 && /no reconoce/.test($('tabCalidad').textContent); }
+      finally { delete navigator.webdriver; modo = 'ok'; aplicarCalAdm(false); }
     } catch (e) { r.error = String(e && e.stack || e); }
     finally { window.nubeRpc = orig; calGuardarTodas(calTodas().filter(e => !/^calqt/.test(e.id))); localStorage.removeItem(CALADM_KEY); localStorage.removeItem(QT_SYNC); localStorage.removeItem(QT_UI); _qtSync = null; _qtUi = null; _qtAlto = ''; document.querySelectorAll('.toast').forEach(t => t.remove()); renderCalidad(); }
     return r; });
@@ -1610,6 +1619,7 @@ async function suite(nav, disp, extra) {
   ok('Tablero en línea: solo lo ve el Administrador de Calidad; indicadores, lista con buscador y filtros, sin desborde', qt.sinRol && qt.boton && qt.tablero && qt.pide && qt.kpi && qt.ancho && qt.evals && qt.busca && qt.filtraRes, JSON.stringify(qt));
   ok('Tablero en línea: lo que llega de internet se limpia (sin etiquetas ni fichas desconocidas) y el detalle es solo de consulta', qt.limpia && qt.detalle, JSON.stringify(qt));
   ok('Tablero en línea: los informes salen con las evaluaciones bajadas sin tocar las del teléfono; al perder el permiso se borra lo bajado', qt.informe && qt.pierde, JSON.stringify(qt));
+  ok('Calidad en línea: datos raros de internet no rompen los informes, una eliminada sin confirmar se avisa y un fallo al bajar no se reintenta sin fin', qt.raros && qt.borraSinConf && qt.sinBucle, JSON.stringify(qt));
 
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();

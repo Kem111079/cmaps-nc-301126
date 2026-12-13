@@ -607,7 +607,7 @@ async function crearZipComp(archivos) {
 const XL_FMT = {txt: 0, int: 1, d1: 2, d2: 3, d6: 4, fecha: 5, fh: 6, link: 7};
 function xlSerial(d) { return (d.getTime() - d.getTimezoneOffset() * 60000) / 86400000 + 25569; }
 function xlCol(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; }
-const xlEsc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xlEsc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
 function crearXlsx(hojas) {
   const enc = new TextEncoder(), ahora = new Date();
   // Estilos: 1 título · 2 subtítulo · 3 encabezado · 4-11 celdas · 12-19 celdas alternas · 20-27 totales

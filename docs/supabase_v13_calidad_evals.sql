@@ -22,7 +22,7 @@ create table if not exists public.cal_evals (
   borrada     boolean not null default false,    -- eliminada en el teléfono
   creada      timestamptz not null default now(),
   t           timestamptz not null default now(),
-  tel         text generated always as (left(md5('casur-cal:' || dispositivo), 10)) stored, -- alias del teléfono
+  tel         text generated always as (left(md5('casur-cal:' || dispositivo), 16)) stored, -- alias del teléfono
   primary key (dispositivo, id)
 );
 create unique index if not exists cal_evals_por_n on public.cal_evals (n);
@@ -93,8 +93,11 @@ begin
        or v_fila is null or jsonb_typeof(v_fila) <> 'object' or v_datos is null or jsonb_typeof(v_datos) <> 'object' then
       rech := rech || jsonb_build_object('id', v_id, 'motivo', 'invalida'); continue;
     end if;
+    -- La fecha revisada manda: queda igual en el resumen y en la evaluación (así ninguna entra al tablero con otra fecha)
+    v_fila := v_fila || jsonb_build_object('fecha', to_char(v_f, 'YYYY-MM-DD')); v_datos := v_datos || jsonb_build_object('fecha', to_char(v_f, 'YYYY-MM-DD'));
     v_tam := length(v_datos::text) + length(v_fila::text);
-    if length(v_fila::text) > 3000 or length(v_datos::text) > 60000 then rech := rech || jsonb_build_object('id', v_id, 'motivo', 'grande'); continue; end if;
+    -- El teléfono manda hasta 58 000 caracteres sin espacios; aquí el texto lleva espacios tras «:» y «,» (hasta 1,5 veces más)
+    if length(v_fila::text) > 4500 or length(v_datos::text) > 90000 then rech := rech || jsonb_build_object('id', v_id, 'motivo', 'grande'); continue; end if;
     if existe and r.h = v_h and not r.borrada then ok := ok || jsonb_build_object('id', v_id, 'rev', r.rev); continue; end if; -- sin cambios
     if c_cambios >= 1500 or c_bytes + v_tam > 15000000 then rech := rech || jsonb_build_object('id', v_id, 'motivo', 'tope'); continue; end if;
     if existe then

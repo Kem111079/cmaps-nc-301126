@@ -10,7 +10,8 @@
   - **Evaluaciones**: la lista de todos los teléfonos, con buscador y filtro por resultado. Al tocar una se baja completa y se ve como en el teléfono que la hizo, solo para consulta.
   - **Informes en línea**: los mismos informes de Calidad (PDF, Excel, WhatsApp y KMZ) con las evaluaciones de todos los teléfonos, del período o de una sola.
   - En pantalla ancha (computadora o tableta) el tablero usa todo el ancho.
-  - Lo que se baja queda en el teléfono para verlo sin internet y después solo se piden los cambios. Si al teléfono le quitan el permiso, se borra.
+  - Lo que se baja queda en el teléfono para verlo sin internet y después solo se piden los cambios. Si al teléfono le quitan el permiso, o el administrador bloquea su modo administrador, se borra.
+  - El administrador que entra con su PIN debe abrir antes Ajustes → Usuarios con la clave del panel; el Administrador de Calidad no necesita nada más.
 - Quien no es Administrador de Calidad no puede leer las evaluaciones de otros teléfonos: internet revisa el permiso en cada consulta, y ningún teléfono ve el identificador de otro.
 - El aviso del registro ahora dice que las evaluaciones de Calidad se guardan en línea con la ubicación de sus estaciones.
 - Requiere ejecutar una vez `docs/supabase_v13_calidad_evals.sql` en Supabase (después del v12). Sin el script, la app sigue como antes y el tablero avisa qué falta.
