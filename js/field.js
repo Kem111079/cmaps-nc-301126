@@ -1354,7 +1354,7 @@ function renderAjustes() {
         <div><span>Versión de la app</span><b>${APP_VERSION}</b></div>
         ${codTel() ? `<div><span>Código de este teléfono</span><b>${codTel()}</b></div>` : ''}
         ${typeof calAdmRol === 'function' && calAdmRol() ? '<div><span>Permiso</span><b>Administrador de Calidad</b></div>' : ''}
-        ${(() => { if (typeof qtPuedeSubir !== 'function' || !qtPuedeSubir()) return ''; const q = qtRespaldo(); return q.tot ? `<div><span>Evaluaciones de Calidad en línea</span><b>${q.falta ? `<em class="${navigator.onLine ? '' : 'mal'}">${nf0.format(q.si)} de ${nf0.format(q.tot)}</em>` : `las ${nf0.format(q.tot)}`}</b></div>` : ''; })()}
+        ${(() => { if (typeof qtPuedeSubir !== 'function' || !qtPuedeSubir()) return ''; const q = qtRespaldo(); return q.tot && q.si ? `<div><span>Evaluaciones de Calidad en línea</span><b>${q.falta ? `<em class="${navigator.onLine ? '' : 'mal'}">${nf0.format(q.si)} de ${nf0.format(q.tot)}</em>` : `las ${nf0.format(q.tot)}`}</b></div>` : ''; })()}
         <div><span>Protección de sus datos</span><b>${_persistente === true ? 'activada: el teléfono no los borra solo' : _persistente === false ? '<em class="mal">no activada: instale la app para protegerlos</em>' : 'el navegador no lo informa'}</b></div>
         <div><span>Bitácora sin exportar</span><b>${(() => { const se = sinExportar('bit', obsTodas().map(o => o.fecha_hora)); return se.n ? `<em class="${se.dias >= 3 ? 'mal' : ''}">${nf0.format(se.n)} registro${se.n === 1 ? '' : 's'}</em>` : 'nada pendiente'; })()}</b></div>
         ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}

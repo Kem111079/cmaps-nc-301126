@@ -65,7 +65,9 @@ begin
   if not _cal_sube(p_id) then raise exception 'sin permiso'; end if;
   if p_evals is null or jsonb_typeof(p_evals) <> 'array' then raise exception 'datos no validos'; end if;
   if jsonb_array_length(p_evals) > 25 then raise exception 'demasiadas evaluaciones'; end if;
-  perform pg_advisory_xact_lock(hashtext('casur_cal_evals:' || p_id));
+  -- Una subida a la vez: así el orden «n» es el mismo en que quedan guardadas y el tablero, que pide «lo que cambió
+  -- desde n», no se salta ninguna. Son llamadas cortas (hasta 25 evaluaciones).
+  perform pg_advisory_xact_lock(hashtext('casur_cal_evals_n'));
   delete from cal_cuota where dia < hoy - 7;
   select cambios, bytes into c_cambios, c_bytes from cal_cuota where dispositivo = p_id and dia = hoy;
   c_cambios := coalesce(c_cambios, 0); c_bytes := coalesce(c_bytes, 0);
@@ -127,7 +129,8 @@ begin
     from cal_evals e left join dispositivos d on d.id = e.dispositivo
     where e.n > coalesce(p_n, 0) and (p_desde is null or e.borrada or e.fecha >= p_desde)
     order by e.n limit lim) q;
-  return jsonb_build_object('filas', filas, 'n', coalesce(ult, coalesce(p_n, 0)), 'mas', cuantas >= lim, 'ahora', now());
+  return jsonb_build_object('filas', filas, 'n', coalesce(ult, coalesce(p_n, 0)), 'mas', cuantas >= lim, 'ahora', now(),
+    'tope', (select coalesce(max(n), 0) from cal_evals)); -- si es menor que lo que ya bajó un teléfono, la base se reinició: vuelve a bajar todo
 end $$;
 
 -- Evaluaciones completas (con coordenadas, sin fotos) para ver el detalle o armar un reporte: hasta 40 por llamada.

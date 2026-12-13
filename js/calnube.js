@@ -99,7 +99,7 @@ function qtRespaldo() {
 }
 function qtRespaldoHtml() {
   if (!qtPuedeSubir()) return '';
-  const r = qtRespaldo(); if (!r.tot || (_qtAlto === 'v13' && !r.si)) return '';
+  const r = qtRespaldo(); if (!r.tot || !r.si) return ''; // hasta la primera subida confirmada no se promete nada
   const t = !r.falta ? `${ico('check')} ${r.tot === 1 ? 'Su evaluación ya está' : `Sus ${nf0.format(r.tot)} evaluaciones ya están`} en línea para la gerencia agrícola (sin las fotos).`
     : `${nf0.format(r.si)} de ${nf0.format(r.tot)} evaluaciones en línea. ${r.falta === 1 ? 'La que falta se envía sola' : 'Las que faltan se envían solas'} cuando haya internet.`;
   return `<p class="pie qt-resp" id="qtResp">${t}</p>`;
@@ -201,11 +201,14 @@ async function qtBajar(manual = false) {
   if (!navigator.onLine) { _qtErr = 'Sin internet: se muestra lo último que se bajó.'; qtPintaSi(); return false; }
   _qtBajando = true; let bien = false;
   try {
-    const m = await qtEspejo(); let pag = 0, mas = true; if (manual) qtPintaSi();
+    const m = await qtEspejo(); let pag = 0, mas = true, cambio = false, reinicio = false; if (manual) qtPintaSi();
     while (mas && pag++ < 40) {
       const r = await nubeRpc('cal_lista', {p_id: idDispositivo(), p_clave: qtClave(), p_desde: m.n ? null : qtDesdeIni(), p_n: m.n, p_lim: 500}, 25000);
       if (!r || !Array.isArray(r.filas)) throw new Error('respuesta no válida');
       if (!qtPuede() || m !== _qtE) return false; // perdió el permiso mientras bajaba
+      const tope = qtNum(r.tope);
+      if (tope !== null && tope < m.n && !reinicio) { reinicio = true; m.n = 0; m.crudas.clear(); m.filas.clear(); _qtDet.clear(); cambio = true; continue; } // la base de datos se reinició: se baja todo de nuevo
+      if (r.filas.length) cambio = true;
       r.filas.forEach(x => {
         if (!x || typeof x.tel !== 'string' || typeof x.id !== 'string') return; const k = `${x.tel}:${x.id}`;
         _qtDet.delete(`n:${k}`); // si cambió, el detalle se vuelve a pedir
@@ -214,8 +217,8 @@ async function qtBajar(manual = false) {
       const n = qtNum(r.n); if (n !== null && n > m.n) m.n = n; else if (r.filas.length) break; // sin avance: no repetir
       mas = r.mas === true;
     }
-    m.t = Date.now(); _qtErr = ''; bien = true;
-    kvSet(QT_ESPEJO, {v: QT_V, de: idDispositivo(), n: m.n, t: m.t, filas: [...m.crudas.values()]});
+    const tAntes = m.t || 0; m.t = Date.now(); _qtErr = ''; bien = true;
+    if (cambio || m.t - tAntes > 10 * 60000) kvSet(QT_ESPEJO, {v: QT_V, de: idDispositivo(), n: m.n, t: m.t, filas: [...m.crudas.values()]}); // sin cambios no se reescribe todo cada dos minutos
   } catch (e) {
     const t = String(e && e.message || e);
     _qtErr = /sin permiso/i.test(t) ? 'Internet no reconoce a este teléfono como Administrador de Calidad. Si se lo acaban de dar, espere dos minutos y toque Actualizar.'
@@ -282,7 +285,7 @@ function qtTendencia(E, desde) {
   const X = i => nb === 1 ? (x0 + x1) / 2 : x0 + i * (x1 - x0) / (nb - 1), Y = p => y0 + (100 - p) * (y1 - y0) / (100 - min), ult = pts[pts.length - 1];
   const banda = (a, b, c) => a <= min ? '' : `<rect x="${x0}" y="${Y(a).toFixed(1)}" width="${x1 - x0}" height="${(Y(Math.max(b, min)) - Y(a)).toFixed(1)}" fill="var(--${c}-f)"/>`;
   const marcas = [...new Set([min, 75, 90, 100].filter(p => p >= min))], et = [0, Math.round((nb - 1) / 2), nb - 1].filter((v, i, a) => a.indexOf(v) === i);
-  const txt = p => `${fechaCortaDM(p.d)}${sem ? ' (semana)' : ''}: ${nf0.format(p.p)} % · ${qtPl(p.n, 'evaluación', 'evaluaciones')}`;
+  const txt = p => `${sem ? 'Semana del ' : ''}${fechaCortaDM(p.d)}: ${nf0.format(p.p)} % · ${qtPl(p.n, 'evaluación', 'evaluaciones')}`;
   return qtTarj('o1', 'Tendencia del cumplimiento', sub, `<svg class="qt-graf" id="qtGraf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumplimiento promedio ${sem ? 'por semana' : 'por día'}. Último dato, ${esc(txt(ult))}." data-pts="${esc(JSON.stringify(pts.map(p => [Number(X(p.i).toFixed(1)), Number(Y(p.p).toFixed(1)), txt(p)])))}">
     ${banda(100, 90, 'bien')}${banda(90, 75, 'medio')}${banda(75, min, 'mal')}
     ${marcas.map(p => `<line x1="${x0}" x2="${x1}" y1="${Y(p).toFixed(1)}" y2="${Y(p).toFixed(1)}" class="qt-g-linea"/><text x="${x0 - 6}" y="${(Y(p) + 4).toFixed(1)}" text-anchor="end">${p}</text>`).join('')}
