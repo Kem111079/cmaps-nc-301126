@@ -6,21 +6,34 @@
 --      ni puede cambiar nada fuera de Control de calidad.
 --   3. Cada cambio de parámetros queda en un historial (quién y cuándo), que ven el administrador y los Administradores de Calidad.
 --   4. Los parámetros se revisan antes de guardarlos (solo números) y un teléfono no puede guardar más de 20 cambios por día.
+--   5. Los parámetros que ya estaban confirmados quedan como primer registro del historial.
 -- Al final muestra cuántos Administradores de Calidad hay y revisa que las funciones internas no se puedan llamar desde afuera.
 
 alter table public.dispositivos add column if not exists calidad_admin boolean not null default false;
 
--- ¿Puede administrar Calidad? Sí con el permiso del teléfono (y sin estar suspendido) o con la clave del panel.
--- Con una clave escrita y equivocada avisa «clave incorrecta», para que la app la vuelva a pedir.
+-- ¿Puede administrar Calidad? Devuelve 'rol' con el permiso del teléfono (y sin estar suspendido), 'clave' con la clave
+-- del panel, o null. Con una clave escrita y equivocada avisa «clave incorrecta», para que la app la vuelva a pedir.
+drop function if exists public._cal_adm(text, text);
 create or replace function public._cal_adm(p_id text, p_clave text)
-returns boolean language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public as $$
 begin
-  if p_id is not null and exists (select 1 from dispositivos where id = p_id and calidad_admin and not bloqueado) then return true; end if;
+  if p_id is not null and exists (select 1 from dispositivos where id = p_id and calidad_admin and not bloqueado) then return 'rol'; end if;
   if coalesce(p_clave, '') <> '' then
-    if coalesce(_admin_ok(p_clave), false) then return true; end if;
+    if coalesce(_admin_ok(p_clave), false) then return 'clave'; end if;
     raise exception 'clave incorrecta';
   end if;
-  return false;
+  return null;
+end $$;
+
+-- Código corto de un teléfono: el mismo que la app muestra en Ajustes → Estado de la app y en el panel de Usuarios
+-- (FNV-1a de 32 bits de su identificador, en 6 letras y números). No permite averiguar el identificador.
+create or replace function public._cal_codigo(p_id text)
+returns text language plpgsql immutable set search_path = public as $$
+declare h bigint := 2166136261; s bytea := convert_to('casur:' || coalesce(p_id, ''), 'UTF8'); a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; c text := ''; i int; k int;
+begin
+  for i in 0 .. length(s) - 1 loop h := ((h # get_byte(s, i)) * 16777619) & 4294967295; end loop;
+  for i in 1 .. 6 loop k := (h & 31)::int; c := c || substr(a, k + 1, 1); h := (h >> 5) | (k::bigint << 27); end loop;
+  return substr(c, 1, 3) || '-' || substr(c, 4, 3);
 end $$;
 
 -- Dar o quitar el permiso de Administrador de Calidad (solo con la clave del panel). Al darlo también activa el módulo.
@@ -58,17 +71,24 @@ begin
     'coordinador', coalesce(k, false), 'calidad_admin', coalesce(qa, false) and not coalesce(b, false));
 end $$;
 
--- Historial de cambios de los parámetros: quién, cuándo y qué valores quedaron.
+-- Historial de cambios de los parámetros: quién, cuándo, con qué permiso y qué valores quedaron.
+-- via: 'clave' (el administrador, con la clave del panel) o 'rol' (un teléfono Administrador de Calidad).
 create table if not exists public.calidad_param_hist (
   n bigint generated always as identity primary key,
   t timestamptz not null default now(),
   por text,
   nombre text,
-  param jsonb not null
+  param jsonb not null,
+  via text not null default 'clave'
 );
+alter table public.calidad_param_hist add column if not exists via text not null default 'clave';
 create index if not exists calidad_param_hist_por_t on public.calidad_param_hist (por, t);
 alter table public.calidad_param_hist enable row level security;
 revoke all on public.calidad_param_hist from public, anon, authenticated;
+-- Los parámetros que ya estaban confirmados antes de este script quedan como primer registro (los confirmó el administrador).
+insert into public.calidad_param_hist (t, por, nombre, param, via)
+  select c.actualizado, c.por, 'Administrador', c.param, 'clave' from public.calidad_param c
+  where c.id = 1 and not exists (select 1 from public.calidad_param_hist);
 
 -- Revisión de los parámetros: fichas con letras y números, y dentro solo números (de 0 a un millón) o vacío.
 create or replace function public._cal_param_valido(p jsonb)
@@ -92,39 +112,50 @@ end $$;
 -- p_id el teléfono que los envía (un reintento suyo reemplaza su propia subida).
 create or replace function public.admin_calidad_param(p_clave text, p_param jsonb, p_base timestamptz default null, p_id text default null)
 returns timestamptz language plpgsql security definer set search_path = public as $$
-declare t timestamptz := now(); ant jsonb; nom text;
+declare t timestamptz; ant jsonb; nom text; via_ text;
 begin
-  if not _cal_adm(p_id, p_clave) then raise exception 'sin permiso'; end if;
+  via_ := _cal_adm(p_id, p_clave);
+  if via_ is null then raise exception 'sin permiso'; end if;
   if not _cal_param_valido(p_param) then raise exception 'parámetros no válidos'; end if;
-  if p_id is not null and (select count(*) from calidad_param_hist h where h.por = p_id and h.t > now() - interval '24 hours') >= 20 then
+  perform pg_advisory_xact_lock(hashtext('casur_calidad_param')); -- de uno en uno: el tope y el historial no se mezclan
+  t := clock_timestamp();
+  select c.param into ant from calidad_param c where c.id = 1;
+  -- El tope cuenta cambios de verdad: reenviar los mismos valores (un reintento) no gasta ni se rechaza.
+  if ant is distinct from p_param and p_id is not null
+     and (select count(*) from calidad_param_hist h where h.por = p_id and h.t > now() - interval '24 hours') >= 20 then
     raise exception 'demasiados cambios hoy';
   end if;
-  select c.param into ant from calidad_param c where c.id = 1;
   -- Una sola sentencia: la condición se revisa sobre la fila ya bloqueada, también si dos teléfonos guardan a la vez.
   insert into calidad_param as c (id, param, actualizado, por) values (1, p_param, t, p_id)
     on conflict (id) do update set param = excluded.param, actualizado = excluded.actualizado, por = excluded.por
     where (p_base is not null and c.actualizado <= p_base) or (p_id is not null and c.por = p_id);
   if not found then raise exception 'hay parámetros más nuevos'; end if;
   if ant is distinct from p_param then
-    select nullif(trim(d.tecnico), '') into nom from dispositivos d where d.id = p_id;
-    insert into calidad_param_hist (t, por, nombre, param) values (t, p_id, left(coalesce(nom, 'Administrador'), 60), p_param);
+    -- «Administrador» queda reservado para quien guardó con la clave del panel; un Administrador de Calidad sale con el
+    -- nombre que registró en su teléfono y, al leer el historial, con el código de ese teléfono.
+    if via_ = 'rol' then select nullif(trim(d.tecnico), '') into nom from dispositivos d where d.id = p_id; end if;
+    insert into calidad_param_hist (t, por, nombre, param, via)
+      values (t, p_id, case when via_ = 'rol' then left(coalesce(nom, 'Sin nombre'), 60) else 'Administrador' end, p_param, via_);
     delete from calidad_param_hist where n <= (select max(n) from calidad_param_hist) - 200; -- se guardan los últimos 200
   end if;
   return t;
 end $$;
 
 -- El historial (los últimos 30 cambios, del más nuevo al más viejo), para el administrador y los Administradores de Calidad.
--- No devuelve el identificador de ningún teléfono: solo el nombre de quien guardó.
+-- No devuelve el identificador de ningún teléfono: el nombre de quien guardó, con qué permiso (via) y, si fue un
+-- Administrador de Calidad, el código corto de su teléfono (el nombre lo escribe cada quien; el código no se puede elegir).
 create or replace function public.calidad_param_hist_leer(p_id text default null, p_clave text default null)
 returns json language plpgsql security definer set search_path = public stable as $$
 begin
-  if not _cal_adm(p_id, p_clave) then raise exception 'sin permiso'; end if;
-  return (select coalesce(json_agg(json_build_object('t', x.t, 'nombre', x.nombre, 'param', x.param, 'mio', p_id is not null and x.por is not distinct from p_id) order by x.n desc), '[]'::json)
+  if _cal_adm(p_id, p_clave) is null then raise exception 'sin permiso'; end if;
+  return (select coalesce(json_agg(json_build_object('t', x.t, 'nombre', x.nombre, 'param', x.param, 'via', x.via,
+            'cod', case when x.via = 'rol' and x.por is not null then _cal_codigo(x.por) end, 'mio', p_id is not null and x.por is not distinct from p_id) order by x.n desc), '[]'::json)
           from (select * from calidad_param_hist order by n desc limit 30) x);
 end $$;
 
 revoke all on function public._cal_adm(text, text) from public, anon, authenticated;
 revoke all on function public._cal_param_valido(jsonb) from public, anon, authenticated;
+revoke all on function public._cal_codigo(text) from public, anon, authenticated;
 revoke all on function public._admin_ok(text) from public, anon, authenticated;
 revoke all on function public.admin_calidad_admin(text, text, boolean) from public;
 revoke all on function public.admin_calidad(text, text, boolean) from public;

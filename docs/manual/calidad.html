@@ -922,7 +922,8 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
         <li>En su teléfono, abra <span class="ui">Usuarios</span>, toque la fila de esa persona y compruebe que el código es el mismo.</li>
         <li>Toque <span class="ui">Dar Adm. de Calidad</span> y confirme. El teléfono lo recibe al abrir la app con internet, y la fila queda con la etiqueta «Adm. de Calidad».</li>
       </ol>
-      <p>Para quitarlo, toque <span class="ui">Quitar Adm. de Calidad</span>. También se quita solo si le quita el módulo Calidad o si suspende el teléfono. Internet revisa el permiso cada vez que se guardan parámetros.</p>
+      <p>Para quitarlo, toque <span class="ui">Quitar Adm. de Calidad</span>. También se quita solo si le quita el módulo Calidad o si suspende el teléfono. Internet revisa el permiso cada vez que se guardan parámetros. Si ese teléfono tenía cambios sin enviar, se descartan y vuelve a usar los parámetros de internet.</p>
+      <p>Si dos teléfonos de la lista muestran el mismo código, el panel lo marca <b>(repetido)</b> y no deja dar el permiso a ninguno: quite de la lista el que no corresponda y vuelva a intentar.</p>
     </div>
     <figure><img src="img/40_adm_calidad.jpg" alt="Panel de Usuarios con las opciones de un teléfono abiertas y el botón Dar Adm. de Calidad"><figcaption>Panel de Usuarios: «Dar Adm. de Calidad» y el código de cada teléfono.</figcaption></figure>
   </div>
@@ -930,6 +931,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   <div class="con-fig">
     <div>
       <p>Al final de la hoja de parámetros, <span class="ui">Historial de cambios</span> muestra los últimos 30 cambios, del más reciente al más antiguo: la fecha y la hora, quién guardó y cada valor que cambió (anterior → nuevo). Se consulta con internet y lo ven el administrador y los Administradores de Calidad.</p>
+      <p>Cada registro dice con qué permiso se guardó: <b>Administrador · con la clave del panel</b>, o el nombre del Administrador de Calidad con el código de su teléfono. El nombre lo escribe cada persona en su teléfono; el código no se puede elegir, así que es la referencia segura.</p>
       <p>Un mismo teléfono puede enviar hasta 20 cambios de parámetros por día. Si llega al tope, lo que guarde queda en el teléfono y se envía solo al día siguiente.</p>
     </div>
     <figure><img src="img/41_historial_parametros.jpg" alt="Hoja Historial de parámetros con tres cambios: fecha, quién guardó y el valor anterior y el nuevo"><figcaption>Historial de parámetros: quién, cuándo y qué cambió.</figcaption></figure>

@@ -566,26 +566,43 @@ async function suite(nav, disp, extra) {
     } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem(CLAVE_PANEL); }
     // 4b) Administrador de Calidad (v12): sin PIN ni clave del panel, con el permiso que le dio el administrador
     try {
-      const ll = []; r.rol = {antes: calAdminOk() || calParPuedeSubir()};
+      const ll = [], espera = ms => new Promise(x => setTimeout(x, ms)); r.rol = {antes: calAdminOk() || calParPuedeSubir()};
       localStorage.setItem(CALADM_KEY, '1'); r.rol.adm = calAdminOk() && calParPuedeSubir() && !adminOk();
       r.rol.cod = /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(codigoTelefono()) && codigoTelefono() === codigoTelefono() && codigoTelefono('otro-telefono-0001') !== codigoTelefono('otro-telefono-0002');
       window.nubeRpc = async (fn, a) => { ll.push(fn + ':' + JSON.stringify(a.p_clave)); if (fn === 'admin_calidad_param') return '2026-10-01T00:00:00Z';
-        if (fn === 'calidad_param_hist_leer') return [{t: '2026-10-01T00:00:00Z', nombre: '<b>Ana</b>', mio: true, param: {siembra: {yemasMin: 13, raro: '<img src=x>'}, otra: '<i>x</i>'}}, {t: '2026-09-01T00:00:00Z', nombre: 'Administrador', param: {siembra: {yemasMin: 12}}}];
+        if (fn === 'calidad_param_hist_leer') return [{t: '2026-10-01T00:00:00Z', nombre: '<b>Ana</b>', via: 'rol', cod: 'ABC-234', mio: true, param: {siembra: {yemasMin: 13, raro: '<img src=x>'}, otra: '<i>x</i>'}}, {t: '2026-09-15T00:00:00Z', nombre: 'Administrador', via: 'rol', cod: '<u>x</u>', param: {siembra: {yemasMin: 12}}}, {t: '2026-09-01T00:00:00Z', nombre: 'Otro nombre', via: 'clave', param: {siembra: {yemasMin: 12}}}];
         return null; };
       abrirParCal(); r.rol.hoja = !!$('parGuardar') && !!$('parHist') && ![...document.querySelectorAll('#hojaBody input[data-pf]')].some(i => i.disabled);
+      // Con casillas cambiadas sin guardar, el historial pregunta antes de perderlas
+      document.querySelector('#hojaBody input[data-pf=siembra][data-pk=yemasMin]').value = '99'; $('parHist').click(); await espera(150);
+      r.rol.avisa = /sin guardar/.test((document.querySelector('.pregunta') || {}).textContent || ''); cerrarPregunta(false); await espera(100); r.rol.sigue = !!$('parGuardar') && !document.querySelector('.par-hist');
+      r.rol.maximo = /1 000 000/.test(calParValidar({siembra: {tapMax: 2e6}})) && calParValidar({siembra: {tapMax: 1e6}}) === '';
       calParGuardar({siembra: {yemasMin: 13}}, new Date().toISOString(), true); r.rol.res = await calParSubir(); r.rol.pend = calParMeta().pend; r.rol.clave = ll.join(',');
       await abrirParHist(); const hb = $('hojaBody');
-      r.rol.hist = document.querySelectorAll('#hojaBody .par-hist').length; r.rol.dif = /12[^→]*→ 13/.test(hb.textContent); r.rol.mio = /este teléfono/.test(hb.textContent);
-      r.rol.esc = !hb.querySelector('.par-hist b b, .par-hist img, .par-hist i') && /<b>Ana<\/b>/.test(hb.textContent); r.rol.desb = hb.scrollWidth - hb.clientWidth;
+      const hs = [...document.querySelectorAll('#hojaBody .par-hist')].map(x => x.querySelector('small').textContent);
+      r.rol.hist = hs.length; r.rol.dif = /12[^→]*→ 13/.test(hb.textContent); r.rol.mio = /este teléfono/.test(hs[0]);
+      // Quién guardó: un Administrador de Calidad sale con su código; «Administrador» a secas solo quien usó la clave del panel
+      r.rol.quien = /<b>Ana<\/b> · Adm\. de Calidad · código ABC-234/.test(hs[0]) && /^Administrador · Adm\. de Calidad$/.test(hs[1]) && /^Administrador · con la clave del panel/.test(hs[2]) && !/Otro nombre/.test(hs[2]);
+      r.rol.esc = !hb.querySelector('.par-hist b b, .par-hist img, .par-hist i, .par-hist u') && /<b>Ana<\/b>/.test(hb.textContent); r.rol.desb = hb.scrollWidth - hb.clientWidth;
       $('parHistVolver').click(); r.rol.vuelve = !!$('parGuardar');
-      // Le quitan el permiso: internet rechaza, la marca del teléfono se borra y lo pendiente espera
-      calParGuardar({siembra: {yemasMin: 14}}, new Date().toISOString(), true);
-      window.nubeRpc = async () => { throw new Error('sin permiso'); };
-      r.rol.sinPerm = await calParSubir(); r.rol.quitado = !calAdmRol() && calParMeta().pend === true;
-      abrirParCal(); r.rol.soloLee = !$('parGuardar') && /Administrador de Calidad puede cambiarlos/.test($('hojaBody').textContent); cerrarHoja();
-      // El aviso de uso trae y quita el permiso; el tope diario deja lo pendiente para después
-      aplicarCalAdm(true); r.rol.aplica = calAdmRol(); window.nubeRpc = async () => { throw new Error('demasiados cambios hoy'); };
-      r.rol.tope = await calParSubir(); aplicarCalAdm(false); r.rol.quita = !calAdmRol() && !calAdminOk();
+      // Le quitan el permiso con la hoja abierta: internet rechaza, la marca se borra, lo que no se envió se descarta
+      // (no queda como «confirmado» solo en este teléfono) y la hoja vuelve a solo lectura
+      calParGuardar({siembra: {yemasMin: 14}}, new Date().toISOString(), true); abrirParCal();
+      window.nubeRpc = async fn => { if (fn === 'calidad_param_leer') return {param: {siembra: {yemasMin: 13}}, t: '2026-10-01T00:00:00Z'}; throw new Error('sin permiso'); };
+      r.rol.sinPerm = await calParSubir(); await espera(150);
+      r.rol.quitado = !calAdmRol() && calParMeta().pend === false && calParMeta().t === '2026-10-01T00:00:00Z' && calPar('siembra').yemasMin === 13;
+      r.rol.soloLee = !$('parGuardar') && /Administrador de Calidad puede cambiarlos/.test($('hojaBody').textContent); cerrarHoja();
+      // Sin señal al perder el permiso: lo pendiente se descarta igual y la hoja lo explica
+      aplicarCalAdm(true); r.rol.aplica = calAdmRol(); calParGuardar({siembra: {yemasMin: 15}}, new Date().toISOString(), true);
+      window.nubeRpc = async () => { throw new Error('Failed to fetch'); }; aplicarCalAdm(false); await espera(100);
+      abrirParCal(); r.rol.descarta = calParMeta().pend === false && calParMeta().perm === true && !calParConf() && calPar('siembra').yemasMin !== 15 && /ya no es Administrador de Calidad/.test($('hojaBody').textContent); cerrarHoja();
+      // El tope diario e internet rechazando un valor dejan lo pendiente en el teléfono, con su aviso
+      aplicarCalAdm(true); calParGuardar({siembra: {yemasMin: 16}}, new Date().toISOString(), true);
+      window.nubeRpc = async () => { throw new Error('demasiados cambios hoy'); }; r.rol.tope = await calParSubir();
+      window.nubeRpc = async () => { throw new Error('parámetros no válidos'); }; r.rol.inval = await calParSubir();
+      // Con el PIN del administrador lo pendiente no se descarta al quitar el permiso: espera la clave
+      localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); aplicarCalAdm(false); r.rol.pin = calParMeta().pend === true; localStorage.removeItem('casur_admin_hasta');
+      r.rol.quita = !calAdmRol() && !calAdminOk();
       document.querySelectorAll('.toast').forEach(t => t.remove());
     } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem(CALADM_KEY); }
     // 5) Herbicida del formato anterior: rótulos de 1 surco · la conversión de un negativo queda vacía
@@ -614,8 +631,9 @@ async function suite(nav, disp, extra) {
   ok('Revisión 2: sin sesión de administrador lo pendiente sigue pendiente; la clave que ya no vale se borra; la hoja abierta no pisa otros más nuevos', rv2.sigue.pend === true && rv2.sigue.y === 10 && rv2.mio.pend === true && rv2.mio.y === 10 && rv2.baja.pend === false && rv2.baja.y === 17 && rv2.clave.res === 'clave' && rv2.clave.guardada === null
     && rv2.hojaPropia === '2026-09-02T00:00:00Z' && rv2.hojaOtros.t === '2026-09-03T00:00:00Z' && rv2.hojaOtros.pend === false && rv2.hojaOtros.y === 15, JSON.stringify({s: rv2.sigue, m: rv2.mio, b: rv2.baja, c: rv2.clave, hp: rv2.hojaPropia, ho: rv2.hojaOtros}));
   ok('Administrador de Calidad: cambia y envía los parámetros sin la clave del panel; si le quitan el permiso vuelve a solo lectura', !rv2.rol.antes && rv2.rol.adm && rv2.rol.cod && rv2.rol.hoja && rv2.rol.res === 'ok' && rv2.rol.pend === false && rv2.rol.clave === 'admin_calidad_param:""'
-    && rv2.rol.sinPerm === 'permiso' && rv2.rol.quitado && rv2.rol.soloLee && rv2.rol.aplica && rv2.rol.tope === 'tope' && rv2.rol.quita, JSON.stringify(rv2.rol));
-  ok('Administrador de Calidad: historial de parámetros con el cambio (antes → después), sin código de internet y sin desborde', rv2.rol.hist === 2 && rv2.rol.dif && rv2.rol.mio && rv2.rol.esc && rv2.rol.desb <= 0 && rv2.rol.vuelve, JSON.stringify(rv2.rol));
+    && rv2.rol.sinPerm === 'permiso' && rv2.rol.quitado && rv2.rol.soloLee && rv2.rol.aplica && rv2.rol.quita, JSON.stringify(rv2.rol));
+  ok('Administrador de Calidad: al perder el permiso, lo que no envió se descarta y se usan los de internet; el tope y un valor rechazado avisan', rv2.rol.descarta && rv2.rol.tope === 'tope' && rv2.rol.inval === 'invalido' && rv2.rol.pin && rv2.rol.maximo, JSON.stringify(rv2.rol));
+  ok('Administrador de Calidad: historial con el cambio (antes → después) y quién guardó, sin código de internet y sin desborde', rv2.rol.hist === 3 && rv2.rol.dif && rv2.rol.mio && rv2.rol.quien && rv2.rol.esc && rv2.rol.desb <= 0 && rv2.rol.vuelve && rv2.rol.avisa && rv2.rol.sigue, JSON.stringify(rv2.rol));
   ok('Revisión 2: rótulos del herbicida anterior, conversión de negativos, cosecha con espacios y borrador anterior', rv2.tit === 'BAC' && rv2.hv === 'true,false,false' && rv2.conv === false && rv2.lista.tot === 0 && rv2.lista.pct === null && rv2.lista.esp === false && rv2.lista.neg && rv2.lista.bor === true && rv2.lista.borSeg === false && rv2.lista.flag === '3', JSON.stringify({t: rv2.tit, h: rv2.hv, c: rv2.conv, l: rv2.lista}));
   // Excel: reporte y datos base
   const xl = await p.evaluate(id => { const es = calTodas(), e = es.find(x => x.id === id), g = calInformeGeneral(es), u = calInformeEval(e), b = calHojaBase(es), txt = h => h.filas.map(f => f.c.map(c => c && c.v !== undefined ? c.v : '').join(' ')).join('\n');
@@ -1476,8 +1494,12 @@ async function suite(nav, disp, extra) {
     r.cod = $('hojaBody').textContent.includes('código ' + codigoTelefono(id));
     b.click(); await esp(200); const q = document.querySelector('.pregunta'); r.preg = !!q && q.textContent.includes(codigoTelefono(id)) && /Administrador de Calidad/.test(q.textContent);
     cerrarPregunta(true); await esp(1000); r.llama = !!N.args && N.args.p_id === id && N.args.p_valor === true && N.args.p_clave === localStorage.getItem('casur_panel_clave');
+    // Dos teléfonos con el mismo código (uno puede estar imitando al otro): no se da el permiso
+    const cod0 = window.codigoTelefono; window.codigoTelefono = () => 'AAA-AAA'; N.args = null; document.querySelectorAll('.toast').forEach(t => t.remove());
+    await permisoCalAdmin(id, true); r.rep = !document.querySelector('.pregunta') && !N.args && /Hay dos teléfonos con el código AAA-AAA/.test(document.body.textContent);
+    window.codigoTelefono = cod0; cerrarPregunta(false);
     window.nubeRpc = o; document.querySelectorAll('.toast').forEach(t => t.remove()); return r; });
-  ok('Usuarios: «Dar Adm. de Calidad» pide confirmar con el código del teléfono y lo envía con la clave del panel', ca.btn && ca.cod && ca.preg && ca.llama && await desborde('#hojaBody') <= 0, JSON.stringify(ca));
+  ok('Usuarios: «Dar Adm. de Calidad» pide confirmar con el código del teléfono y lo envía con la clave del panel; con el código repetido no lo da', ca.btn && ca.cod && ca.preg && ca.llama && ca.rep && await desborde('#hojaBody') <= 0, JSON.stringify(ca));
   await p.click('#panAviso'); await espera(900);
   const av1 = await p.evaluate(() => ({chips: [...document.querySelectorAll('#avPara button')].map(b => b.textContent.trim() + (b.classList.contains('activo') ? '*' : '')).join('|'), max: $('avTexto').maxLength}));
   ok('Avisos: se elige a quién va (en línea, todos o un teléfono); los suspendidos no entran', av1.chips === 'En línea ahora (1)*|Todos (2)|Solo este teléfono (prueba)' && av1.max === 300 && await desborde('#hojaBody') <= 0, av1.chips);

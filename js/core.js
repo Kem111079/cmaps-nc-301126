@@ -199,7 +199,9 @@ function aplicarCalAdm(ok) {
   const v = ok === true; if (v === permitidoModulo(CALADM_KEY)) return;
   try { if (v) localStorage.setItem(CALADM_KEY, '1'); else localStorage.removeItem(CALADM_KEY); } catch (_) {}
   if (!(typeof adminOk === 'function' && adminOk())) toast(v ? 'Ahora es Administrador de Calidad: puede cambiar los parámetros de calidad.' : 'Este teléfono ya no es Administrador de Calidad.', {tipo: v ? 'bien' : ''});
+  if (!v && typeof calParSinPermiso === 'function') calParSinPermiso(); // lo que no había enviado ya no se puede enviar
   if (document.body.dataset.tab === 'calidad' && typeof renderCalidad === 'function') renderCalidad();
+  if ($('parGuardar') && typeof abrirParCal === 'function') abrirParCal(); // la hoja abierta vuelve a solo lectura
 }
 /* Código corto del teléfono (sale de su identificador, que nunca se muestra): el técnico lo lee en Ajustes → Estado de la app
    y el administrador lo compara en el panel de Usuarios antes de dar un permiso, para no dárselo a otro con el mismo nombre. */
