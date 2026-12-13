@@ -1536,6 +1536,96 @@ async function suite(nav, disp, extra) {
     window.nubeRpc = N.orig; delete window.__nube; _avSinV10 = false; localStorage.removeItem('casur_avisos'); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem('casur_panel_clave'); pintarAviso(); cerrarHoja(); ajustarNav(); mostrarTab('mapa'); return r; });
   ok('Avisos: sin el script v10 la app no insiste y el panel dice qué falta', av4.sin && av4.noInsiste && av4.panel, JSON.stringify(av4));
 
+  // Calidad en línea (v13): subida de evaluaciones sin fotos, tablero del Administrador de Calidad e informes en línea
+  const qt = await p.evaluate(async () => {
+    const r = {}, orig = window.nubeRpc, esp = ms => new Promise(x => setTimeout(x, ms)), llam = []; let modo = 'ok';
+    cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    localStorage.setItem(CALP_KEY, '1'); localStorage.removeItem(QT_SYNC); _qtSync = null; _qtSucio = true; _qtAlto = '';
+    const l = LOTES['1301'], hoy = fechaLocalTxt(new Date()), base = {tipo: '', cod: l.cod, hac: l.hac || '', zona: l.zona || '', fecha: hoy, contratista: 'Cuadrilla Ruiz', evaluador: 'Fiscal Uno', informado: '', obs: '', fotos: [], seg: {}, creado: Date.now(), guardado: Date.now()};
+    const sie = Object.assign({}, base, {id: 'calqt01', fmt: 'siembra', fotos: ['foto-1', ''], cab: {largo: '10'}, est: {est: [0, 1, 2].map(i => ({v: {yemas: '150', dM: '2', t0: '6', t5: '6', t10: '6'}, lat: 17.3 + i / 1e4, lng: -88.5, acc: 5, t: 1}))}});
+    const cos = Object.assign({}, base, {id: 'calqt02', tipo: 'cosecha', labor: 'cosecha', sub: 'manual', contratista: 'Frente 3', puntos: [{v: {perdidas: '9', tocon: '9', despunte: '9'}, lat: 17.3, lng: -88.5}], unaVez: {materia: '9', quema: 'Mala'}});
+    sie.par = calPar('siembra'); sie.parSin = true; calCalificar(sie); { const q = calificar(cos); Object.assign(cos, {ok: q.ok, tot: q.tot, pct: calRed(q.pct), res: q.res}); }
+    const antes = calTodas().filter(e => !/^calqt/.test(e.id)); calGuardarTodas(antes.concat([sie, cos]));
+    const serv = new Map(); let n = 0;
+    window.nubeRpc = async (fn, a) => { llam.push({fn, a: JSON.parse(JSON.stringify(a))});
+      if (modo === 'permiso') throw new Error('sin permiso');
+      if (fn === 'cal_subir' && modo === 'caida') throw Object.assign(new Error('HTTP 502'), {status: 502, code: ''});
+      if (fn === 'cal_subir' && modo === 'malo' && a.p_evals.some(x => x.id === 'calqt04')) throw Object.assign(new Error('invalid input syntax for type json'), {status: 400, code: '22P02'});
+      if (fn === 'cal_subir') { const ok = [], rech = []; a.p_evals.forEach(x => { if (x.id === 'calqt02' && modo === 'grande') return rech.push({id: x.id, motivo: 'grande'}); if (x.borrar) { const y = serv.get(x.id); if (y) { y.b = true; y.n = ++n; } } else if (/^calqt/.test(x.id)) serv.set(x.id, {tel: 'ab12cd34ef', id: x.id, rev: 1, n: ++n, t: new Date().toISOString(), nombre: 'Tel. Uno', f: x.fila, d: x.datos}); ok.push({id: x.id, rev: 1}); }); return {ok, rech}; }
+      if (fn === 'cal_lista') { const xs = [...serv.values()].filter(x => x.n > (a.p_n || 0)).sort((x, y) => x.n - y.n);
+        const filas = xs.map(x => x.b ? {tel: x.tel, id: x.id, n: x.n, b: true} : {tel: x.tel, id: x.id, rev: x.rev, n: x.n, t: x.t, nombre: x.nombre, f: x.f});
+        if (!a.p_n) filas.push({tel: 'ff00ff00ff', id: 'calmala1', rev: 1, n: n + 1, t: 'x', nombre: '<b>N</b>', f: {cod: '<img src=x onerror="window.__xss=1">', hac: '"><script>window.__xss=2</script>', zona: 'Z', fecha: hoy, labor: 'cosecha', sub: 'manual', contratista: '<i>c</i>', evaluador: 'E', pct: 500, res: 'Bueno', desv: '<u>d</u>'}},
+          {tel: 'ff00ff00ff', id: 'calmala2', rev: 1, n: n + 2, t: 'x', nombre: 'N', f: {cod: '1', fecha: hoy, fmt: 'constructor', pct: 50, res: 'Malo'}}, {tel: '../x', id: 'calmala3', n: n + 3, f: {fecha: hoy}}, {tel: 'ff00ff00ff', id: 'calmala4', n: n + 4, f: {fecha: '2026-99-99x'}});
+        return {filas, n: Math.max(n, a.p_n || 0) + (a.p_n ? 0 : 4), mas: false, ahora: new Date().toISOString()}; }
+      if (fn === 'cal_detalle') return a.p_refs.map(x => [...serv.values()].find(y => y.tel === x.tel && y.id === x.id && !y.b)).filter(Boolean).map(x => ({tel: x.tel, id: x.id, rev: x.rev, t: x.t, nombre: x.nombre, d: x.d}));
+      return null; };
+    try {
+      // 1. Subida: completa, sin fotos; lo que no cambió no se repite; lo corregido y lo eliminado sí
+      const subidas = () => llam.filter(x => x.fn === 'cal_subir').flatMap(x => x.a.p_evals);
+      await qtSubir(true); const s1 = subidas(), x1 = s1.find(x => x.id === 'calqt01'), x2 = s1.find(x => x.id === 'calqt02');
+      r.sube = !!x1 && !!x2 && x1.fecha === hoy && /^[a-z0-9]{4,16}$/.test(x1.h) && x1.fila.cod === '1301' && x1.fila.fmt === 'siembra' && x1.fila.res === sie.res && x1.fila.geo === 3 && x2.fila.labor === 'cosecha' && x2.fila.res === 'Malo' && !!x2.fila.desv;
+      r.sinFotos = !('fotos' in x1.datos) && x1.datos.nFotos === 1 && x1.fila.nFotos === 1 && x1.datos.est.est[0].lat === 17.3 && !JSON.stringify(s1).includes('foto-1') && llam.every(x => x.fn !== 'cal_subir' || x.a.p_id === idDispositivo());
+      r.resp = /ya están en línea/.test(qtRespaldoHtml());
+      llam.length = 0; await qtSubir(true); r.noRepite = subidas().length === 0;
+      { const t = calTodas(), e = t.find(x => x.id === 'calqt01'); e.obs = 'corregida'; e.guardado = Date.now(); calGuardarTodas(t); }
+      llam.length = 0; await qtSubir(); const s3 = subidas(); r.corrige = s3.length === 1 && s3[0].id === 'calqt01' && s3[0].datos.obs === 'corregida';
+      calGuardarTodas(calTodas().filter(e => e.id !== 'calqt02')); llam.length = 0; await qtSubir(); const s4 = subidas();
+      r.borra = s4.length === 1 && s4[0].id === 'calqt02' && s4[0].borrar === true && !('datos' in s4[0]) && serv.get('calqt02').b === true && !qtSync().del.length;
+      calGuardarTodas(calTodas().concat([cos])); llam.length = 0; modo = 'grande'; await qtSubir(); r.rech = subidas().length === 1 && qtSync().h.calqt02[0] === '!';
+      llam.length = 0; await qtSubir(true); r.rechNoInsiste = subidas().length === 0; modo = 'ok';
+      { const t = calTodas(), e = t.find(x => x.id === 'calqt02'); e.obs = 'otra vez'; calGuardarTodas(t); } await qtSubir(); r.restaura = serv.get('calqt02').b !== true && serv.get('calqt02').d.obs === 'otra vez';
+      // 2. Sin permiso en internet: no insiste
+      { const t = calTodas(); t.find(x => x.id === 'calqt01').obs = 'dos'; calGuardarTodas(t); } modo = 'permiso'; llam.length = 0; await qtSubir(); await qtSubir();
+      r.permiso = llam.length === 1 && _qtAlto === 'permiso'; modo = 'ok'; _qtAlto = ''; await qtSubir();
+      // 3. Tablero: solo con el permiso; lo que llega de internet se limpia
+      mostrarTab('calidad'); calVista = 'lista'; renderCalidad(); r.sinRol = !document.querySelector('.qt-modo') && !qtEnLinea();
+      localStorage.setItem(CALADM_KEY, '1'); renderCalidad(); r.boton = !!document.querySelector('.qt-modo') && !qtEnLinea() && !!document.querySelector('.q-vistas');
+      llam.length = 0; document.querySelector('[data-qtmodo=linea]').click(); await esp(700);
+      const el = $('tabCalidad'), lista = llam.find(x => x.fn === 'cal_lista');
+      r.tablero = qtEnLinea() && el.classList.contains('qt-on') && el.querySelectorAll('.qt-kpi').length === 4 && !!$('qtGraf') === false && /Tendencia del cumplimiento/.test(el.textContent) && !!el.querySelector('.qt-dist') && /Cumplimiento por labor/.test(el.textContent) && !document.querySelector('.q-vistas');
+      r.pide = !!lista && lista.a.p_id === idDispositivo() && lista.a.p_n === 0 && /^\d{4}-\d\d-\d\d$/.test(lista.a.p_desde);
+      const E = qtTodas(), mala = E.find(e => e._id === 'calmala1');
+      r.limpia = E.length === 3 && !!mala && mala.pct === 100 && !/[<>]/.test(JSON.stringify(E)) && !window.__xss && !el.querySelector('img[src=x]') && !el.querySelector('script') && !/<img src=x|<u>d/.test(el.innerHTML) && E.every(e => /^n:[0-9a-f]+:/.test(e.id));
+      r.kpi = el.querySelector('.qt-kpi b').textContent.trim() === '3' && /Lotes que requieren atención/.test(el.textContent) && el.querySelectorAll('.qt-fila').length >= 1;
+      r.ancho = el.scrollWidth <= el.clientWidth + 1;
+      document.querySelector('[data-qttab=eval]').click(); r.evals = el.querySelectorAll('#qtLista .qt-fila').length === 3 && !!$('qtBus');
+      $('qtBus').value = 'frente 3'; $('qtBus').dispatchEvent(new Event('input', {bubbles: true})); r.busca = el.querySelectorAll('#qtLista .qt-fila').length === 1; $('qtBus').value = ''; $('qtBus').dispatchEvent(new Event('input', {bubbles: true}));
+      document.querySelector('[data-qtres=Malo]').click(); r.filtraRes = el.querySelectorAll('#qtLista .qt-fila').length === 1; document.querySelector('[data-qtres=""]').click();
+      // 4. Detalle: se baja completo, solo consulta, no entra a las evaluaciones del teléfono
+      llam.length = 0; const nLoc = calTodas().length; el.querySelector(`#qtLista .qt-fila[data-qtid="n:ab12cd34ef:calqt01"]`).click(); await esp(400);
+      const det = llam.find(x => x.fn === 'cal_detalle'), hb = $('hojaBody');
+      r.detalle = !!det && det.a.p_refs.length === 1 && det.a.p_refs[0].tel === 'ab12cd34ef' && det.a.p_refs[0].id === 'calqt01' && $('hoja').classList.contains('abierta') && /Evaluación en línea del teléfono de Tel\. Uno/.test(hb.textContent) && /1 foto|sus foto|su foto|donde están/.test(hb.textContent)
+        && !$('calCorregir') && !$('calBorrar') && !!$('calPdfUna') && !!$('calEstMapa') && calTodas().length === nLoc && !calTodas().some(e => e._nube) && hb.scrollWidth <= hb.clientWidth + 1;
+      cerrarHoja();
+      // 5. Informes en línea: los mismos informes, con las evaluaciones bajadas; los del teléfono no cambian
+      const llenas = await qtDetalles(qtTodas().filter(e => e._tel === 'ab12cd34ef'));
+      const xl = await calConFuente({es: llenas, todas: llenas, desde: hoy, labor: '', linea: true}, () => excelCalidad(true)), pdf = await calConFuente({es: llenas, todas: llenas, desde: hoy, labor: '', linea: true}, () => pdfCalidad(true));
+      r.informe = llenas.length === 2 && !!xl && xl.es.length === 2 && xl.es.every(e => e._nube) && !!xl.libro && !!pdf && pdf.length > 2000 && _calFuente === null && calRepEs().every(e => !e._nube) && llenas.find(e => e._id === 'calqt01').res === sie.res;
+      // 6. Sin el permiso: se borra lo bajado y vuelve a «Este teléfono»
+      aplicarCalAdm(false); await esp(150);
+      r.pierde = !document.querySelector('.qt-modo') && !!document.querySelector('.q-vistas') && _qtE === null && !qtEvalDe('n:ab12cd34ef:calqt01') && (await kvGet(QT_ESPEJO)) === null && !$('tabCalidad').classList.contains('qt-on');
+      // 7. Datos raros y fallos: no rompen los informes ni se reintenta sin fin
+      const cz = qtEvalSana({tel: 'ab12cd34ef', id: 'calqt01', rev: 1, t: new Date().toISOString(), nombre: 'T', d: Object.assign(qtDatos(sie), {correcciones: [null, 'x', 5, {t: 1, por: 'A<b>', cambios: [null, 'z', {q: 'a', de: 'b', a: 'c'}]}]})});
+      const t0 = performance.now(), L = pdfLineas('x'.repeat(4000) + ' fin', 200, 9, false), tL = performance.now() - t0;
+      r.raros = !!cz && cz.correcciones.length === 1 && cz.correcciones[0].cambios.length === 1 && cz.correcciones[0].por === 'A‹b›' && qtBien('a\uD83Db\u0000c\uD83D\uDE00') === 'abc\uD83D\uDE00' && tL < 500 && L.join('').replace(/ /g, '').length === 4003
+        && (fu => { const m = {n: 0, t: 0, crudas: new Map(), filas: new Map([['a', fu]])}, ant = _qtE; _qtE = m; const v = qtTodas().length; _qtE = ant; return !!fu && v === 0; })(qtSana({tel: 'ff00ff00ff', id: 'calfut1', n: 9, f: {fecha: qtDia(hoy, 9), fmt: 'siembra'}})) && xlEsc('a\uffffb\ufffe') === 'ab';
+      calGuardarTodas(calTodas().concat([Object.assign({}, cos, {id: 'calqt03'})])); calGuardarTodas(calTodas().filter(e => e.id !== 'calqt03')); r.borraSinConf = qtSync().del.includes('calqt03');
+      calGuardarTodas(calTodas().concat([Object.assign({}, cos, {id: 'calqt04'}), Object.assign({}, cos, {id: 'calqt05'})])); _qtAlto = ''; _qtAltoT = 0;
+      modo = 'caida'; await qtSubir(true).catch(() => 0); const sC = qtSync(); r.caida = !sC.h.calqt04 && !sC.h.calqt05; // una caída del servicio no marca nada
+      modo = 'malo'; _qtAlto = ''; _qtAltoT = 0; await qtSubir(true).catch(() => 0); const sM = qtSync(); r.unaMala = String(sM.h.calqt04 || '')[0] === '!' && !!sM.h.calqt05 && sM.h.calqt05[0] !== '!' && serv.has('calqt05'); modo = 'ok'; // la que internet no acepta no tranca a las demás
+      localStorage.setItem(CALADM_KEY, '1'); modo = 'permiso'; llam.length = 0; Object.defineProperty(navigator, 'webdriver', {get: () => false, configurable: true});
+      try { qtUi().modo = 'linea'; qtPinta(); await esp(500); qtPinta(); qtPinta(); await esp(300); r.sinBucle = llam.filter(x => x.fn === 'cal_lista').length === 1 && /no reconoce/.test($('tabCalidad').textContent); }
+      finally { delete navigator.webdriver; modo = 'ok'; aplicarCalAdm(false); }
+    } catch (e) { r.error = String(e && e.stack || e); }
+    finally { window.nubeRpc = orig; calGuardarTodas(calTodas().filter(e => !/^calqt/.test(e.id))); localStorage.removeItem(CALADM_KEY); localStorage.removeItem(QT_SYNC); localStorage.removeItem(QT_UI); _qtSync = null; _qtUi = null; _qtAlto = ''; document.querySelectorAll('.toast').forEach(t => t.remove()); renderCalidad(); }
+    return r; });
+  ok('Calidad en línea: cada evaluación terminada se sube completa, con coordenadas y sin fotos; lo que no cambió no se repite', qt.sube && qt.sinFotos && qt.noRepite && qt.resp && !qt.error, JSON.stringify(qt));
+  ok('Calidad en línea: una corrección se vuelve a subir, una eliminada se avisa y una restaurada vuelve; lo rechazado o sin permiso no se insiste', qt.corrige && qt.borra && qt.rech && qt.rechNoInsiste && qt.restaura && qt.permiso, JSON.stringify(qt));
+  ok('Tablero en línea: solo lo ve el Administrador de Calidad; indicadores, lista con buscador y filtros, sin desborde', qt.sinRol && qt.boton && qt.tablero && qt.pide && qt.kpi && qt.ancho && qt.evals && qt.busca && qt.filtraRes, JSON.stringify(qt));
+  ok('Tablero en línea: lo que llega de internet se limpia (sin etiquetas ni fichas desconocidas) y el detalle es solo de consulta', qt.limpia && qt.detalle, JSON.stringify(qt));
+  ok('Tablero en línea: los informes salen con las evaluaciones bajadas sin tocar las del teléfono; al perder el permiso se borra lo bajado', qt.informe && qt.pierde, JSON.stringify(qt));
+  ok('Calidad en línea: datos raros de internet no rompen los informes, una eliminada sin confirmar se avisa y un fallo al bajar no se reintenta sin fin', qt.raros && qt.borraSinConf && qt.caida && qt.unaMala && qt.sinBucle, JSON.stringify(qt));
+
   ok('sin errores de consola', errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

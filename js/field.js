@@ -1329,7 +1329,7 @@ function pintarPanelUsuarios(filas, hist = [], errs = [], avisos = []) {
     descargarBlob(`usuarios_casur_maps_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx([hoja]));
   };
 }
-function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} pintarNavAdmin(); _adminAbrir = false; ajSec = ''; renderAjustes(); histPedir(); toast('Administración bloqueada.'); }
+function bloquearAdmin() { try { localStorage.removeItem(ADMIN_KEY); localStorage.removeItem(CLAVE_PANEL); } catch (_) {} if (typeof qtOlvidar === 'function' && !calAdminOk()) qtOlvidar(); pintarNavAdmin(); _adminAbrir = false; ajSec = ''; renderAjustes(); histPedir(); toast('Administración bloqueada.'); }
 
 /* ── Pestaña Ajustes: preferencias del teléfono, datos y actualización ── */
 function renderAjustes() {
@@ -1354,6 +1354,7 @@ function renderAjustes() {
         <div><span>Versión de la app</span><b>${APP_VERSION}</b></div>
         ${codTel() ? `<div><span>Código de este teléfono</span><b>${codTel()}</b></div>` : ''}
         ${typeof calAdmRol === 'function' && calAdmRol() ? '<div><span>Permiso</span><b>Administrador de Calidad</b></div>' : ''}
+        ${(() => { if (typeof qtPuedeSubir !== 'function' || !qtPuedeSubir()) return ''; const q = qtRespaldo(); return q.tot && q.si ? `<div><span>Evaluaciones de Calidad en línea</span><b>${q.falta ? `<em class="${navigator.onLine ? '' : 'mal'}">${nf0.format(q.si)} de ${nf0.format(q.tot)}</em>` : `las ${nf0.format(q.tot)}`}</b></div>` : ''; })()}
         <div><span>Protección de sus datos</span><b>${_persistente === true ? 'activada: el teléfono no los borra solo' : _persistente === false ? '<em class="mal">no activada: instale la app para protegerlos</em>' : 'el navegador no lo informa'}</b></div>
         <div><span>Bitácora sin exportar</span><b>${(() => { const se = sinExportar('bit', obsTodas().map(o => o.fecha_hora)); return se.n ? `<em class="${se.dias >= 3 ? 'mal' : ''}">${nf0.format(se.n)} registro${se.n === 1 ? '' : 's'}</em>` : 'nada pendiente'; })()}</b></div>
         ${alcanceActivo() ? `<div><span>Puede ver</span><b>${esc(textoAlcance(alcanceActivo()))}</b></div>` : ''}
@@ -1658,6 +1659,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Calidad en línea y tablero', 'Las evaluaciones de Calidad terminadas se guardan ahora también en línea, solas y sin gastar casi datos: van completas, con la ubicación de las estaciones, y sin las fotos (esas quedan en el teléfono). En Calidad → Pendientes se ve cuántas ya están en línea. El Administrador de Calidad tiene un botón nuevo, «Tablero en línea», con los indicadores de todos los teléfonos: cumplimiento, tendencia, labores, responsables, lotes que requieren atención y seguimientos, más la lista de evaluaciones y los informes en PDF y Excel.'],
   ['Administrador de Calidad', 'El administrador puede nombrar a uno o varios teléfonos «Administrador de Calidad» (Usuarios → fila del teléfono → Dar Adm. de Calidad). Ese teléfono cambia los parámetros de calidad sin el PIN ni la clave, y nada más. Para dar el permiso al teléfono correcto, compare el «Código de este teléfono» que sale en Ajustes → Estado de la app. En Parámetros de calidad hay un Historial de cambios: quién, cuándo y qué valor cambió.'],
   ['Calidad: lo anotado no se pierde', 'Cada evaluación de Calidad se guarda sola mientras escribe, también en una copia de seguridad del teléfono: si la app se cierra o el teléfono se apaga, al abrirla aparece «Continuar». Puede tener una evaluación en curso por lote. Lo que se elimina o se descarta queda 30 días en la Papelera de Calidad (Calidad → Historial) y casi todo se puede deshacer en el momento. Fuera del lote puede corregir los resultados ya anotados (estaciones, puntos y muestras), pero no sus coordenadas; cada corrección queda registrada con quién, cuándo, dónde y qué cambió. El nombre del fiscal de calidad se escribe en cada evaluación.'],
   ['Herbicida: productos a la medida', 'En la ficha de herbicida, el paso Dosis ahora es una lista de productos: anote cada producto que se aplicó con su nombre, dosis y unidad. La app sugiere los nombres de uso común, pero puede escribir cualquier otro, cambiarlo, quitarlo o agregar más. Y en Calidad → Resumen está el Manual de uso, con imágenes y ejemplos.'],
