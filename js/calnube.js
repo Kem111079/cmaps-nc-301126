@@ -296,6 +296,7 @@ async function qtBajar(manual = false) {
       mas = r.mas === true;
     }
     const tAntes = m.t || 0; m.t = Date.now(); _qtErr = ''; bien = true;
+    if (_qtVErr === 'permiso') { _qtVErr = ''; _qtVIntT = 0; } // volvió el permiso: lo «en curso» se consulta de una vez
     if (cambio || m.t - tAntes > 10 * 60000) kvSet(QT_ESPEJO, {v: QT_V, de: idDispositivo(), n: m.n, t: m.t, filas: [...m.crudas.values()]}); // sin cambios no se reescribe todo cada dos minutos
   } catch (e) {
     const t = String(e && e.message || e);
@@ -322,8 +323,8 @@ function qtCursoSana(r) {
 /* Baja las evaluaciones en curso. No se guardan en el teléfono: solo valen mientras son recientes. */
 async function qtVivoBajar(manual = false) {
   if (_qtVBaj || !qtPuede()) return false;
-  _qtVIntT = Date.now(); // un intento que falla no se repite solo al volver a pintar
   if (!navigator.onLine || (!(typeof calAdmRol === 'function' && calAdmRol()) && !qtClave())) return false;
+  _qtVIntT = Date.now(); // un intento que falla no se repite solo al volver a pintar
   if (_qtVErr === 'v14' && !manual && Date.now() - _qtVAltoT < 10 * 60000) return false; // falta el script v14: no preguntar cada minuto
   _qtVBaj = true;
   try {

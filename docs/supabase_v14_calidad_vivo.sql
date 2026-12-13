@@ -47,7 +47,7 @@ begin
     ids := ids || v_id;
     -- «edad»: segundos desde que el fiscal la tocó por última vez; así una vieja que llega tarde no parece recién tocada.
     v_t := now() - make_interval(secs => case when jsonb_typeof(x -> 'edad') = 'number'
-      then least(greatest((x ->> 'edad')::numeric, 0), 1209600)::double precision else 0 end);
+      then least(greatest(round((x ->> 'edad')::numeric), 0), 1209600)::double precision else 0 end);
     insert into cal_curso (dispositivo, id, h, fila, t) values (p_id, v_id, v_h, v_fila, v_t)
       on conflict (dispositivo, id) do update set h = excluded.h, fila = excluded.fila, t = excluded.t where cal_curso.h <> excluded.h;
   end loop;
