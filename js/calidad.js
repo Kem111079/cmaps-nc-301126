@@ -1245,6 +1245,9 @@ async function calParSubirYa() {
   try {
     const t = await nubeRpc('admin_calidad_param', {p_clave: clave, p_param: g, p_base: m.base || null, p_id: idDispositivo()});
     const a = calParMeta();
+    // Si mientras subía lo pendiente dejó de existir (se descartó al perder el permiso, o llegaron otros de internet),
+    // no se escribe nada: manda lo que quedó en el teléfono.
+    if (!a || !a.pend) return a && a.perm ? 'permiso' : 'ok';
     // Si mientras subía se guardó otro cambio, se sube también (con esta subida como base).
     if (a && a.pend && (a.t !== m.t || JSON.stringify(calParGuardados()) !== enviado)) {
       try { localStorage.setItem(CAL_PAR_META, JSON.stringify(Object.assign({}, a, {base: t || a.base || null}))); } catch (_) {}
@@ -1257,7 +1260,8 @@ async function calParSubirYa() {
     if (/PGRST202|could not find the function|does not exist|HTTP 404/i.test(s)) return 'v11';
     if (/más nuevos/i.test(s)) { calParDescartar(calParMeta() || m); return 'nueva'; }
     if (/clave incorrecta/i.test(s)) { try { localStorage.removeItem(CLAVE_PANEL); } catch (_) {} return 'clave'; } // como el panel de Usuarios: se vuelve a pedir
-    if (/sin permiso/i.test(s)) { if (typeof aplicarCalAdm === 'function') aplicarCalAdm(false); return 'permiso'; } // le quitaron el permiso: lo pendiente espera
+    // Le quitaron el permiso: lo pendiente se descarta (calParSinPermiso). Con el PIN del administrador no: espera la clave.
+    if (/sin permiso/i.test(s)) { if (typeof aplicarCalAdm === 'function') aplicarCalAdm(false); return (calParMeta() || {}).pend ? 'clave' : 'permiso'; }
     if (/demasiados cambios/i.test(s)) return 'tope';
     if (/no válidos/i.test(s)) return 'invalido';
     return 'luego';
@@ -1279,6 +1283,8 @@ async function calParNube(forzar = false, rechazo = false) {
   let r; try { r = await nubeRpc('calidad_param_leer', {p_id: idDispositivo()}, 8000); } catch (_) { return; }
   if (JSON.stringify(calParMeta()) !== JSON.stringify(m)) return; // el administrador guardó mientras tanto: lo suyo manda
   const ref = m && (m.pend ? m.base : m.t);
+  // Descartó lo suyo al perder el permiso y en internet no hay parámetros: vuelve a los valores de partida, sin confirmar
+  if (m && m.perm && !m.pend && (!r || !r.t)) { try { localStorage.removeItem(CAL_PAR_META); } catch (_) {} return; }
   if (!r || !r.t || !r.param || typeof r.param !== 'object' || (ref && new Date(ref) >= new Date(r.t))) return;
   if (m && m.pend && r.mio) return; // lo de internet lo subió este teléfono (la respuesta no llegó): lo pendiente se sube después
   if (m && m.pend) { calParDescartar(m); rech = true; }
@@ -1308,18 +1314,18 @@ async function abrirParHist() {
   try { h = await nubeRpc('calidad_param_hist_leer', {p_id: idDispositivo(), p_clave: calParClaveEnv()}, 10000); }
   catch (e) { const s = String((e && e.message) || '');
     return pinta(`<p class="nota est-medio">${/PGRST202|could not find the function|does not exist|HTTP 404/i.test(s) ? 'Falta ejecutar el script v12 en Supabase para guardar el historial.' : /sin permiso|clave incorrecta/i.test(s) ? 'Este teléfono no tiene permiso para ver el historial.' : 'No se pudo consultar el historial. Revise la señal e intente de nuevo.'}</p>`); }
-  h = (Array.isArray(h) ? h : []).filter(x => x && x.t && x.param && typeof x.param === 'object').map(x => ({t: x.t, nombre: String(x.nombre || 'Sin nombre').slice(0, 60), rol: x.via === 'rol', cod: /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(x.cod || '') ? x.cod : '', mio: x.mio === true, g: calParLimpio(x.param)}));
+  h = (Array.isArray(h) ? h : []).filter(x => x && x.t && x.param && typeof x.param === 'object').map(x => ({t: x.t, nombre: String(x.nombre || 'Sin nombre').slice(0, 60), rol: x.via === 'rol', clave: x.via === 'clave', cod: /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(x.cod || '') ? x.cod : '', mio: x.mio === true, g: calParLimpio(x.param)}));
   if (!h.length) return pinta('<p class="vacio">Todavía no hay cambios registrados. Los cambios quedan anotados desde ahora.</p>');
   pinta(`<p class="pie">Del más reciente al más antiguo. Cada cambio muestra el valor anterior → el nuevo.</p>` + h.map((x, i) => {
     const ant = h[i + 1], d = ant ? calParDif(x.g, ant.g) : h.length < 30 ? calParDif(x.g, null) : null, f = new Date(x.t);
     const cuando = isNaN(f) ? '' : f.toLocaleString('es-NI', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
-    return `<div class="par-hist"><b>${esc(cuando)}</b><small>${x.rol ? `${esc(x.nombre)} · Adm. de Calidad${x.cod ? ` · código ${x.cod}` : ''}` : 'Administrador · con la clave del panel'}${x.mio ? ' · este teléfono' : ''}${!ant && d ? ' · respecto a los valores de partida' : ''}</small>${d === null ? '' : d.length ? `<ul>${d.join('')}</ul>` : '<p class="pie">Confirmó los mismos valores.</p>'}</div>`; }).join(''));
+    return `<div class="par-hist"><b>${esc(cuando)}</b><small>${x.clave ? 'Administrador · con la clave del panel' : `${esc(x.nombre)}${x.rol ? ' · Adm. de Calidad' : ''}${x.cod ? ` · código ${x.cod}` : ''}`}${x.mio ? ' · este teléfono' : ''}${!ant && d ? ' · respecto a los valores de partida' : ''}</small>${d === null ? '' : d.length ? `<ul>${d.join('')}</ul>` : '<p class="pie">Confirmó los mismos valores.</p>'}</div>`; }).join(''));
 }
 function abrirParCal() {
   const adm = calParAdm(), m = calParMeta(), conf = calParConf(), d = adm ? '' : ' disabled';
   const fechaM = conf ? fechaCorta(fechaLocalTxt(new Date(m.t))) : '';
   const pend = !conf || !m.pend ? '' : adm && calParPuedeSubir() ? ' Todavía no se subieron a internet: se suben solos cuando haya señal.' : adm ? ' Todavía no se subieron a internet: entre al panel de Usuarios con la clave para enviarlos.' : ' Todavía no se subieron a internet.';
-  const rech = m && m.rech && m.perm ? `<p class="nota est-medio">${ico('alert')} <span><b>Los que guardó en este teléfono no se enviaron:</b> este teléfono ya no es Administrador de Calidad. Se usan los de internet, que se bajan solos cuando haya señal.</span></p>`
+  const rech = m && m.rech && m.perm && !calParRol() ? `<p class="nota est-medio">${ico('alert')} <span><b>Los que guardó en este teléfono no se enviaron:</b> este teléfono ya no es Administrador de Calidad. Se usan los de internet, que se bajan solos cuando haya señal.</span></p>`
     : m && m.rech ? `<p class="nota est-medio">${ico('alert')} <span><b>Los que guardó en este teléfono no se enviaron:</b> en internet hay otros más nuevos, confirmados desde otro teléfono. Se bajan solos cuando haya señal; después revíselos y vuelva a guardar si hace falta.</span></p>` : '';
   const estado = rech || (conf ? `<p class="nota est-bien">${ico('check')} <span><b>Confirmados por el administrador el ${esc(fechaM)}.</b>${pend}</span></p>`
     : `<p class="nota est-medio">${ico('alert')} <span><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores (el de siembra remite a «los parámetros indicados por la gerencia agrícola»): son los de la app hasta que el administrador los revise y los guarde.</span></p>`);

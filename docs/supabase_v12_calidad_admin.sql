@@ -79,9 +79,9 @@ create table if not exists public.calidad_param_hist (
   por text,
   nombre text,
   param jsonb not null,
-  via text not null default 'clave'
+  via text
 );
-alter table public.calidad_param_hist add column if not exists via text not null default 'clave';
+alter table public.calidad_param_hist add column if not exists via text;
 create index if not exists calidad_param_hist_por_t on public.calidad_param_hist (por, t);
 alter table public.calidad_param_hist enable row level security;
 revoke all on public.calidad_param_hist from public, anon, authenticated;
@@ -149,7 +149,7 @@ returns json language plpgsql security definer set search_path = public stable a
 begin
   if _cal_adm(p_id, p_clave) is null then raise exception 'sin permiso'; end if;
   return (select coalesce(json_agg(json_build_object('t', x.t, 'nombre', x.nombre, 'param', x.param, 'via', x.via,
-            'cod', case when x.via = 'rol' and x.por is not null then _cal_codigo(x.por) end, 'mio', p_id is not null and x.por is not distinct from p_id) order by x.n desc), '[]'::json)
+            'cod', case when x.via is distinct from 'clave' and x.por is not null then _cal_codigo(x.por) end, 'mio', p_id is not null and x.por is not distinct from p_id) order by x.n desc), '[]'::json)
           from (select * from calidad_param_hist order by n desc limit 30) x);
 end $$;
 

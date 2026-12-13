@@ -596,12 +596,22 @@ async function suite(nav, disp, extra) {
       aplicarCalAdm(true); r.rol.aplica = calAdmRol(); calParGuardar({siembra: {yemasMin: 15}}, new Date().toISOString(), true);
       window.nubeRpc = async () => { throw new Error('Failed to fetch'); }; aplicarCalAdm(false); await espera(100);
       abrirParCal(); r.rol.descarta = calParMeta().pend === false && calParMeta().perm === true && !calParConf() && calPar('siembra').yemasMin !== 15 && /ya no es Administrador de Calidad/.test($('hojaBody').textContent); cerrarHoja();
+      // Internet respondió y no hay parámetros que bajar: vuelve a «valores de partida, sin confirmar»
+      window.nubeRpc = async () => null; await calParNube(true); r.rol.limpia = calParMeta() === null;
+      // La hoja de Parámetros ya cerrada no se reabre sola al quitar el permiso
+      aplicarCalAdm(true); abrirParCal(); cerrarHoja(); aplicarCalAdm(false); r.rol.noAbre = !$('hoja').classList.contains('abierta');
+      // Le quitan el permiso mientras una subida va en camino: no queda «confirmado» con valores que no son los de internet
+      aplicarCalAdm(true); calParGuardar({siembra: {yemasMin: 17}}, new Date().toISOString(), true);
+      window.nubeRpc = async fn => { await espera(fn === 'admin_calidad_param' ? 150 : 300); return fn === 'admin_calidad_param' ? '2026-11-01T00:00:00Z' : fn === 'calidad_param_leer' ? {param: {siembra: {yemasMin: 17}}, t: '2026-11-01T00:00:00Z', mio: true} : null; };
+      const enCamino = calParSubir(); await espera(40); aplicarCalAdm(false); r.rol.carreraR = await enCamino; await espera(500);
+      r.rol.carrera = calPar('siembra').yemasMin === 17 && calParMeta().t === '2026-11-01T00:00:00Z' && calParMeta().pend === false && !!localStorage.getItem(CAL_PAR_KEY);
       // El tope diario e internet rechazando un valor dejan lo pendiente en el teléfono, con su aviso
       aplicarCalAdm(true); calParGuardar({siembra: {yemasMin: 16}}, new Date().toISOString(), true);
       window.nubeRpc = async () => { throw new Error('demasiados cambios hoy'); }; r.rol.tope = await calParSubir();
       window.nubeRpc = async () => { throw new Error('parámetros no válidos'); }; r.rol.inval = await calParSubir();
       // Con el PIN del administrador lo pendiente no se descarta al quitar el permiso: espera la clave
-      localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); aplicarCalAdm(false); r.rol.pin = calParMeta().pend === true; localStorage.removeItem('casur_admin_hasta');
+      localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); window.nubeRpc = async () => { throw new Error('sin permiso'); };
+      r.rol.pinR = await calParSubir(); r.rol.pin = r.rol.pinR === 'clave' && !calAdmRol() && calParMeta().pend === true; localStorage.removeItem('casur_admin_hasta');
       r.rol.quita = !calAdmRol() && !calAdminOk();
       document.querySelectorAll('.toast').forEach(t => t.remove());
     } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem(CALADM_KEY); }
@@ -632,7 +642,7 @@ async function suite(nav, disp, extra) {
     && rv2.hojaPropia === '2026-09-02T00:00:00Z' && rv2.hojaOtros.t === '2026-09-03T00:00:00Z' && rv2.hojaOtros.pend === false && rv2.hojaOtros.y === 15, JSON.stringify({s: rv2.sigue, m: rv2.mio, b: rv2.baja, c: rv2.clave, hp: rv2.hojaPropia, ho: rv2.hojaOtros}));
   ok('Administrador de Calidad: cambia y envía los parámetros sin la clave del panel; si le quitan el permiso vuelve a solo lectura', !rv2.rol.antes && rv2.rol.adm && rv2.rol.cod && rv2.rol.hoja && rv2.rol.res === 'ok' && rv2.rol.pend === false && rv2.rol.clave === 'admin_calidad_param:""'
     && rv2.rol.sinPerm === 'permiso' && rv2.rol.quitado && rv2.rol.soloLee && rv2.rol.aplica && rv2.rol.quita, JSON.stringify(rv2.rol));
-  ok('Administrador de Calidad: al perder el permiso, lo que no envió se descarta y se usan los de internet; el tope y un valor rechazado avisan', rv2.rol.descarta && rv2.rol.tope === 'tope' && rv2.rol.inval === 'invalido' && rv2.rol.pin && rv2.rol.maximo, JSON.stringify(rv2.rol));
+  ok('Administrador de Calidad: al perder el permiso, lo que no envió se descarta y se usan los de internet; el tope y un valor rechazado avisan', rv2.rol.descarta && rv2.rol.limpia && rv2.rol.noAbre && rv2.rol.carreraR === 'permiso' && rv2.rol.carrera && rv2.rol.tope === 'tope' && rv2.rol.inval === 'invalido' && rv2.rol.pin && rv2.rol.maximo, JSON.stringify(rv2.rol));
   ok('Administrador de Calidad: historial con el cambio (antes → después) y quién guardó, sin código de internet y sin desborde', rv2.rol.hist === 3 && rv2.rol.dif && rv2.rol.mio && rv2.rol.quien && rv2.rol.esc && rv2.rol.desb <= 0 && rv2.rol.vuelve && rv2.rol.avisa && rv2.rol.sigue, JSON.stringify(rv2.rol));
   ok('Revisión 2: rótulos del herbicida anterior, conversión de negativos, cosecha con espacios y borrador anterior', rv2.tit === 'BAC' && rv2.hv === 'true,false,false' && rv2.conv === false && rv2.lista.tot === 0 && rv2.lista.pct === null && rv2.lista.esp === false && rv2.lista.neg && rv2.lista.bor === true && rv2.lista.borSeg === false && rv2.lista.flag === '3', JSON.stringify({t: rv2.tit, h: rv2.hv, c: rv2.conv, l: rv2.lista}));
   // Excel: reporte y datos base
