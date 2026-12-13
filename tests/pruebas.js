@@ -564,6 +564,30 @@ async function suite(nav, disp, extra) {
       $('parGuardar').click(); await espera(300); cerrarPregunta(false); r.hojaOtros = {t: calParMeta().t, pend: calParMeta().pend, y: calPar('siembra').yemasMin}; cerrarHoja();
       document.querySelectorAll('.toast').forEach(t => t.remove());
     } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem('casur_admin_hasta'); localStorage.removeItem(CLAVE_PANEL); }
+    // 4b) Administrador de Calidad (v12): sin PIN ni clave del panel, con el permiso que le dio el administrador
+    try {
+      const ll = []; r.rol = {antes: calAdminOk() || calParPuedeSubir()};
+      localStorage.setItem(CALADM_KEY, '1'); r.rol.adm = calAdminOk() && calParPuedeSubir() && !adminOk();
+      r.rol.cod = /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(codigoTelefono()) && codigoTelefono() === codigoTelefono() && codigoTelefono('otro-telefono-0001') !== codigoTelefono('otro-telefono-0002');
+      window.nubeRpc = async (fn, a) => { ll.push(fn + ':' + JSON.stringify(a.p_clave)); if (fn === 'admin_calidad_param') return '2026-10-01T00:00:00Z';
+        if (fn === 'calidad_param_hist_leer') return [{t: '2026-10-01T00:00:00Z', nombre: '<b>Ana</b>', mio: true, param: {siembra: {yemasMin: 13, raro: '<img src=x>'}, otra: '<i>x</i>'}}, {t: '2026-09-01T00:00:00Z', nombre: 'Administrador', param: {siembra: {yemasMin: 12}}}];
+        return null; };
+      abrirParCal(); r.rol.hoja = !!$('parGuardar') && !!$('parHist') && ![...document.querySelectorAll('#hojaBody input[data-pf]')].some(i => i.disabled);
+      calParGuardar({siembra: {yemasMin: 13}}, new Date().toISOString(), true); r.rol.res = await calParSubir(); r.rol.pend = calParMeta().pend; r.rol.clave = ll.join(',');
+      await abrirParHist(); const hb = $('hojaBody');
+      r.rol.hist = document.querySelectorAll('#hojaBody .par-hist').length; r.rol.dif = /12[^→]*→ 13/.test(hb.textContent); r.rol.mio = /este teléfono/.test(hb.textContent);
+      r.rol.esc = !hb.querySelector('.par-hist b b, .par-hist img, .par-hist i') && /<b>Ana<\/b>/.test(hb.textContent); r.rol.desb = hb.scrollWidth - hb.clientWidth;
+      $('parHistVolver').click(); r.rol.vuelve = !!$('parGuardar');
+      // Le quitan el permiso: internet rechaza, la marca del teléfono se borra y lo pendiente espera
+      calParGuardar({siembra: {yemasMin: 14}}, new Date().toISOString(), true);
+      window.nubeRpc = async () => { throw new Error('sin permiso'); };
+      r.rol.sinPerm = await calParSubir(); r.rol.quitado = !calAdmRol() && calParMeta().pend === true;
+      abrirParCal(); r.rol.soloLee = !$('parGuardar') && /Administrador de Calidad puede cambiarlos/.test($('hojaBody').textContent); cerrarHoja();
+      // El aviso de uso trae y quita el permiso; el tope diario deja lo pendiente para después
+      aplicarCalAdm(true); r.rol.aplica = calAdmRol(); window.nubeRpc = async () => { throw new Error('demasiados cambios hoy'); };
+      r.rol.tope = await calParSubir(); aplicarCalAdm(false); r.rol.quita = !calAdmRol() && !calAdminOk();
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+    } finally { window.nubeRpc = orig; calGuardarTodas(a0); localStorage.removeItem(CAL_PAR_KEY); localStorage.removeItem(CAL_PAR_META); localStorage.removeItem(CALADM_KEY); }
     // 5) Herbicida del formato anterior: rótulos de 1 surco · la conversión de un negativo queda vacía
     r.tit = fTit({t: 'A', tViejo: 'B'}, {herbViejo: true}) + fTit({t: 'A', tViejo: 'B'}, {}) + fTit({t: 'A', tc: 'C'}, {herbViejo: true});
     r.hv = [calHerbViejoDe({fmt: 'herbicida'}), calHerbViejoDe({fmt: 'herbicida', parSin: false}), calHerbViejoDe({fmt: 'herbicida', herbViejo: false})].join(',');
@@ -589,6 +613,9 @@ async function suite(nav, disp, extra) {
     && rv2.rech2.rech && rv2.rech2.y === 18 && rv2.rech2.sinRech && rv2.rech2.t === '2026-07-15T00:00:00Z', JSON.stringify({r: rv2.rech, r2: rv2.rech2}));
   ok('Revisión 2: sin sesión de administrador lo pendiente sigue pendiente; la clave que ya no vale se borra; la hoja abierta no pisa otros más nuevos', rv2.sigue.pend === true && rv2.sigue.y === 10 && rv2.mio.pend === true && rv2.mio.y === 10 && rv2.baja.pend === false && rv2.baja.y === 17 && rv2.clave.res === 'clave' && rv2.clave.guardada === null
     && rv2.hojaPropia === '2026-09-02T00:00:00Z' && rv2.hojaOtros.t === '2026-09-03T00:00:00Z' && rv2.hojaOtros.pend === false && rv2.hojaOtros.y === 15, JSON.stringify({s: rv2.sigue, m: rv2.mio, b: rv2.baja, c: rv2.clave, hp: rv2.hojaPropia, ho: rv2.hojaOtros}));
+  ok('Administrador de Calidad: cambia y envía los parámetros sin la clave del panel; si le quitan el permiso vuelve a solo lectura', !rv2.rol.antes && rv2.rol.adm && rv2.rol.cod && rv2.rol.hoja && rv2.rol.res === 'ok' && rv2.rol.pend === false && rv2.rol.clave === 'admin_calidad_param:""'
+    && rv2.rol.sinPerm === 'permiso' && rv2.rol.quitado && rv2.rol.soloLee && rv2.rol.aplica && rv2.rol.tope === 'tope' && rv2.rol.quita, JSON.stringify(rv2.rol));
+  ok('Administrador de Calidad: historial de parámetros con el cambio (antes → después), sin código de internet y sin desborde', rv2.rol.hist === 2 && rv2.rol.dif && rv2.rol.mio && rv2.rol.esc && rv2.rol.desb <= 0 && rv2.rol.vuelve, JSON.stringify(rv2.rol));
   ok('Revisión 2: rótulos del herbicida anterior, conversión de negativos, cosecha con espacios y borrador anterior', rv2.tit === 'BAC' && rv2.hv === 'true,false,false' && rv2.conv === false && rv2.lista.tot === 0 && rv2.lista.pct === null && rv2.lista.esp === false && rv2.lista.neg && rv2.lista.bor === true && rv2.lista.borSeg === false && rv2.lista.flag === '3', JSON.stringify({t: rv2.tit, h: rv2.hv, c: rv2.conv, l: rv2.lista}));
   // Excel: reporte y datos base
   const xl = await p.evaluate(id => { const es = calTodas(), e = es.find(x => x.id === id), g = calInformeGeneral(es), u = calInformeEval(e), b = calHojaBase(es), txt = h => h.filas.map(f => f.c.map(c => c && c.v !== undefined ? c.v : '').join(' ')).join('\n');
@@ -1443,6 +1470,14 @@ async function suite(nav, disp, extra) {
     return r; });
   ok('Usuarios: las opciones de cada teléfono van plegadas y se abren de una en una', us.n > 0 && us.ini === 0 && us.uno === 1 && us.exp === 'true' && us.btn >= 4 && (us.n < 2 || (us.otro === 1 && us.cerro && us.fin === 0)), JSON.stringify(us));
   ok('Usuarios: con las opciones abiertas no hay desborde', await p.evaluate(() => { const f = [...document.querySelectorAll('#hojaBody .panel-us .fila-us')].find(x => x.querySelector('.us-mas')); f.querySelector('.us-mas').click(); const h = $('hojaBody'), d = h.scrollWidth - h.clientWidth; f.querySelector('.us-mas').click(); return d <= 0; }));
+  const ca = await p.evaluate(async () => { const N = window.__nube, r = {}, id = 'tel-ana-000000001', esp = ms => new Promise(x => setTimeout(x, ms)); N.args = null;
+    const o = window.nubeRpc; window.nubeRpc = async (fn, a) => { if (fn === 'admin_calidad_admin') { N.args = a; return null; } return o(fn, a); };
+    const b = document.querySelector(`#hojaBody .us-acc[data-id="${id}"] [data-acc=caladmin]`); r.btn = !!b && /Dar Adm\. de Calidad/.test(b.textContent);
+    r.cod = $('hojaBody').textContent.includes('código ' + codigoTelefono(id));
+    b.click(); await esp(200); const q = document.querySelector('.pregunta'); r.preg = !!q && q.textContent.includes(codigoTelefono(id)) && /Administrador de Calidad/.test(q.textContent);
+    cerrarPregunta(true); await esp(1000); r.llama = !!N.args && N.args.p_id === id && N.args.p_valor === true && N.args.p_clave === localStorage.getItem('casur_panel_clave');
+    window.nubeRpc = o; document.querySelectorAll('.toast').forEach(t => t.remove()); return r; });
+  ok('Usuarios: «Dar Adm. de Calidad» pide confirmar con el código del teléfono y lo envía con la clave del panel', ca.btn && ca.cod && ca.preg && ca.llama && await desborde('#hojaBody') <= 0, JSON.stringify(ca));
   await p.click('#panAviso'); await espera(900);
   const av1 = await p.evaluate(() => ({chips: [...document.querySelectorAll('#avPara button')].map(b => b.textContent.trim() + (b.classList.contains('activo') ? '*' : '')).join('|'), max: $('avTexto').maxLength}));
   ok('Avisos: se elige a quién va (en línea, todos o un teléfono); los suspendidos no entran', av1.chips === 'En línea ahora (1)*|Todos (2)|Solo este teléfono (prueba)' && av1.max === 300 && await desborde('#hojaBody') <= 0, av1.chips);
@@ -1459,7 +1494,7 @@ async function suite(nav, disp, extra) {
     N.falla = false; await nubeRpc('admin_aviso_borrar', {p_clave: 'x', p_aviso: 2}); await avisosRevisar();
     r.sube = N.dest.find(x => x.aviso === 1).leido === true && avisosGuardados().length === 1 && avisosGuardados()[0].e === 1; r.quita = !$('avisoAdm');
     abrirAvisosRecibidos(); r.recibidos = document.querySelectorAll('#hojaBody .fila-us').length === 1 && /Reunión hoy/.test($('hojaBody').textContent);
-    cerrarHoja(); mostrarTab('ajustes'); ajSec = 'estado'; renderAjustes(); r.ajustes = /Avisos recibidos \(1\)/.test($('tabAjustes').textContent); ajSec = ''; renderAjustes();
+    cerrarHoja(); mostrarTab('ajustes'); ajSec = 'estado'; renderAjustes(); r.ajustes = /Avisos recibidos \(1\)/.test($('tabAjustes').textContent) && $('tabAjustes').textContent.includes('Código de este teléfono' + codigoTelefono()); ajSec = ''; renderAjustes();
     return r; });
   ok('Avisos: «Leído» pasa al siguiente y, sin conexión, se avisa a la nube después', av3.dos && av3.pasa && av3.pend && av3.sube, JSON.stringify(av3));
   ok('Avisos: uno que el administrador quita deja de verse; los leídos quedan en Ajustes', av3.quita && av3.recibidos && av3.ajustes, JSON.stringify(av3));

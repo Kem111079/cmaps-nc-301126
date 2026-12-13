@@ -1162,7 +1162,7 @@ function abrirUtilCal(util, k, s) {
 }
 
 /* ── Parámetros de la gerencia agrícola ──
-   Solo el administrador los cambia. Al guardarlos quedan confirmados y llegan a los demás teléfonos por internet
+   Solo los cambia el administrador o un teléfono Administrador de Calidad (docs/supabase_v12_calidad_admin.sql). Al guardarlos quedan confirmados y llegan a los demás teléfonos por internet
    (docs/supabase_v11_calidad_param.sql); mientras nadie los confirme son los valores de partida de la app, «sin confirmar». */
 const CAL_PAR_PARES = [['tapMin', 'tapMax'], ['lamMin', 'lamMax'], ['profMin', 'profMax'], ['distMin', 'distMax']];
 /* Solo fichas y parámetros conocidos, con números (o null = sin meta): lo que llega de internet no se usa a ciegas. */
@@ -1210,14 +1210,21 @@ function calParGuardar(g, t, pend) {
   return n && !calGuardarTodas(todas) ? 0 : n;
 }
 const calParClave = () => { try { return localStorage.getItem(CLAVE_PANEL) || ''; } catch (_) { return ''; } };
-/* Sube los parámetros que guardó el administrador. Devuelve 'ok', 'luego' (sin internet), 'v11' (falta el script), 'clave'
+/* Quién puede enviar parámetros a internet: el teléfono Administrador de Calidad (sin clave: internet revisa su permiso)
+   o el administrador que ya entró al panel de Usuarios con la clave. Con el PIN pero sin la clave se guardan en el teléfono y esperan. */
+const calParRol = () => typeof calAdmRol === 'function' && calAdmRol();
+const calParAdm = () => (typeof adminOk === 'function' && adminOk()) || calParRol();
+const calParClaveEnv = () => typeof adminOk === 'function' && adminOk() ? calParClave() : '';
+const calParPuedeSubir = () => calParRol() || !!calParClaveEnv();
+/* Sube los parámetros que guardó el administrador. Devuelve 'ok', 'luego' (sin internet), 'v11' (falta el script), 'clave',
+   'permiso' (el teléfono ya no es Administrador de Calidad), 'tope' (demasiados cambios en un día)
    o 'nueva' (en internet hay otros más nuevos, confirmados desde otro teléfono: no se pisan y se descarta lo pendiente). */
 let _calParSubiendo = null;
 const calParSubir = () => _calParSubiendo || (_calParSubiendo = calParSubirYa().finally(() => { _calParSubiendo = null; }));
 async function calParSubirYa() {
   const m = calParMeta(); if (!m || !m.pend) return 'ok';
-  const clave = calParClave();
-  if (!(typeof adminOk === 'function' && adminOk()) || !clave) return 'clave';
+  const clave = calParClaveEnv();
+  if (!calParPuedeSubir()) return 'clave';
   if (!nubeLista() || !navigator.onLine) return 'luego';
   const g = calParGuardados(), enviado = JSON.stringify(g);
   try {
@@ -1235,6 +1242,8 @@ async function calParSubirYa() {
     if (/PGRST202|could not find the function|does not exist|HTTP 404/i.test(s)) return 'v11';
     if (/más nuevos/i.test(s)) { calParDescartar(calParMeta() || m); return 'nueva'; }
     if (/clave incorrecta/i.test(s)) { try { localStorage.removeItem(CLAVE_PANEL); } catch (_) {} return 'clave'; } // como el panel de Usuarios: se vuelve a pedir
+    if (/sin permiso/i.test(s)) { if (typeof aplicarCalAdm === 'function') aplicarCalAdm(false); return 'permiso'; } // le quitaron el permiso: lo pendiente espera
+    if (/demasiados cambios/i.test(s)) return 'tope';
     return 'luego';
   }
 }
@@ -1245,7 +1254,7 @@ async function calParNube(forzar = false, rechazo = false) {
   if (!calidadOk() || !nubeLista() || !navigator.onLine || (!forzar && Date.now() - _calParT < 600000)) return;
   _calParT = Date.now();
   let m = calParMeta(), rech = rechazo || !!(m && m.rech);
-  if (m && m.pend && typeof adminOk === 'function' && adminOk() && calParClave()) { // lo del administrador manda hasta que se sube
+  if (m && m.pend && calParPuedeSubir()) { // lo del administrador manda hasta que se sube
     const r = await calParSubir(); if (r !== 'nueva') return;
     rech = true; m = calParMeta();
   }
@@ -1263,17 +1272,44 @@ async function calParNube(forzar = false, rechazo = false) {
   if (rech) toast(`En internet había parámetros de calidad más nuevos, confirmados desde otro teléfono: se usan esos y no los que este teléfono no había subido${nf_}. Revíselos en Parámetros de calidad.`, {tipo: 'mal', ms: 9000});
   else toast(`Llegaron los parámetros de calidad confirmados por el administrador${nf_}.`, {tipo: 'bien'});
 }
+/* Historial de cambios de los parámetros (v12): quién los guardó, cuándo y qué valores cambió. Lo ven el administrador
+   y los Administradores de Calidad. Lo que llega de internet se limpia (solo números) y los nombres se escapan. */
+const calParTxtV = (v, u) => v === null || v === undefined ? 'sin meta' : nf.format(v) + (u ? ' ' + u : '');
+function calParDif(nuevo, viejo) {
+  const out = [], val = (g, f, p) => g && g[f] && p.k in g[f] ? g[f][p.k] : p.d;
+  Object.keys(FICHA_PAR).forEach(f => FICHA_PAR[f].forEach(p => { const a = val(viejo, f, p), b = val(nuevo, f, p);
+    if (a !== b) out.push(`<li><span>${esc(FICHAS[f].t)} · ${esc(p.t)}</span><b>${esc(calParTxtV(a, p.u))} → ${esc(calParTxtV(b, p.u))}</b></li>`); }));
+  return out;
+}
+async function abrirParHist() {
+  const volver = `<div class="acciones"><button type="button" class="btn sec" id="parHistVolver">${ico('chevLeft')} Volver a Parámetros</button></div>`;
+  const pinta = h => { if (!$('parHistCaja')) return; $('parHistCaja').innerHTML = h; };
+  abrirHoja('Historial de parámetros', `<div id="parHistCaja"><p class="pie">Buscando el historial en internet…</p></div>${volver}`, 'alta');
+  $('parHistVolver').onclick = () => abrirParCal();
+  if (!navigator.onLine) return pinta('<p class="nota est-medio">Sin internet: el historial se consulta en línea.</p>');
+  let h;
+  try { h = await nubeRpc('calidad_param_hist_leer', {p_id: idDispositivo(), p_clave: calParClaveEnv()}, 10000); }
+  catch (e) { const s = String((e && e.message) || '');
+    return pinta(`<p class="nota est-medio">${/PGRST202|could not find the function|does not exist|HTTP 404/i.test(s) ? 'Falta ejecutar el script v12 en Supabase para guardar el historial.' : /sin permiso|clave incorrecta/i.test(s) ? 'Este teléfono no tiene permiso para ver el historial.' : 'No se pudo consultar el historial. Revise la señal e intente de nuevo.'}</p>`); }
+  h = (Array.isArray(h) ? h : []).filter(x => x && x.t && x.param && typeof x.param === 'object').map(x => ({t: x.t, nombre: String(x.nombre || 'Administrador').slice(0, 60), mio: x.mio === true, g: calParLimpio(x.param)}));
+  if (!h.length) return pinta('<p class="vacio">Todavía no hay cambios registrados. Los cambios quedan anotados desde ahora.</p>');
+  pinta(`<p class="pie">Del más reciente al más antiguo. Cada cambio muestra el valor anterior → el nuevo.</p>` + h.map((x, i) => {
+    const ant = h[i + 1], d = ant ? calParDif(x.g, ant.g) : h.length < 30 ? calParDif(x.g, null) : null, f = new Date(x.t);
+    const cuando = isNaN(f) ? '' : f.toLocaleString('es-NI', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+    return `<div class="par-hist"><b>${esc(cuando)}</b><small>${esc(x.nombre)}${x.mio ? ' · este teléfono' : ''}${!ant && d ? ' · respecto a los valores de partida' : ''}</small>${d === null ? '' : d.length ? `<ul>${d.join('')}</ul>` : '<p class="pie">Confirmó los mismos valores.</p>'}</div>`; }).join(''));
+}
 function abrirParCal() {
-  const adm = typeof adminOk === 'function' && adminOk(), m = calParMeta(), conf = calParConf(), d = adm ? '' : ' disabled';
+  const adm = calParAdm(), m = calParMeta(), conf = calParConf(), d = adm ? '' : ' disabled';
   const fechaM = conf ? fechaCorta(fechaLocalTxt(new Date(m.t))) : '';
-  const pend = !conf || !m.pend ? '' : adm && calParClave() ? ' Todavía no se subieron a internet: se suben solos cuando haya señal.' : adm ? ' Todavía no se subieron a internet: entre al panel de Usuarios con la clave para enviarlos.' : ' Todavía no se subieron a internet.';
+  const pend = !conf || !m.pend ? '' : adm && calParPuedeSubir() ? ' Todavía no se subieron a internet: se suben solos cuando haya señal.' : adm ? ' Todavía no se subieron a internet: entre al panel de Usuarios con la clave para enviarlos.' : ' Todavía no se subieron a internet.';
   const rech = m && m.rech ? `<p class="nota est-medio">${ico('alert')} <span><b>Los que guardó en este teléfono no se enviaron:</b> en internet hay otros más nuevos, confirmados desde otro teléfono. Se bajan solos cuando haya señal; después revíselos y vuelva a guardar si hace falta.</span></p>` : '';
   const estado = rech || (conf ? `<p class="nota est-bien">${ico('check')} <span><b>Confirmados por el administrador el ${esc(fechaM)}.</b>${pend}</span></p>`
     : `<p class="nota est-medio">${ico('alert')} <span><b>Valores de partida, sin confirmar.</b> Los instructivos no traen los valores (el de siembra remite a «los parámetros indicados por la gerencia agrícola»): son los de la app hasta que el administrador los revise y los guarde.</span></p>`);
-  abrirHoja('Parámetros de calidad', `${estado}<p class="pie">Cada resultado de una ficha se compara con su parámetro (cumple o no cumple) y la ficha se califica con el % de parámetros que cumplen. Un parámetro vacío no se califica: el dato queda informativo.${adm ? '' : ' <b>Solo el administrador puede cambiarlos.</b>'}</p>
+  abrirHoja('Parámetros de calidad', `${estado}<p class="pie">Cada resultado de una ficha se compara con su parámetro (cumple o no cumple) y la ficha se califica con el % de parámetros que cumplen. Un parámetro vacío no se califica: el dato queda informativo.${adm ? '' : ' <b>Solo el administrador o un Administrador de Calidad puede cambiarlos.</b>'}</p>
     ${Object.keys(FICHAS).map(k => { const P = calPar(k); return `<h4>${esc(FICHAS[k].t)}</h4><div class="f-pars">${FICHA_PAR[k].map(p => `<label class="f-parf"><span>${esc(p.t)} <i>${esc(p.u)}</i></span><input type="text" inputmode="decimal" autocomplete="off" data-pf="${k}" data-pk="${p.k}" data-def="${p.d === null ? '' : p.d}" value="${P[p.k] === null || P[p.k] === undefined ? '' : P[p.k]}" placeholder="sin meta"${d}></label>`).join('')}</div>`; }).join('')}
-    ${adm ? `<div class="acciones"><button type="button" class="btn pri" id="parGuardar">${ico('check')} Guardar y confirmar</button><button type="button" class="btn ter" id="parDef">Poner los valores de partida</button></div><p class="pie">«Poner los valores de partida» solo llena las casillas: no se guarda hasta tocar «Guardar y confirmar».</p>` : ''}`, 'alta');
+    ${adm ? `<div class="acciones"><button type="button" class="btn pri" id="parGuardar">${ico('check')} Guardar y confirmar</button><button type="button" class="btn ter" id="parDef">Poner los valores de partida</button></div><p class="pie">«Poner los valores de partida» solo llena las casillas: no se guarda hasta tocar «Guardar y confirmar».</p>${calParPuedeSubir() && nubeLista() ? `<button type="button" class="btn ter ancho" id="parHist">${ico('clock')} Historial de cambios</button>` : ''}` : ''}`, 'alta');
   if (!adm) return;
+  if ($('parHist')) $('parHist').onclick = () => abrirParHist();
   const g0 = JSON.stringify(calParGuardados()); // los valores que muestra la hoja
   $('parDef').onclick = () => { document.querySelectorAll('#hojaBody input[data-pf]').forEach(i => { i.value = i.dataset.def; }); toast('Casillas con los valores de partida: revise y toque «Guardar y confirmar».'); };
   $('parGuardar').onclick = async () => {
@@ -1294,7 +1330,7 @@ function abrirParCal() {
     // Mientras estaba abierta la pregunta, el envío en segundo plano pudo encontrar otros más nuevos y descartar estos.
     const r = lote && _calParRech === lote ? 'nueva' : await calParSubir();
     if (r === 'nueva') { toast('No se enviaron: en internet hay parámetros más nuevos, confirmados desde otro teléfono. Se bajan esos; revíselos y vuelva a guardar si hace falta.', {tipo: 'mal', ms: 9000}); return calParNube(true, true); }
-    toast(r === 'ok' ? 'Parámetros confirmados y enviados a los teléfonos.' : r === 'v11' ? 'Parámetros guardados en este teléfono (falta ejecutar el script v11 en Supabase para enviarlos).' : r === 'clave' ? 'Parámetros guardados en este teléfono; no se enviaron: vuelva a entrar al panel de Usuarios con la clave.' : 'Parámetros guardados; se enviarán a los teléfonos cuando haya internet.', {tipo: r === 'ok' ? 'bien' : 'medio'});
+    toast(r === 'ok' ? 'Parámetros confirmados y enviados a los teléfonos.' : r === 'v11' ? 'Parámetros guardados en este teléfono (falta ejecutar el script v11 en Supabase para enviarlos).' : r === 'clave' ? 'Parámetros guardados en este teléfono; no se enviaron: vuelva a entrar al panel de Usuarios con la clave.' : r === 'permiso' ? 'Parámetros guardados solo en este teléfono: ya no es Administrador de Calidad, así que no se enviaron a los demás.' : r === 'tope' ? 'Parámetros guardados en este teléfono. Hoy ya se enviaron 20 cambios desde aquí: se enviarán solos mañana.' : 'Parámetros guardados; se enviarán a los teléfonos cuando haya internet.', {tipo: r === 'ok' ? 'bien' : 'medio'});
   };
 }
 
