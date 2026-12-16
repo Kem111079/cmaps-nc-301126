@@ -1,6 +1,6 @@
 {
-  "nombre": "CASUR Maps · V041226_SHAPE_AFORO",
-  "version": "V041226_SHAPE_AFORO",
+  "nombre": "CASUR Maps · V161226_SHAPE_AFORO",
+  "version": "V161226_SHAPE_AFORO",
   "fuente_shape": "Shape_Casur_FNC_171126.gpkg",
   "fuente_aforo": "Plantilla_CASUR_Maps.xlsx / Lotes",
   "fuente_aforo_version": "",
@@ -22,7 +22,7 @@
     -85.595346,
     11.787239
   ],
-  "aforo_generated_at": "2026-12-04T00:30:21",
+  "aforo_generated_at": "2026-12-16T23:55:08",
   "aforo_zafra": "2026-2027",
   "aforo_records": 1046,
   "aforo_lotes": 1046,
@@ -31,23 +31,23 @@
   "aforo_without_shape_count": 6,
   "nota_gps": "El GPS requiere HTTPS o localhost.",
   "nota_aforo": "actTCH y Toneladas corresponden al estimado de la zafra; no reemplazan TCH histórico.",
-  "datos_al": "2026-12-04",
+  "datos_al": "2026-12-16",
   "cortes_al": "",
   "lotes_con_fecha_cosecha": 949,
-  "generated_at": "2026-12-04T00:30:24",
+  "generated_at": "2026-12-16T23:55:12",
   "cortes_lotes": 0,
   "fuente_renovacion": "Plantilla_CASUR_Maps.xlsx",
   "renovacion_lotes": 1046,
   "archivos": {
-    "aforo_2627.json": "fb9320a755e57584",
-    "aforo_resumen.json": "4cffd9416f7c71f3",
-    "cortes_zafra.json": "dd0a1243d7418736",
-    "cosecha_zafra.json": "0409e203723ad846",
-    "intercambio.json": "b0ebbb501d94ca6c",
-    "metricas_lote.json": "c8a277365d375208",
+    "aforo_2627.json": "0426bf6494c8da75",
+    "aforo_resumen.json": "263cdff7ab66d0f5",
+    "cortes_zafra.json": "fa725e88b3abd469",
+    "cosecha_zafra.json": "ab51fe053ac35300",
+    "intercambio.json": "66b2ab3e20b1ddfa",
+    "metricas_lote.json": "9f6d1324a169851a",
     "poligonos_casur.geojson": "f6e2776c02fd35ce",
     "produccion_historica_lote.json": "ac7464b9317fd2ec",
-    "renovacion.json": "960bacca173df0a6",
-    "reporte_actualizacion.json": "d8165bba79e01b4e"
+    "renovacion.json": "b9879505b08da965",
+    "reporte_actualizacion.json": "239e32e346645940"
   }
 }
