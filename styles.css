@@ -1324,3 +1324,7 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
   .qt-vcols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 14px;align-items:start}.qt-vcols>div{min-width:0}
   .qt-inf .btn{flex:0 1 230px}
 }
+/* Lote cosechado: fecha, área y toneladas, y la comparación con lo estimado */
+.prog-cos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prog-cos .campo:first-child{grid-column:1/-1}.prog-cos .campo{margin:0}.prog-cos input{width:100%;min-width:0}
+.prog-cmp{display:grid;gap:6px;margin:10px 0 4px}.prog-cmp-f{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"n v d" "n e d";align-items:center;column-gap:10px;padding:8px 10px;border:1px solid var(--linea);border-radius:10px}
+.prog-cmp-f>span{grid-area:n;font-size:.82rem;color:var(--texto2);min-width:76px}.prog-cmp-f>b{grid-area:v;font-size:1.02rem}.prog-cmp-f>small{grid-area:e;color:var(--texto2)}.prog-cmp-f>.chip{grid-area:d;white-space:nowrap}

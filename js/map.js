@@ -182,7 +182,7 @@ const TEMAS = {
     clases: () => [...frentesPlan().map((f, i) => ({txt: nomFrente(f), color: FRENTE_COL[i % FRENTE_COL.length]})), {txt: 'Montelimar (no CASUR)', color: '#8c510a'}]},
   programa: {t: 'Programa de cosecha', sin: 'Sin programa de cosecha', clave: l => typeof claseProg === 'function' ? claseProg(l) : null, clases: () => [
     {txt: 'En corte (hoy o con báscula)', color: '#d7191c'}, {txt: 'Próximos 7 días', color: '#fdae61'}, {txt: 'Más adelante, a tiempo', color: '#abd9e9'},
-    {txt: 'Más adelante, atrasado vs plan', color: '#7b3294'}, {txt: 'Terminado', color: '#6b7280'}, {txt: 'Fuera de programa', color: '#1a1a1a'}]},
+    {txt: 'Más adelante, atrasado vs plan', color: '#7b3294'}, {txt: 'Cosechado', color: '#6b7280'}, {txt: 'Fuera de programa', color: '#1a1a1a'}]},
   calidad: {t: 'Calidad (última evaluación)', sin: 'Sin evaluación de calidad', clave: l => { const e = typeof calUltimaDe === 'function' ? calUltimaDe(l.cod) : null; return !e ? null : e.res === 'Bueno' ? 0 : e.res === 'Regular' ? 1 : 2; },
     clases: () => [{txt: 'Calidad buena', color: '#1a9850'}, {txt: 'Calidad regular', color: '#fdae61'}, {txt: 'Calidad mala', color: '#d7191c'}]},
   tchEst: {get t() { return tchTit(); }, u: 't/ha', sin: 'Sin aforo', val: l => esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, cortes: [40, 55, 70, 85], rampa: RAMPA_TCH},

@@ -1,5 +1,11 @@
 # Cambios
 
+## V041226Z · 16-dic-2026 · Cosecha: plan con inicio el 21 de diciembre y «Lote cosechado»
+- **Plan de cosecha nuevo** (versión operativa del 01-12-2026): la zafra 26/27 empieza el **21 de diciembre** (antes, 15). Mismos 936 lotes, frentes, áreas, TCH y toneladas (603 499 t); 927 lotes se corren 7 días y 9 cambian de semana (1017, 603A, 604, 607, 99305, 99319, 99339, 99340 y 99342). Las zonas de Caña Intercambio no cambian.
+- El lector del plan (`tools/actualizar_cosecha.py`) entiende el formato nuevo, con la celda «Inicio Zafra:» en lugar del título.
+- **Lote cosechado** (Coordinador de cosecha): en la hoja del lote, fecha de cosecha (propone la de su última báscula), **área cosechada** y **toneladas**. La app calcula el TCH real y lo compara con el estimado, y las toneladas contra las estimadas, en verde, amarillo o rojo. El lote queda «Cosechado» y ya no muestra atraso ni adelanto. Se pueden corregir los datos o reabrirlo. Se guarda en la nube con el programa (no hace falta script nuevo).
+- El Excel del programa trae área y toneladas cosechadas y el TCH real contra el estimado; el TCH real por frente usa lo anotado por el coordinador.
+
 ## V041226Y · 16-dic-2026 · Calidad: base de datos y tableros en Excel
 - **Base de datos y tableros (Excel)**: botón nuevo en Calidad (lo de este teléfono) y en el tablero en línea, pestaña Indicadores (lo de todos los fiscales). Se elige el rango de fechas (este mes, mes pasado, últimos 30 días, zafra, todo, o desde y hasta a mano) y la labor.
 - Sale **un solo archivo**:
