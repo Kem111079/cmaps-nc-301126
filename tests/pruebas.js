@@ -1420,7 +1420,8 @@ async function suite(nav, disp, extra) {
     let E = progEstado(); r.meta = metaEn(E, '2026-12-19') === META_PPTO && metaEn(E, '2026-12-22') === 5000 && metaEn(E, '2026-12-26') === 6000;
     r.cap = capDelDia('F3', '2026-12-21', E, null) === 1500 && capDelDia('F3', '2026-12-22', E, null) === 1000;
     progCambio('meta', {t: 5500, fecha: '2026-12-21'}); E = progEstado(); r.metaUlt = metaEn(E, '2026-12-20') === 5000 && metaEn(E, '2026-12-26') === 5500; // el cambio más nuevo manda desde su fecha
-    const W = datosSemana(progCalcular(), '2026-12-14'); r.metaSem = W.dias.find(x => x.d === '2026-12-20').meta === 5000 && W.dias.find(x => x.d === '2026-12-18').meta === META_PPTO;
+    const Rm = progCalcular(), ini = COSECHA.inicio, W = datosSemana(Rm, lunesDe(ini)), W0 = datosSemana(Rm, masDias(lunesDe(ini), -7)); // antes del inicio de zafra no hay meta
+    r.metaSem = W.dias.find(x => x.d === ini).meta === metaEn(E, ini) && metaEn(E, ini) > 0 && W0.dias.every(x => x.d >= ini || x.meta === 0);
     localStorage.removeItem('casur_prog_cola'); _progVer++;
     // Frente que terminó todos sus lotes: después no tiene nada programado
     const R0 = progCalcular(), ini7 = inicioFrente('F7', R0.E), d7 = masDias(ini7, 1);
@@ -1434,14 +1435,24 @@ async function suite(nav, disp, extra) {
     r.perdida = Math.round(q1.t) === Math.round(capNormal('F3', D, R2.E, null)) && q1.t > 0 && q2.t > 4000 && q2.hf >= 24 * 4 && datosParte(D).frentes.some(x => x.f === 'F3' && x.h === 24 && x.tp > 0);
     r.perdidaDet = [Math.round(q1.t), Math.round(q2.t), q2.hf].join(' · ');
     localStorage.removeItem('casur_prog_cola'); _progVer++;
-    // «Terminado» con la fecha de su última báscula; una entrega posterior mueve la fecha
+    // «Lote cosechado»: propone la fecha de su última báscula, pide área y toneladas, compara con lo estimado y quita el desfase
     const hoy = isoHoy(), d1 = masDias(hoy, -2), Lt = progCalcular().colas.F5.find(L => !L.real && !L.fin && !L.fuera);
     progCambio('bascula', {fecha: d1, cod: Lt.cod, t: 120, f: 'F5'});
     progHojaLote(Lt.cod); await esp(100);
-    const bt = document.querySelector(`#hojaBody [data-pl=terminar][data-d="${d1}"]`); r.btnUlt = !!bt && /Terminado el/.test(bt.textContent) && !!document.querySelector(`#hojaBody [data-pl=terminar][data-d="${hoy}"]`);
-    if (bt) bt.click(); await esp(100); r.finUlt = progEstado().lote[Lt.cod].fin === d1;
+    const aP = Number(Lt.p.area), tchE = Lt.ton / aP, $q = id => document.getElementById(id);
+    r.btnUlt = $q('plCosF') && $q('plCosF').value === d1 && Number($q('plCosA').value) === aP && Number($q('plCosT').value) === 120 && /Lote cosechado/.test(document.querySelector('#hojaBody [data-pl=terminar]').textContent);
+    $q('plCosA').value = String(Math.round(aP * 50) / 100); $q('plCosT').value = String(Math.round(tchE * aP * 0.5 * 1.1)); $q('plCosT').dispatchEvent(new Event('input'));
+    r.cmpVivo = /TCH real/.test($q('plCosCmp').textContent) && /\+1\d %/.test($q('plCosCmp').textContent) && /Área/.test($q('plCosCmp').textContent);
+    $q('plCosA').value = String(aP * 9); document.querySelector('#hojaBody [data-pl=terminar]').click(); await esp(100); r.areaMal = !progEstado().lote[Lt.cod] || !progEstado().lote[Lt.cod].fin;
+    progHojaLote(Lt.cod); await esp(100); $q('plCosA').value = String(Math.round(aP * 50) / 100); $q('plCosT').value = String(Math.round(tchE * aP * 0.5 * 1.1));
+    document.querySelector('#hojaBody [data-pl=terminar]').click(); await esp(150);
+    const eL = progEstado().lote[Lt.cod], Lc = progCalcular().lotes[Lt.cod], txtH = document.getElementById('hojaBody').textContent;
+    r.finUlt = eL.fin === d1 && eL.areaC === Math.round(aP * 50) / 100 && eL.tonC === Math.round(tchE * aP * 0.5 * 1.1);
+    r.sinDesfase = !Lc.atraso && !Lc.adelanto && /Cosechado el/.test(txtH) && !/Contra el plan/.test(txtH) && /Área cosechada/.test(txtH) && /Corregir lo cosechado/.test(txtH) && claseProg({cod: Lt.cod}) === 4;
+    r.cosDet = [eL.fin, eL.areaC, eL.tonC, Lc.atraso].join(' · ');
     progHojaBascula(hoy, '', Lt.cod); await esp(100); document.getElementById('pbTon').value = '30'; document.getElementById('pbOk').click(); await esp(100);
-    r.finMueve = progEstado().lote[Lt.cod].fin === hoy; cerrarHoja();
+    r.finMueve = progEstado().lote[Lt.cod].fin === hoy && progEstado().lote[Lt.cod].tonC > 0;
+    progHojaLote(Lt.cod); await esp(100); document.querySelector('#hojaBody [data-pl=reabrir]').click(); await esp(100); r.reabre = !progEstado().lote[Lt.cod].fin && !progEstado().lote[Lt.cod].tonC; cerrarHoja();
     localStorage.removeItem('casur_prog_cola'); _progVer++;
     // La hoja del lote no se redibuja si no cambió nada y conserva lo elegido si cambió
     const Lh = progCalcular().colas.F4.find(L => !L.real && !L.fin && !L.fuera); progHojaLote(Lh.cod); await esp(100);
@@ -1484,7 +1495,8 @@ async function suite(nav, disp, extra) {
   ok('Programa: meta y capacidad rigen desde su fecha (los días pasados no cambian)', p3.meta && p3.cap && p3.metaUlt && p3.metaSem);
   ok('Programa: un frente que terminó sus lotes no queda con programado y báscula 0', p3.frenteFin);
   ok('Tiempo perdido en un día sin corte cuenta las toneladas que se dejaron de cortar', p3.perdida, p3.perdidaDet);
-  ok('Lote: «Terminado» con la fecha de su última báscula; una entrega posterior la mueve', p3.btnUlt && p3.finUlt && p3.finMueve);
+  ok('Lote cosechado: propone la fecha de su última báscula; una entrega posterior la mueve', p3.btnUlt && p3.finUlt && p3.finMueve);
+  ok('Lote cosechado: área y toneladas, comparación con lo estimado, sin desfase y se puede reabrir', p3.cmpVivo && p3.areaMal && p3.sinDesfase && p3.reabre, p3.cosDet);
   ok('Hoja del lote: no se redibuja sin cambios y conserva lo elegido', p3.sinRepintar && p3.conserva && p3.moverPide, [p3.sinRepintar, p3.conserva, p3.moverPide].join());
   ok('Importar: propone terminar los lotes que el frente ya dejó', p3.dejados, p3.cods.join(','));
   ok('Errores en campo: se anotan, se mandan con el aviso y sin la v9 no insiste', p3.errAnota && p3.errEnvia && p3.errSinV9 && p3.errPanel);

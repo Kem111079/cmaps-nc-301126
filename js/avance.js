@@ -187,7 +187,7 @@ function avanceZafra(R) {
   const filasSem = sems.map(W => `<tr class="${W.enCurso ? 'actual' : ''}" data-avir="${W.L0}"><td><b>${W.n > 0 ? W.n : '—'}</b> <small>${esc(rangoSem(W.L0))}</small></td><td>${nfT.format(W.plan)}</td><td>${nfT.format(W.prog)}</td><td>${W.futura ? '—' : `<b>${nfT.format(W.real)}</b>`}</td><td>${W.futura || !W.progAF ? '—' : nf0.format(W.real / W.progAF * 100)}</td></tr>`).join('');
   // Frentes en la zafra
   const fr = progFrentes().map(f => { const bs = Object.values(R.E.bas).filter(b => (b.f || (R.lotes[b.cod] || {}).f) === f), real = bs.reduce((s, b) => s + b.t, 0), v = bs.reduce((s, b) => s + b.v, 0), tv = bs.reduce((s, b) => s + (b.v ? b.t : 0), 0);
-    const tl = term.filter(L => L.f === f), area = tl.reduce((s, L) => s + (Number(L.p.area) || 0), 0), tr = tl.reduce((s, L) => s + L.real, 0), tpl = tl.reduce((s, L) => s + (Number(L.p.ton) || 0), 0);
+    const tl = term.filter(L => L.f === f), cs = tl.map(L => cosCalc(L, L.areaC, L.tonC)).filter(c => c.tU && c.aU), area = cs.reduce((s, c) => s + c.aU, 0), tr = cs.reduce((s, c) => s + c.tU, 0), tpl = cs.reduce((s, c) => s + c.tEstA, 0); // lo cosechado (anotado o báscula) y lo estimado para esa área
     const h = Object.values(R.E.par).filter(p => frenteParado(R, p, f)).reduce((s, p) => s + (Number(p.horas) || 0), 0);
     return {f, real, v, tv, n: tl.length, tch: area ? tr / area : null, tchP: area ? tpl / area : null, h, pend: (R.colas[f] || []).filter(L => !L.fuera).reduce((s, L) => s + L.pend, 0)}; }).filter(x => x.real || x.pend);
   const causas = {}; Object.values(R.E.par).forEach(p => { const q = perdidaDe(R, p), k = p.causa || 'Sin causa', c = causas[k] || (causas[k] = {h: 0, t: 0}); c.h += q.hf; c.t += q.t; });
@@ -201,7 +201,7 @@ function avanceZafra(R) {
     <h4>Por frente</h4>
     <div class="tabla compacta"><table><thead><tr><th>Frente</th><th>Báscula</th><th>Falta</th><th>Lotes term.</th><th>TCH real</th></tr></thead><tbody>
       ${fr.map(x => `<tr><td>${esc(nomFrente(x.f))}</td><td><b>${nfT.format(x.real)}</b></td><td>${nfT.format(x.pend)}</td><td>${x.n || ''}</td><td>${x.tch ? `${nfTch.format(x.tch)} <small>(${nfTch.format(x.tchP)})</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <p class="pie">TCH real de los lotes terminados; entre paréntesis, el del plan para esos mismos lotes.</p>
+    <p class="pie">TCH real de los lotes cosechados (área y toneladas anotadas por el coordinador o, si no, báscula y área del plan); entre paréntesis, el estimado para esa misma área.</p>
     ${fr.some(x => x.h || x.v) ? `<h4>Horas perdidas y transporte por frente</h4>
     <div class="tabla compacta"><table><thead><tr><th>Frente</th><th>Horas perdidas</th><th>Viajes</th><th>t por viaje</th></tr></thead><tbody>
       ${fr.filter(x => x.h || x.v).map(x => `<tr><td>${esc(nomFrente(x.f))}</td><td>${x.h ? nf.format(x.h) : ''}</td><td>${x.v ? nf0.format(x.v) : ''}</td><td>${x.v ? nfTch.format(x.tv / x.v) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}

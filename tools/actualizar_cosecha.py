@@ -1,6 +1,6 @@
 """Plan de cosecha de la zafra (Excel de logística) -> data/cosecha_zafra.json
 
-Uso:  python tools/actualizar_cosecha.py fuentes/Cosecha_CASUR_OPERATIVO_31226.xlsx --salida data
+Uso:  python tools/actualizar_cosecha.py fuentes/Cosecha_CASUR_OPERATIVO_21DIC26.xlsx --salida data
 
 Lee la primera hoja (encabezados en la fila donde aparece 'Hda_lote') y deja, por lote: frente, capacidad del frente,
 semana y secuencia, fecha y edad media al corte, TCH, toneladas, tipo y condición de corte, renovación y zona de cosecha.
@@ -49,8 +49,13 @@ def leer(path):
     ws = wb.worksheets[0]
     filas = list(ws.iter_rows(values_only=True))
     i_enc = next(i for i, r in enumerate(filas[:15]) if r and any(norm(c).lower() == "hda_lote" for c in r))
-    titulo = next((norm(c) for r in filas[:i_enc] for c in (r or []) if norm(c)), "")
+    titulo = next((norm(c) for r in filas[:i_enc] for c in (r or []) if norm(c) and not iso(c) and not norm(c).lower().startswith("inicio")), "")
+    # Formato desde dic-2026: sin título, con la celda «Inicio Zafra:» y la fecha a su lado.
+    inicio = next((iso(r[j + 1]) for r in filas[:i_enc] for j, c in enumerate(r or [])
+                   if j + 1 < len(r) and norm(c).lower().startswith("inicio") and iso(r[j + 1])), "")
     enc = [norm(c) for c in filas[i_enc]]
+    m = re.search(r"(\d{2})\s*-\s*(\d{2})\b", " ".join([ws.title] + enc))
+    zafra = f"{m.group(1)}/{m.group(2)}" if m else ""
     col = {}
     for j, h in enumerate(enc):
         col.setdefault(h.lower(), j)
@@ -87,7 +92,10 @@ def leer(path):
             "renov": norm(g(r, "RENOVACION")).upper() == "SI", "nc": norm(g(r, "GrCorte")), "desc": norm(g(r, "DESCRIP")),
             "ten": norm(g(r, "Tenencia")), "grTn": norm(g(r, "GrTn")),
         }.items() if v not in (None, "", False)}
-    return titulo, lotes, repetidos
+    return titulo, lotes, repetidos, zafra, inicio
+
+
+MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]
 
 
 def main():
@@ -95,12 +103,17 @@ def main():
     ap.add_argument("excel")
     ap.add_argument("--salida", default="data")
     args = ap.parse_args()
-    titulo, lotes, rep = leer(args.excel)
-    m = re.search(r"Z\.?\s*(\d{2})\s*-\s*(\d{2})", titulo)
-    zafra = f"{m.group(1)}/{m.group(2)}" if m else ""
+    titulo, lotes, rep, zafra, inicio = leer(args.excel)
+    m = re.search(r"Z\.?\s*(\d{2})\s*-\s*(\d{2})", titulo)  # el título, si lo trae, manda
+    zafra = f"{m.group(1)}/{m.group(2)}" if m else zafra
     m = re.search(r"INICIO\s+(\d{1,2})\s+([A-ZÁÉÍÓÚ]+)\s+(\d{4})", titulo.upper())
-    meses = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]
-    inicio = f"{m.group(3)}-{meses.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d}" if m and m.group(2) in meses else ""
+    if m and m.group(2) in MESES:
+        inicio = f"{m.group(3)}-{MESES.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d}"
+    if not titulo and inicio:
+        a, mm, d = inicio.split("-")
+        titulo = f"PLAN DE COSECHA Z.{zafra.replace('/', '-')} (INICIO {int(d)} {MESES[int(mm) - 1]} {a})"
+    if not inicio:
+        raise SystemExit("No encontré la fecha de inicio de zafra (título «INICIO …» o celda «Inicio Zafra:»).")
     frentes = {}
     for x in lotes.values():
         f = frentes.setdefault(x.get("frente", "Sin frente"), {"n": 0, "area": 0.0, "ton": 0.0, "caps": {}})
