@@ -486,7 +486,7 @@ function qtIndicadores(F, es, desde) {
   const grupos = (clave, max) => { const gs = calGrupos(es, clave).sort(asc); return `<div class="cal-gs">${gs.slice(0, max).map(qtBarra).join('')}</div>${gs.length > max ? `<p class="pie">Y ${qtPl(gs.length - max, 'más', 'más')}: salen todos en el informe.</p>` : ''}`; };
   const resp = qtTarj('o6', 'Por responsable de la labor', 'de menor a mayor', grupos(e => e.contratista || 'Sin dato', 8));
   const fis = qtTarj('o7', 'Por fiscal de calidad', 'quién evaluó', grupos(qtFiscal, 8));
-  const inf = `<div class="q-exp qt-inf"><button type="button" class="btn sec" data-qtinf="pdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec" data-qtinf="xl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" data-qtinf="wa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => e._geo) ? `<button type="button" class="btn ter" data-qtinf="kmz">${ico('download')} Estaciones en KMZ</button>` : ''}</div>`;
+  const inf = `<div class="q-exp qt-inf"><button type="button" class="btn pri" data-qtinf="base">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" data-qtinf="pdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec" data-qtinf="xl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" data-qtinf="wa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => e._geo) ? `<button type="button" class="btn ter" data-qtinf="kmz">${ico('download')} Estaciones en KMZ</button>` : ''}</div>`;
   return `${kpis}<div class="qt-cols"><div>${qtTendencia(F, desde)}${lab}${resp}${fis}</div><div>${dist}${atn}${qtSegsTarj(segs)}</div></div>${inf}
     <p class="pie">Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %. Las fotos quedan en el teléfono de cada fiscal.</p>`;
 }
@@ -571,6 +571,7 @@ async function qtAbrir(id, btn) {
 }
 /* Informes del tablero: baja las evaluaciones completas del filtro y usa los mismos informes de Calidad. */
 async function qtInforme(tipo, btn) {
+  if (tipo === 'base') return calBaseDialogo(true); // elige fechas y labor; baja de todos los teléfonos
   const u = qtUi(), desde = qtDesde(), es = qtDelPeriodo(qtDelFiltro(), desde).filter(e => tipo !== 'kmz' || e._geo);
   if (!es.length) return toast('No hay evaluaciones con este filtro.');
   if (es.length > 600) return toast(`Son ${nf0.format(es.length)} evaluaciones: es mucho para un solo informe. Acorte el período o filtre por labor.`, {tipo: 'mal'});

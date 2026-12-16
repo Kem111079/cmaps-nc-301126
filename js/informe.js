@@ -563,6 +563,52 @@ async function calLibroBase(es, rango) {
   const nL = Math.max(...colL.map(c => c.length)), listas = {nombre: 'Listas', oculta: true, cols: colL.map(() => 18), filas: Array.from({length: nL}, (_, i) => ({c: colL.map(c => xc(i < c.length ? c[i] : '', {v: 't'}))}))};
   return xlsxPro([calTableroGeneral(evs, grupos, rango, 6, lZ, lF)].concat(tabs, [calHojaResumen(evs, rango, grupos)], grupos.map(x => Object.assign(calHojaActividad(x.hojaD, x.ev.map(y => y.e), rango), {tab: XC.linea})), [calHojaBase(es), listas]), await calLogo());
 }
+/* ── Ventana para bajar la base de datos: rango de fechas y labor. linea: de todos los teléfonos (tablero en línea). ── */
+const CB_RANGOS = [['mes', 'Este mes'], ['ant', 'Mes pasado'], ['30', 'Últimos 30 días'], ['zafra', 'Zafra'], ['todo', 'Todo']];
+function calBaseRango(k, base) {
+  const h = new Date(), f = fechaLocalTxt, hoy = f(h);
+  if (k === 'mes') return [f(new Date(h.getFullYear(), h.getMonth(), 1)), hoy];
+  if (k === 'ant') return [f(new Date(h.getFullYear(), h.getMonth() - 1, 1)), f(new Date(h.getFullYear(), h.getMonth(), 0))];
+  if (k === '30') return [f(new Date(h.getFullYear(), h.getMonth(), h.getDate() - 29)), hoy];
+  if (k === 'zafra') return [f(new Date(h.getMonth() >= 10 ? h.getFullYear() : h.getFullYear() - 1, 10, 1)), hoy]; // la zafra empieza el 1 de noviembre
+  const fs = base.map(e => e.fecha).filter(Boolean).sort(); return [fs[0] || hoy, fs.length && fs[fs.length - 1] > hoy ? fs[fs.length - 1] : hoy];
+}
+const CB_MAX = 2000;
+function calBaseDialogo(linea) {
+  if (calRepOcupado()) return;
+  const lim = !linea && typeof alcanceActivo === 'function' && alcanceActivo();
+  const base = linea ? (typeof qtTodas === 'function' ? qtTodas() : []) : calTodas().filter(e => !lim || LOTES[e.cod]);
+  if (!base.length) return toast(linea ? 'Todavía no se ha bajado ninguna evaluación del tablero en línea.' : 'Todavía no hay evaluaciones en este teléfono.');
+  const [d0, h0] = calBaseRango('mes', base);
+  abrirHoja('Base de datos y tableros', `<p class="nota">Un solo Excel con el <b>tablero general</b>, un <b>tablero por labor</b> (con zona y lote para elegir en una lista), el resumen y <b>todas las mediciones</b> de cada labor.
+      ${linea ? 'Trae las evaluaciones de <b>todos los teléfonos</b>.' : 'Trae las evaluaciones guardadas en <b>este teléfono</b>. Las de todos los fiscales juntas están en «Tablero en línea».'}</p>
+    <div class="qt-chips" id="cbRangos" role="group" aria-label="Período">${CB_RANGOS.map(([k, t]) => `<button type="button" data-cbr="${k}" class="${k === 'mes' ? 'activo' : ''}" aria-pressed="${k === 'mes'}">${t}</button>`).join('')}</div>
+    <div class="q-fil"><label><span>Desde</span><input type="date" id="cbDesde" value="${d0}"></label><label><span>Hasta</span><input type="date" id="cbHasta" value="${h0}"></label></div>
+    <div class="q-fil"><label><span>Labor</span><select id="cbLab"><option value="">Todas las labores · una pestaña por labor</option>${CAL_TIPOS.map(L => `<option value="${L.k}">${esc(L.t)}</option>`).join('')}</select></label></div>
+    <p class="pie" id="cbCuenta" aria-live="polite"></p>
+    <button type="button" class="btn pri ancho" id="cbBajar">${ico('download')} Descargar Excel</button>`);
+  const sel = () => { const d = $('cbDesde').value, h = $('cbHasta').value, L = $('cbLab').value;
+    return {d, h, L, mal: !!(d && h && d > h), es: base.filter(e => e.fecha && (!d || e.fecha >= d) && (!h || e.fecha <= h) && (!L || calTipo(e) === L))}; };
+  const cuenta = () => { const s = sel(), n = s.es.length;
+    $('cbCuenta').textContent = s.mal ? 'La fecha «desde» es posterior a «hasta».' : !n ? 'No hay evaluaciones en ese rango.'
+      : `${qtPlTxt(n, 'evaluación', 'evaluaciones')} de ${qtPlTxt(new Set(s.es.map(e => e.cod)).size, 'lote', 'lotes')} · ${qtPlTxt(new Set(s.es.map(e => (e.evaluador || '').trim() || 'Sin nombre')).size, 'fiscal', 'fiscales')}${n > CB_MAX ? ` · son más de ${nf0.format(CB_MAX)}: acorte el rango` : ''}`;
+    $('cbBajar').disabled = s.mal || !n || n > CB_MAX; };
+  const marcar = k => document.querySelectorAll('#cbRangos [data-cbr]').forEach(b => { const on = b.dataset.cbr === k; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', on); });
+  $('cbRangos').onclick = ev => { const b = ev.target.closest('[data-cbr]'); if (!b) return; const [d, h] = calBaseRango(b.dataset.cbr, base); $('cbDesde').value = d; $('cbHasta').value = h; marcar(b.dataset.cbr); cuenta(); };
+  ['cbDesde', 'cbHasta'].forEach(id => { $(id).oninput = () => { marcar(''); cuenta(); }; });
+  $('cbLab').onchange = cuenta; cuenta();
+  $('cbBajar').onclick = ev => { const s = sel(); if (s.mal || !s.es.length || s.es.length > CB_MAX || calRepOcupado()) return;
+    const L = calTipoDef(s.L), [m0, m1] = calBaseRango('todo', s.es), d = s.d || m0, h = s.h || m1;
+    const rango = `Del ${fechaCorta(d)} al ${fechaCorta(h)}${L ? ' · ' + L.t : ''} · ${linea ? 'todos los teléfonos' : 'este teléfono'}`;
+    return calConEspera(ev.currentTarget, async () => {
+      let es = s.es;
+      if (linea) { if (!navigator.onLine) throw new Error('sin internet: la base de datos en línea necesita bajar las evaluaciones completas');
+        es = await qtDetalles(es); if (!es.length) throw new Error('no se pudieron bajar las evaluaciones'); }
+      const libro = await calLibroBase(es.slice().sort(calOrden), rango);
+      descargarBlob(`calidad_base_${d}_a_${h}${L ? '_' + L.k : ''}.xlsx`, libro); cerrarHoja();
+      toast(`Base de datos generada: ${qtPlTxt(es.length, 'evaluación', 'evaluaciones')}${linea && es.length < s.es.length ? ` de ${nf0.format(s.es.length)} (las demás son de otra versión de la app)` : ''}. Abra la pestaña «Tablero general».`, {tipo: es.length < s.es.length ? 'mal' : 'bien'});
+    }); };
+}
 let _calLogo;
 async function calLogo() {
   if (_calLogo !== undefined) return _calLogo;

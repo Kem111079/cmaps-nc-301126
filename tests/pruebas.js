@@ -300,6 +300,7 @@ async function suite(nav, disp, extra) {
   ok('Hoja de Calidad del lote sin desborde lateral', await desborde('#hojaBody') <= 0);
   await p.click('#clCaja [data-tipo=cosecha]'); await espera(300); await p.click('#clCaja [data-sub="cosecha|manual"]'); await espera(400);
   const fis0 = await p.evaluate(() => { const i = $('calEval'); return {v: i.value, ph: i.placeholder}; });
+  await p.fill('#calEval', ''); // se puede borrar: sin nombre no se guarda
   await p.fill('#calContr', 'Frente prueba'); await p.fill('input[data-k=materia][data-s=u]', '2'); await p.click('.cal-op[data-k=quema] button[data-v=Buena]');
   ok('Calidad: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso();
@@ -309,7 +310,7 @@ async function suite(nav, disp, extra) {
   ok('Calidad: formulario sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso(); await p.click('#calFin'); await espera(400);
   const sinFis = await p.evaluate(() => ({n: calTodas().length, paso: calPasos(calB)[calB.paso].k, foco: document.activeElement && document.activeElement.id, toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).join('|')}));
-  ok('Calidad: el evaluador empieza vacío y es obligatorio (no se toma el nombre del teléfono)', fis0.v === '' && fis0.ph === 'Nombre del evaluador' && sinFis.n === 0 && sinFis.paso === 'datos' && sinFis.foco === 'calEval' && /Anote el nombre del evaluador/.test(sinFis.toast), JSON.stringify([fis0, sinFis]));
+  ok('Calidad: el evaluador empieza con el nombre registrado en el teléfono y es obligatorio', fis0.v === 'Prueba Automática' && fis0.ph === 'Nombre del evaluador' && sinFis.n === 0 && sinFis.paso === 'datos' && sinFis.foco === 'calEval' && /Anote el nombre del evaluador/.test(sinFis.toast), JSON.stringify([fis0, sinFis]));
   await p.fill('#calEval', 'Evaluador Prueba'); await p.evaluate(() => calIrPaso(99)); await espera(250); await p.click('#calFin'); await espera(400);
   const conf = await p.$('.pregunta [data-r="1"]'); if (conf) { await conf.click(); await espera(400); }
   const ev = await p.evaluate(() => { const a = calTodas(); return a.length === 1 ? {pct: a[0].pct, res: a[0].res, sub: a[0].sub, n: a[0].puntos.length, tot: a[0].tot, gps: a[0].puntos.every(x => x.lat), fuera: !!a[0].fuera} : null; });
@@ -322,7 +323,7 @@ async function suite(nav, disp, extra) {
   await p.click('#clCaja [data-tipo=siembra]'); await espera(400);
   ok('Ficha de siembra: pasos Datos, Estaciones y Cierre', await p.evaluate(() => [...document.querySelectorAll('#tabCalidad .q-pasos button span')].map(x => x.textContent).join('|') === 'Datos|Estaciones|Cierre'));
   ok('Ficha de siembra: ningún botón de opción corta su texto', await p.evaluate(() => { const bs = [...document.querySelectorAll('#tabCalidad .q-op button')]; return bs.length >= 5 && bs.every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth); }));
-  ok('Ficha de siembra: «Fiscal de calidad» vacío con el ejemplo en gris', await p.evaluate(() => $('calEval').value === '' && $('calEval').placeholder === 'Nombre Fiscal Calidad'));
+  ok('Ficha de siembra: «Fiscal de calidad» con el nombre registrado en el teléfono', await p.evaluate(() => $('calEval').value === S.tecnico && $('calEval').placeholder === 'Nombre Fiscal Calidad'));
   await p.fill('#calEval', 'Fiscal Prueba'); await p.fill('#calContr', 'Supervisor prueba'); await p.click('.f-op[data-f=colocada] button[data-v="Sí"]');
   ok('Ficha de siembra: paso de datos sin desborde lateral', await desborde('#tabCalidad') <= 0);
   await sigPaso();
@@ -654,6 +655,23 @@ async function suite(nav, disp, extra) {
     if (dl) { const b = fs.readFileSync(await dl.path()), z = leerZip(b), wb = String(z['xl/workbook.xml'] || ''), h2 = String(z['xl/worksheets/sheet2.xml'] || ''), sinComp = Object.values(z).reduce((t, x) => t + x.length, 0);
       okx = /^calidad_siembra_1301_.*\.xlsx$/.test(dl.suggestedFilename()) && /name="Reporte"/.test(wb) && /name="Datos base"/.test(wb) && /<autoFilter /.test(h2) && !!z['xl/media/image1.png'] && b.length < sinComp * .7; det += ` · ${b.length} bytes de ${sinComp} sin comprimir`; }
     ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
+  { // Base de datos y tableros: ventana con rango de fechas y labor; un solo Excel con tableros, resumen y datos por labor
+    await p.evaluate(() => { mostrarTab('calidad'); calVista = 'lista'; pintarListaCal(); }); await espera(400);
+    await p.click('#calBase'); await espera(300);
+    const v = await p.evaluate(() => { const r = {chips: document.querySelectorAll('#cbRangos [data-cbr]').length, cuenta: $('cbCuenta').textContent};
+      $('cbDesde').value = '2030-01-01'; $('cbDesde').dispatchEvent(new Event('input')); r.vacio = $('cbBajar').disabled && /posterior|No hay/.test($('cbCuenta').textContent);
+      document.querySelector('[data-cbr=todo]').click(); r.todo = !$('cbBajar').disabled && /evaluaci/.test($('cbCuenta').textContent); return r; });
+    const desb = await desborde('#hojaBody');
+    const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 15000}).catch(() => null), p.click('#cbBajar')]);
+    let det = dl ? dl.suggestedFilename() : 'sin descarga', okb = false;
+    if (dl) { const z = leerZip(fs.readFileSync(await dl.path())), wb = String(z['xl/workbook.xml'] || ''), nombres = [...wb.matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+      const h1 = String(z['xl/worksheets/sheet1.xml'] || ''), hs = Object.keys(z).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).map(k => String(z[k]));
+      const tab = hs.find(x => /Tablero · Siembra/.test(x)) || '', est = String(z['xl/styles.xml'] || '');
+      okb = /^calidad_base_\d{4}-\d\d-\d\d_a_\d{4}-\d\d-\d\d\.xlsx$/.test(dl.suggestedFilename()) && nombres[0] === 'Tablero general' && nombres.includes('Siembra') && nombres.includes('Resumen') && nombres.includes('Datos · Siembra') && nombres.includes('Datos base')
+        && /<sheet name="Listas"[^>]*state="hidden"/.test(wb) && /fullCalcOnLoad="1"/.test(wb) && /<dataValidation type="list"[^>]*sqref="B4"/.test(h1) && /<f>COUNTIFS\(Resumen!\$D\$6/.test(h1) && /HYPERLINK/.test(h1)
+        && /<conditionalFormatting/.test(tab) && /AVERAGEIFS/.test(tab) && /<dataValidation type="list"[^>]*sqref="E4"/.test(tab) && /<dxfs count="\d+"/.test(est) && /Prueba Automática|Fiscal Prueba/.test(hs.join(''));
+      det += ' · ' + nombres.join('|'); }
+    ok('Base de datos en Excel: rango de fechas, tablero general, un tablero por labor con listas para elegir, resumen y datos', v.chips === 5 && v.vacio && v.todo && desb <= 0 && okb, JSON.stringify(v) + ' · ' + det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
   // Protección de lo anotado: varias evaluaciones en curso (una por lote), copia de seguridad, muestras sin agregar,
@@ -665,7 +683,7 @@ async function suite(nav, disp, extra) {
   await p.evaluate(AYU); await gpsCal(true); await espera(200);
   const pb1 = await p.evaluate(async () => {
     const r = {}; cerrarHoja(); calB = null; _calBorId = null; document.querySelectorAll('.toast').forEach(t => t.remove());
-    await iniciarEvalCal('1301', 'despob'); const b1 = calB; r.fis = b1 && b1.evaluador === '';
+    await iniciarEvalCal('1301', 'despob'); const b1 = calB; r.fis = b1 && b1.evaluador === S.tecnico && !!S.tecnico; // empieza con el nombre registrado en el teléfono
     calIrPaso(calPasos(b1).findIndex(x => x.k === 'mue'));
     __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '5');
     await __esp(500); r.pend = (b1.rapPend || {}).mue === '5' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b1.id].rapPend.mue === '5';

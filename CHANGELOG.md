@@ -1,5 +1,14 @@
 # Cambios
 
+## V041226Y · 16-dic-2026 · Calidad: base de datos y tableros en Excel
+- **Base de datos y tableros (Excel)**: botón nuevo en Calidad (lo de este teléfono) y en el tablero en línea, pestaña Indicadores (lo de todos los fiscales). Se elige el rango de fechas (este mes, mes pasado, últimos 30 días, zafra, todo, o desde y hasta a mano) y la labor.
+- Sale **un solo archivo**:
+  - **Tablero general**: evaluaciones, cumplimiento, buenas y malas; por labor (con enlace a su tablero), cumplimiento por zona y labor en colores y por fiscal. Zona y fiscal se eligen en una lista y todo se recalcula.
+  - **Un tablero por labor**: zona y lote para elegir; evaluaciones, cumplimiento, malas y el parámetro que más falla; parámetros con meta, promedio y % que cumple; por zona; por lote con los de menor cumplimiento primero; y el detalle por evaluación con filtros.
+  - **Resumen** (una fila por evaluación), **los datos de cada labor** (una fila por muestra, estación o punto de todos los lotes, una columna por medición) y **Datos base**.
+  - Las cifras son fórmulas sobre los datos del mismo archivo y traen su valor ya calculado, así se ven bien aunque se abra en una vista previa.
+- **Fiscal de calidad**: al empezar una evaluación o un seguimiento ya viene el nombre registrado en el teléfono; se puede cambiar y sigue siendo obligatorio.
+
 ## V041226X · 13-dic-2026 · Calidad: tablero «En vivo»
 - **En vivo** (pestaña nueva del tablero en línea, con la que abre): lo que está pasando hoy, sin esperar a que el fiscal termine.
   - **En curso ahora**: una tarjeta por cada evaluación que se está llenando, con lote, labor, finca, fiscal, avance («6 de 10 estaciones»), resultado parcial y hace cuánto se tocó. Con más de 15 minutos sin movimiento dice «en pausa».

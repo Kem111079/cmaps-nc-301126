@@ -391,7 +391,7 @@ function pintarListaCal() {
   const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
   const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
     <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
-  const exp = todas ? `<div class="q-exp"><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
+  const exp = todas ? `<div class="q-exp"><button type="button" class="btn pri" id="calBase">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
   const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
   const cuerpo = v === 'pend' ? `
       ${bors.length ? `<h3>En curso${bors.length > 1 ? ` <small>${bors.length} evaluaciones sin terminar, una por lote</small>` : ''}</h3>${bors.map(calCursoHtml).join('')}` : ''}
@@ -719,7 +719,7 @@ async function iniciarEvalCal(cod, tipo, sub = '', pre = null) {
   if (!sub && T.subs) sub = T.subs[0].join('|');
   const [labor, s] = sub ? sub.split('|') : ['', ''];
   // El fiscal de calidad se escribe en cada evaluación (no se llena con el nombre del teléfono).
-  const b = {id: 'cal' + Date.now().toString(36), modo: 'nueva', cod: l.cod, tipo: T.f ? '' : tipo, fmt: T.f || '', labor, sub: s, fecha: fechaLocalTxt(new Date()), contratista: '', evaluador: '', informado: '',
+  const b = {id: 'cal' + Date.now().toString(36), modo: 'nueva', cod: l.cod, tipo: T.f ? '' : tipo, fmt: T.f || '', labor, sub: s, fecha: fechaLocalTxt(new Date()), contratista: '', evaluador: String(S.tecnico || '').trim(), informado: '',
     puntos: [], actual: {}, unaVez: {}, cab: {}, est: {}, cur: {}, _def: [], obs: '', fotos: ['', ''], creado: Date.now(), paso: 0};
   if (per.libre) b.libre = true;
   if (b.fmt === 'herbicida') b.herbViejo = false; // formato nuevo (la migración solo marca borradores sin esta clave)
@@ -860,7 +860,7 @@ function calYaGuardada(b) {
 async function terminarEvalCal() {
   const b = calB;
   if (calYaGuardada(b)) return;
-  if (!String(b.evaluador || '').trim()) { // el nombre del fiscal es obligatorio: no se toma el del teléfono
+  if (!String(b.evaluador || '').trim()) { // el nombre del fiscal es obligatorio (empieza con el registrado en el teléfono y se puede cambiar)
     toast(`Anote el nombre del ${b.fmt ? 'fiscal de calidad' : 'evaluador'} en el paso «Datos».`, {tipo: 'mal'}); calIrPaso(0);
     const i = $('calEval'); if (i) i.focus(); return;
   }
@@ -1034,7 +1034,7 @@ async function seguimientoCal(id, k) {
   if (x && x.estado === 'espera' && !await preguntar('Todavía no toca', `«${s.t}» toca el ${fechaCorta(x.toca)}; el instructivo lo pide desde el ${fechaCorta(x.desde)}. Si lo anota antes, queda marcado fuera de la ventana.`, 'Anotarlo igual', 'Cancelar')) return;
   // Corregir uno ya anotado no pide permiso: lo anotado se corrige en cualquier lugar, pero sin la cerca abierta (como al corregir una evaluación).
   const per = h ? {} : await calPermiso(e.cod, 'anotar el seguimiento'); if (!per) return;
-  const b = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador || '' : '', informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calMarcarAnt(calClon(h.est || {})) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0, creado: Date.now()};
+  const b = {id: 'seg' + Date.now().toString(36), modo: 'seg', de: id, k, fmt: e.fmt, cod: e.cod, fecha: h ? h.fecha : fechaLocalTxt(new Date()), evaluador: h ? h.evaluador || '' : String(S.tecnico || '').trim(), informado: h ? h.informado || '' : '', cab: h ? calClon(h.cab || {}) : {}, est: h ? calMarcarAnt(calClon(h.est || {})) : {}, cur: {}, obs: h ? h.obs || '' : '', fotos: ['', ''], _def: [], paso: 0, creado: Date.now()};
   if (per.libre) b.libre = true;
   if (e.fmt === 'herbicida') b.herbViejo = calHerbViejoDe(e); // formato anterior: el daño se cuenta en el mismo surco
   calNuevoBor(b);
@@ -1429,6 +1429,7 @@ function enlazarCal(el) {
     if (t.dataset.bordesc) return descartarEvalCal(t.dataset.bordesc);
     if (t.id === 'calPapel') return abrirPapelCal();
     if (['calXl', 'calPdf', 'calWa', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (calRepOcupado()) return; }
+    if (t.id === 'calBase') return calBaseDialogo(false);
     if (t.id === 'calXl') return excelCalidad();
     if (t.id === 'calPdf') return calConEspera(t, () => pdfCalidad());
     if (t.id === 'calWa') return calConEspera(t, () => calEnviarWa());

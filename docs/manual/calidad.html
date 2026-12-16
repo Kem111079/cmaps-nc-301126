@@ -300,7 +300,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
     <figure><img src="img/06_siembra_cierre.jpg" alt="Cierre de la ficha de siembra con el resultado Regular 75 %"><figcaption>Cierre: resultado por parámetro, observaciones y fotos.</figcaption></figure>
   </div>
   <h3>Los pasos</h3>
-  <p><b>Datos.</b> Fecha (no puede ser futura), fiscal de calidad o evaluador y el responsable de la labor, es decir, quién hizo el trabajo. La casilla <span class="ui">Fiscal de calidad</span> empieza vacía, con el ejemplo «Nombre Fiscal Calidad» en gris: escriba el nombre de quien evalúa en cada evaluación (no se toma el nombre del teléfono). Es obligatoria: sin ella la app no guarda y lleva de vuelta a este paso. El nombre de la casilla del responsable cambia según el formato:</p>
+  <p><b>Datos.</b> Fecha (no puede ser futura), fiscal de calidad o evaluador y el responsable de la labor, es decir, quién hizo el trabajo. La casilla <span class="ui">Fiscal de calidad</span> empieza con el nombre registrado en el teléfono (el que se escribió al instalar la app, por ejemplo «Edgardo Madrigal»), así no hay que escribirlo cada vez. Si evalúa otra persona con ese teléfono, borre y escriba su nombre. Es obligatoria: sin ella la app no guarda y lleva de vuelta a este paso. El nombre de la casilla del responsable cambia según el formato:</p>
   <div class="tabla"><table>
     <thead><tr><th>Ficha</th><th>Casilla del responsable</th></tr></thead>
     <tbody>
@@ -1095,6 +1095,19 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
       <tr><td><b>Datos base</b></td><td>Una fila por cada dato anotado o calculado: fecha, lote, labor, formato, responsable, etapa, estación, variable, valor, unidad, parámetro, si cumple y coordenadas. En herbicida, una fila por producto con su dosis y su unidad. Una fila por cada corrección, con lo que cambió. Con filtros y títulos fijos, para tablas dinámicas.</td></tr>
     </tbody>
   </table></div>
+  <h3>Base de datos y tableros (Excel)</h3>
+  <p>Para analizar y decidir, toque <span class="ui">Base de datos y tableros (Excel)</span>. Está en Calidad (con las evaluaciones de este teléfono) y en el <span class="ui">Tablero en línea</span>, al final de <span class="ui">Indicadores</span> (con las de todos los fiscales). Elija el período (<span class="ui">Este mes</span>, <span class="ui">Mes pasado</span>, <span class="ui">Últimos 30 días</span>, <span class="ui">Zafra</span>, <span class="ui">Todo</span>, o las fechas <span class="ui">Desde</span> y <span class="ui">Hasta</span>) y, si quiere, una sola labor. Debajo dice cuántas evaluaciones, lotes y fiscales entran. Sale un solo archivo <code>calidad_base_&lt;desde&gt;_a_&lt;hasta&gt;.xlsx</code>:</p>
+  <div class="tabla"><table>
+    <thead><tr><th>Pestaña</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td><b>Tablero general</b></td><td>Evaluaciones, cumplimiento promedio, buenas y malas; tabla por labor con el enlace <span class="ui">Ver tablero ›</span>; cumplimiento por zona y labor en verde, amarillo y rojo; y tabla por fiscal. Arriba, en las celdas amarillas, se elige la zona y el fiscal: todo se recalcula.</td></tr>
+      <tr><td><b>Una por labor</b> (Siembra, Despoblación…)</td><td>Se elige la zona y el lote. Cifras: evaluaciones, cumplimiento, malas y el parámetro que más falla. Parámetros con meta, promedio y % que cumple. Por zona. Por lote, con los de menor cumplimiento primero. Al final, el detalle de cada evaluación con flechas para filtrar.</td></tr>
+      <tr><td><b>Resumen</b></td><td>Una fila por evaluación: fecha, lote, hacienda, zona, labor, fiscal, responsable, muestras, cumplimiento y calificación.</td></tr>
+      <tr><td><b>Datos · &lt;labor&gt;</b></td><td>Todas las mediciones de esa labor, de todos los lotes: una fila por muestra, estación o punto y una columna por medición, con sus coordenadas.</td></tr>
+      <tr><td><b>Datos base</b></td><td>La misma hoja del informe en Excel, para armar tablas dinámicas propias.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="nota"><b>Las listas se usan en Excel o Google Sheets.</b> Las cifras son fórmulas sobre los datos del mismo archivo y vienen ya calculadas para «todas»: en la vista previa de WhatsApp o del correo se ve el tablero completo, pero para elegir una zona o un lote hay que abrirlo en Excel (también en el teléfono) o en Google Sheets.</div>
   <h3>Excel y fotos (ZIP)</h3>
   <p><span class="ui">Excel y fotos (ZIP)</span> descarga un archivo comprimido con el mismo Excel y la carpeta <code>fotos/</code>. Cada foto lleva en el nombre la fecha, el lote, la labor y la evaluación. Es la forma recomendada de respaldar, porque las fotos no salen del teléfono de otra manera.</p>
   <h3>Excel de una evaluación</h3>
@@ -1168,7 +1181,7 @@ kbd{font-family:inherit;background:var(--sup2);border:1px solid var(--linea);bor
   </table></div>
   <p>Cosecha y otras labores usan las metas fijas de las tablas del capítulo 9.</p>
   <div class="pie-doc">
-    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226X, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
+    <p><b>CASUR Maps · Manual de uso de Control de Calidad agrícola.</b> Versión de la app V041226Y, diciembre de 2026. Las imágenes son de la app con datos de ejemplo; los nombres de personas, cuadrillas y frentes son ficticios.</p>
     <p class="solo-web"><a href="calidad.pdf" download>Descargar este manual en PDF</a> · <a href="../../index.html">Volver a CASUR Maps</a></p>
   </div>
 </section>
