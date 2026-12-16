@@ -302,6 +302,85 @@ function calHojaBase(es) {
     k === 15 && (v === 'No' || v === 'No cumple' || v === 'Malo') ? {col: XC.mal, b: 1} : {}))))}));
   return {nombre: 'Datos base', cols: cols.map(c => c[1]), filas, congelar: 4, filtro: [4, cols.length - 1, Math.max(4, 4 + datos.length)], repetir: 4};
 }
+/* ── Base de datos por actividad: una hoja por labor, con todos los lotes del período.
+   Una fila por muestra, estación o punto; una columna por medición. Los datos generales de la evaluación
+   (área, evaluación 1.ª o 2.ª, etc.) se repiten en cada fila para poder filtrar y armar tablas dinámicas. */
+const calActClave = e => e.fmt ? 'f:' + e.fmt : `l:${e.labor || ''}:${e.sub || ''}`;
+const calActNom = e => e.fmt ? (FICHAS[e.fmt] || {t: e.fmt}).t : calNom(e);
+function calHojaNombre(t, usados) {
+  let n = String(t).replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Hoja', k = 2;
+  while (usados.has(n.toLowerCase())) { const suf = ` (${k++})`; n = n.slice(0, 31 - suf.length) + suf; }
+  usados.add(n.toLowerCase()); return n;
+}
+function calActFilas(es) {
+  const cols = new Map(), filas = []; // cols: clave → {t, us: Set de unidades, eval: dato general}
+  const col = (k, t, u, ev) => { let c = cols.get(k); if (!c) cols.set(k, c = {t, us: new Set(), ev}); if (u) c.us.add(u); return k; };
+  const val = (c, x, cab) => { if (!calHay(x)) return ''; if (!c.tipo && calNum(x) !== null) return calNum(x); if (c.tipo === 'fecha') return parseISO(x) || String(x); return String(x); };
+  es.forEach(e => {
+    const F = FICHAS[e.fmt], R = e.fmt ? fichaRes(e) : calificar(e), cabE = [parseISO(e.fecha) || '', e.cod, e.hac || '', e.zona || '', e.evaluador || '', e.contratista || ''];
+    const pie = {pct: R.pct === null || R.pct === undefined ? '' : calRed(R.pct), res: R.res || 'Sin calificar', id: e.id};
+    const etapa = (et, secs, cab, est, cabF) => {
+      const gen = {}, muestras = [], pre = et === 'Evaluación' ? '' : et + ' · ';
+      secs.forEach(s => {
+        if (s.tipo === 'campos') s.campos.forEach(c => { const x = c.auto && !calHay(cab[c.k]) ? (c.auto(cab) ? Number(nf4(c.auto(cab))) : '') : cab[c.k];
+          if (calHay(x)) gen[col(`g:${pre}${c.k}`, pre + fTit(c, e), fU(c, cab) || c.um, true)] = val(c, x, cab); });
+        else ((est || {})[s.k] || []).forEach((r, i) => { if (!filaCon(r)) return; const v = {};
+          s.grupos.forEach(g => g.campos.forEach(c => { if (calHay(r.v[c.k])) v[col(`m:${s.k}:${c.k}`, (g.t && s.grupos.length > 1 ? g.pre || g.t : '') ? `${g.pre || g.t} · ${fTit(c, e)}`.replace(/^(.+) · \1 · /, '$1 · ') : fTit(c, e), fU(c, cab) || c.um, false)] = val(c, r.v[c.k], cab); }));
+          muestras.push({sec: s.c || s.t, n: i + 1, v, r}); });
+      });
+      if (!muestras.length) muestras.push({sec: '', n: '', v: {}, r: null});
+      muestras.forEach(m => filas.push({cab: cabF, et, sec: m.sec, n: m.n, v: Object.assign({}, gen, m.v), r: m.r, pie}));
+    };
+    if (F) {
+      etapa('Evaluación', F.secs, e.cab || {}, e.est, cabE);
+      F.segs.forEach(s => { const h = (e.seg || {})[s.k]; if (!h) return; const c = cabE.slice(); c[0] = parseISO(h.fecha) || c[0]; c[4] = h.evaluador || c[4]; etapa(s.t, s.secs, h.cab || {}, h.est, c); });
+    } else {
+      const s = calSub(e.labor, e.sub); if (!s) return;
+      const v1 = {}; s.vars.filter(v => v.unaVez).forEach(v => { const x = (e.unaVez || {})[v.k]; if (!calHay(x)) return; const cv = v.tipo === 'num' ? calValor(v, x) : x;
+        v1[col('g:' + v.k, v.t, v.tipo === 'num' ? (v.uc || v.u) : '', true)] = cv !== null && cv !== undefined && cv !== '' ? cv : String(x); });
+      const ps = (e.puntos || []).length ? e.puntos : [null];
+      ps.forEach((p, i) => { const v = Object.assign({}, v1);
+        if (p) s.vars.filter(x => !x.unaVez).forEach(x => { const y = p.v[x.k]; if (!calHay(y)) return; const cv = x.tipo === 'num' ? calValor(x, y) : y;
+          v[col('m:' + x.k, x.t, x.tipo === 'num' ? (cv !== null && x.uc ? x.uc : x.u) : '', false)] = cv !== null && cv !== undefined && cv !== '' ? cv : String(y); });
+        filas.push({cab: cabE, et: 'Evaluación', sec: p ? 'Punto de muestreo' : '', n: p ? i + 1 : '', v, r: p, pie}); });
+    }
+  });
+  return {cols, filas};
+}
+function calHojaActividad(nombre, es, rango) {
+  const {cols, filas} = calActFilas(es), ks = [...cols.keys()].sort((a, b) => (cols.get(b).ev ? 1 : 0) - (cols.get(a).ev ? 1 : 0)); // primero lo general, luego cada medición
+  const tit = k => { const c = cols.get(k); return c.us.size === 1 ? `${c.t} (${[...c.us][0]})` : c.t; };
+  const fijas = [['Fecha', 11], ['Lote', 9], ['Hacienda', 20], ['Zona', 12], ['Fiscal de calidad', 20], ['Responsable', 20], ['Etapa', 14], ['Sección', 16], ['Muestra', 9]];
+  const fin = [['Latitud', 11, '0.000000'], ['Longitud', 11, '0.000000'], ['Cumplimiento de la evaluación (%)', 14], ['Calificación', 13], ['Evaluación (id)', 16]];
+  const enc = fijas.concat(ks.map(k => [tit(k), Math.min(22, Math.max(11, tit(k).length * 0.55 + 4))]), fin);
+  const out = [{h: 24, c: [xc(`Control de calidad · ${nombre}`, {b: 1, sz: 15, col: XC.azul}, 8)]},
+    {h: 16, c: [xc(subXlsx(`${rango} · ${qtPlTxt(es.length, 'evaluación', 'evaluaciones')} en ${qtPlTxt(new Set(es.map(e => e.cod)).size, 'lote', 'lotes')} · ${qtPlTxt(filas.length, 'fila', 'filas')}: una por muestra, estación o punto`), {i: 1, sz: 9.5, col: XC.gris}, 12)]}, {h: 6, c: []},
+    {h: 44, c: enc.map(c => xc(c[0], rpTh()))}];
+  filas.forEach((f, i) => { const d = f.cab.concat([f.et, f.sec, f.n], ks.map(k => k in f.v ? f.v[k] : ''), [f.r && f.r.lat ? f.r.lat : '', f.r && f.r.lng ? f.r.lng : '', f.pie.pct, f.pie.res, f.pie.id]);
+    out.push({c: d.map((v, k) => xc(v, rpTd(i, Object.assign({v: 't'}, v instanceof Date ? {fmt: 'dd/mm/yyyy'} : enc[k][2] && typeof v === 'number' ? {fmt: enc[k][2]} : {},
+      k === d.length - 2 && v === 'Malo' ? {col: XC.mal, b: 1} : {}))))}); });
+  return {nombre, cols: enc.map(c => c[1]), filas: out, congelar: 4, filtro: [4, enc.length - 1, Math.max(4, 4 + filas.length)], repetir: 4};
+}
+const qtPlTxt = (n, uno, varios) => `${nf0.format(n)} ${n === 1 ? uno : varios}`;
+function calHojaResumen(es, rango, grupos) {
+  const cols = [['Fecha', 11], ['Lote', 9], ['Hacienda', 20], ['Zona', 12], ['Labor', 24], ['Formato', 15], ['Fiscal de calidad', 20], ['Responsable', 22], ['Muestras', 10], ['Cumplimiento (%)', 13], ['Calificación', 13], ['Observaciones', 34], ['Evaluación (id)', 16]];
+  const xs = es.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.cod).localeCompare(String(b.cod)));
+  const out = [{h: 24, c: [xc('Control de calidad · base de datos', {b: 1, sz: 15, col: XC.azul}, 8)]},
+    {h: 16, c: [xc(subXlsx(`${rango} · ${qtPlTxt(es.length, 'evaluación', 'evaluaciones')} · ${qtPlTxt(new Set(es.map(e => e.evaluador || '')).size, 'fiscal', 'fiscales')}`), {i: 1, sz: 9.5, col: XC.gris}, 12)]},
+    {h: 16, c: [xc('Hojas: ' + grupos.map(g => `${g.hoja} (${nf0.format(g.es.length)})`).join(' · ') + ' · Datos base', {sz: 9.5, col: XC.gris}, 12)]}, {h: 6, c: []},
+    {h: 30, c: cols.map(c => xc(c[0], rpTh()))}];
+  xs.forEach((e, i) => { const F = FICHAS[e.fmt], R = e.fmt ? fichaRes(e) : calificar(e), a = calAvance(e);
+    const d = [parseISO(e.fecha) || '', e.cod, e.hac || '', e.zona || '', calNom(e), F ? F.cod : '', e.evaluador || '', e.contratista || '', a ? a[0] : '', R.pct === null || R.pct === undefined ? '' : calRed(R.pct), R.res || 'Sin calificar', e.obs || '', e.id];
+    out.push({c: d.map((v, k) => xc(v, rpTd(i, Object.assign({v: 't'}, v instanceof Date ? {fmt: 'dd/mm/yyyy'} : {}, k === 10 && v === 'Malo' ? {col: XC.mal, b: 1} : {}, k === 11 ? {wrap: 1} : {}))))}); });
+  return {nombre: 'Resumen', cols: cols.map(c => c[1]), filas: out, congelar: 5, filtro: [5, cols.length - 1, Math.max(5, 5 + xs.length)], repetir: 5};
+}
+/* El libro completo: Resumen, una hoja por actividad y Datos base. */
+async function calLibroBase(es, rango) {
+  const usados = new Set(['resumen', 'datos base']), g = new Map();
+  es.forEach(e => { const k = calActClave(e); if (!g.has(k)) g.set(k, {nom: calActNom(e), es: []}); g.get(k).es.push(e); });
+  const grupos = [...g.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'es')).map(x => Object.assign(x, {hoja: calHojaNombre(x.nom, usados)}));
+  return xlsxPro([calHojaResumen(es, rango, grupos)].concat(grupos.map(x => calHojaActividad(x.hoja, x.es, rango)), [calHojaBase(es)]), await calLogo());
+}
 let _calLogo;
 async function calLogo() {
   if (_calLogo !== undefined) return _calLogo;
