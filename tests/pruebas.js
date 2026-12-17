@@ -1466,6 +1466,16 @@ async function suite(nav, disp, extra) {
     r.finUlt = eL.fin === d1 && eL.areaC === Math.round(aP * 50) / 100 && eL.tonC === Math.round(tchE * aP * 0.5 * 1.1);
     r.sinDesfase = !Lc.atraso && !Lc.adelanto && /Cosechado el/.test(txtH) && !/Contra el plan/.test(txtH) && /Área cosechada/.test(txtH) && /Corregir lo cosechado/.test(txtH) && claseProg({cod: Lt.cod}) === 4;
     r.cosDet = [eL.fin, eL.areaC, eL.tonC, Lc.atraso].join(' · ');
+    // El administrador principal (sin permiso de Coordinador en su teléfono) también marca «Lote cosechado»; sin la clave del panel guardada se le pide primero
+    { const co0 = localStorage.getItem('casur_coord'), ad0 = localStorage.getItem('casur_admin_hasta'), cl0 = localStorage.getItem('casur_panel_clave');
+      localStorage.removeItem('casur_coord'); localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e5)); localStorage.removeItem('casur_panel_clave'); _progVer++;
+      const La = progCalcular().colas.F4.find(L => !L.real && !L.fin && !L.fuera); progHojaLote(La.cod); await esp(100);
+      const hayBtn = !!document.querySelector('#hojaBody [data-pl=terminar]'); document.querySelector('#hojaBody [data-pl=terminar]').click(); await esp(100);
+      const pide = !(progEstado().lote[La.cod] || {}).fin && /panel de Usuarios/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
+      localStorage.setItem('casur_panel_clave', 'clave-de-prueba'); progHojaLote(La.cod); await esp(100); document.querySelector('#hojaBody [data-pl=terminar]').click(); await esp(100);
+      r.admin = hayBtn && pide && !!(progEstado().lote[La.cod] || {}).fin; r.adminDet = [hayBtn, pide, (progEstado().lote[La.cod] || {}).fin].join(' · ');
+      progCambio('lote', {cod: La.cod, fin: null, areaC: null, tonC: null}); cerrarHoja();
+      [['casur_coord', co0], ['casur_admin_hasta', ad0], ['casur_panel_clave', cl0]].forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); _progVer++; }
     progHojaBascula(hoy, '', Lt.cod); await esp(100); document.getElementById('pbTon').value = '30'; document.getElementById('pbOk').click(); await esp(100);
     r.finMueve = progEstado().lote[Lt.cod].fin === hoy && progEstado().lote[Lt.cod].tonC > 0;
     progHojaLote(Lt.cod); await esp(100); document.querySelector('#hojaBody [data-pl=reabrir]').click(); await esp(100); r.reabre = !progEstado().lote[Lt.cod].fin && !progEstado().lote[Lt.cod].tonC; cerrarHoja();
@@ -1513,6 +1523,7 @@ async function suite(nav, disp, extra) {
   ok('Tiempo perdido en un día sin corte cuenta las toneladas que se dejaron de cortar', p3.perdida, p3.perdidaDet);
   ok('Lote cosechado: propone la fecha de su última báscula; una entrega posterior la mueve', p3.btnUlt && p3.finUlt && p3.finMueve);
   ok('Lote cosechado: área y toneladas, comparación con lo estimado, sin desfase y se puede reabrir', p3.cmpVivo && p3.areaMal && p3.sinDesfase && p3.reabre, p3.cosDet);
+  ok('Lote cosechado: el administrador principal también lo marca (con la clave del panel guardada)', p3.admin, p3.adminDet);
   ok('Hoja del lote: no se redibuja sin cambios y conserva lo elegido', p3.sinRepintar && p3.conserva && p3.moverPide, [p3.sinRepintar, p3.conserva, p3.moverPide].join());
   ok('Importar: propone terminar los lotes que el frente ya dejó', p3.dejados, p3.cods.join(','));
   ok('Errores en campo: se anotan, se mandan con el aviso y sin la v9 no insiste', p3.errAnota && p3.errEnvia && p3.errSinV9 && p3.errPanel);
