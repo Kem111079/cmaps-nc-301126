@@ -95,6 +95,14 @@ function rgEscala(v) {
   return {span, lo, hi, s, col: x => { const k = s(x); return k >= 0 ? rgMez(RG.verdeC, RG.verde, k) : rgMez(RG.naranja, RG.rojo, -k); }};
 }
 
+/* Rango de valores y las estaciones más alejadas del parámetro (las zonas más afectadas del lote), para el texto del mapa. */
+function rgPeores(v, F) {
+  const sec = F ? F.secs.find(s => s.k === v.sec) || {} : {}, uno = String(F ? sec.uno || 'Estación' : 'Punto').toLowerCase(), varios = uno === 'muestra' ? 'las muestras' : uno === 'punto' ? 'los puntos' : 'las estaciones';
+  const xs = v.filas.map(f => f.val), rango = `Valores en ${varios}: de ${rgVal(v, Math.min(...xs))} a ${rgVal(v, Math.max(...xs))}. `;
+  if (v.min === null && v.max === null) return rango;
+  const esc0 = rgEscala(v), malas = v.filas.filter(f => rgCumple(v, f.val) === false).sort((a, b) => esc0.s(a.val) - esc0.s(b.val)).slice(0, 5);
+  return rango + (malas.length ? `Más alejados del parámetro (zonas más afectadas): ${malas.map(f => `${uno} ${f.n} (${rgVal(v, f.val)})`).join(', ')}. ` : '');
+}
 /* ── Mapa: lote, interpolación IDW recortada al lote y estaciones numeradas ── */
 function rgPoligonos(cod) {
   const l = LOTES[codKey(cod || '')]; if (!l || !l.feats || !l.feats.length) return [];
@@ -147,6 +155,12 @@ function rgMapaCanvas(e, v, W = 1600, H = 1100) {
     const x = X(p.lng), y = Y(p.lat), c = !v ? RG.azul : (() => { const k = rgCumple(v, p.val); return k === null ? RG.azul : k ? RG.verde : RG.rojo; })();
     g.beginPath(); g.arc(x, y, 22, 0, 7); g.fillStyle = rgRgb(c); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
     g.fillStyle = '#fff'; g.font = 'bold 22px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.n), x, y + 1);
+  });
+  // El valor de cada estación (p. ej. «18 %» de despoblación) debajo de su círculo, encima de todo para que ninguno lo tape
+  if (v) pts.forEach(p => { if (p.val === null) return;
+    const x = X(p.lng), y = Y(p.lat), t = rgVal(v, p.val), mal = rgCumple(v, p.val) === false;
+    g.font = 'bold 20px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineJoin = 'round';
+    g.strokeText(t, x, y + 40); g.fillStyle = rgRgb(mal ? RG.mal : RG.texto); g.fillText(t, x, y + 40);
   });
   // Norte y escala
   g.save(); g.translate(W - 70, 80); g.fillStyle = '#1f2933'; g.beginPath(); g.moveTo(0, -38); g.lineTo(16, 10); g.lineTo(0, 0); g.lineTo(-16, 10); g.closePath(); g.fill();
@@ -382,7 +396,7 @@ async function pdfEvalCal(id, soloBytes) {
     if (v) { rgLeyenda(d, v, d.M + 60, d.y, d.ancho - 120); d.y += 26;
       const bien = v.filas.filter(f => rgCumple(v, f.val) === true).length, mal = v.filas.filter(f => rgCumple(v, f.val) === false).length;
       d.parrafo((v.min === null && v.max === null ? `Variable informativa (sin parámetro). ` : `${bien} de ${v.filas.length} ${F ? 'estaciones' : 'puntos'} cumplen el parámetro (${rgMeta(v)})${mal ? `; ${mal} no` : ''}. `)
-        + (v.filas.length >= 3 ? `Interpolación IDW (potencia 2) con ${v.filas.length} ${F ? 'estaciones' : 'puntos'}${rgPoligonos(e.cod).length ? ', recortada al polígono del lote' : ' (el lote no tiene polígono: área alrededor de las estaciones)'}, hasta ${nf0.format(cv.radio)} m de la estación más cercana (3 veces la separación típica entre estaciones); más lejos queda en gris, sin estimar. Entre estaciones muestra la tendencia, no una medición.` : 'Con menos de 3 estaciones no se interpola: solo se muestran los puntos.') + (v.nota ? ` ${v.nota[0].toUpperCase() + v.nota.slice(1)}.` : ''), {sz: 8, col: RG.gris});
+        + rgPeores(v, F) + (v.filas.length >= 3 ? `Interpolación IDW (potencia 2) con ${v.filas.length} ${F ? 'estaciones' : 'puntos'}${rgPoligonos(e.cod).length ? ', recortada al polígono del lote' : ' (el lote no tiene polígono: área alrededor de las estaciones)'}, hasta ${nf0.format(cv.radio)} m de la estación más cercana (3 veces la separación típica entre estaciones); más lejos queda en gris, sin estimar. Entre estaciones muestra la tendencia, no una medición.` : 'Con menos de 3 estaciones no se interpola: solo se muestran los puntos.') + (v.nota ? ` ${v.nota[0].toUpperCase() + v.nota.slice(1)}.` : ''), {sz: 8, col: RG.gris});
     }
   });
   if (!geo.length) { rgSeccion(d, 'Mapa'); d.parrafo('Las estaciones de esta evaluación no tienen ubicación GPS (fichas anteriores o tomadas sin señal): no hay mapa.', {sz: 9, col: RG.gris}); }

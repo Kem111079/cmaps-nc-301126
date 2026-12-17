@@ -1,5 +1,14 @@
 # Cambios
 
+## V171226A · 17-dic-2026 · Calidad: la evaluación no se cierra sola y mapa de despoblación con %
+- **La evaluación abierta se queda en pantalla** hasta terminarla, salir con «‹» (queda en Pendientes) o descartarla:
+  - el botón **Atrás** del teléfono y el **gesto del borde** ya no la cierran (se avisa cómo salir);
+  - si el teléfono **recarga la app** (al abrir la cámara en iPhone, con poca memoria o por una actualización), al volver sigue en la **misma evaluación**, con todo lo anotado;
+  - la app no se recarga sola en medio de una evaluación (cambio de zonas del administrador o versión nueva).
+- Lo anotado se sigue guardando al momento en el teléfono y en una copia de seguridad: verificado con 8 muestras con GPS, Atrás, recarga y guardado final.
+- **Lote cosechado** también para el **administrador principal** (con el modo administrador activo). Si su teléfono no tiene guardada la clave del panel, la app la pide antes, para que el cambio llegue a todos y no quede rechazado.
+- **Mapa del informe técnico**: cada estación o muestra muestra su valor (p. ej. «25 %» de despoblación) y el texto dice el rango y las **más afectadas**. La interpolación pinta de rojo las zonas más despobladas y de verde las que cumplen.
+
 ## V041226Z · 16-dic-2026 · Cosecha: plan con inicio el 21 de diciembre y «Lote cosechado»
 - **Plan de cosecha nuevo** (versión operativa del 01-12-2026): la zafra 26/27 empieza el **21 de diciembre** (antes, 15). Mismos 936 lotes, frentes, áreas, TCH y toneladas (603 499 t); 927 lotes se corren 7 días y 9 cambian de semana (1017, 603A, 604, 607, 99305, 99319, 99339, 99340 y 99342). Las zonas de Caña Intercambio no cambian.
 - El lector del plan (`tools/actualizar_cosecha.py`) entiende el formato nuevo, con la celda «Inicio Zafra:» en lugar del título.

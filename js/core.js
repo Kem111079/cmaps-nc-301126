@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V041226Z';
+const APP_VERSION = 'V171226A';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -171,7 +171,7 @@ function aplicarAlcance(a) {
   try { if (nuevo) localStorage.setItem(ALC_KEY, nuevo); else localStorage.removeItem(ALC_KEY); localStorage.setItem('casur_alcance_aviso', '1'); } catch (_) {}
   if (typeof adminOk === 'function' && adminOk()) return; // el administrador sigue viendo todo
   // Se aplica recargando, salvo que esté llenando algo: entonces al volver a abrir la app.
-  const ocupado = document.getElementById('hoja') && document.getElementById('hoja').classList.contains('abierta');
+  const ocupado = (document.getElementById('hoja') && document.getElementById('hoja').classList.contains('abierta')) || (typeof calFormAbierto === 'function' && calFormAbierto()); // no se recarga en medio de una evaluación
   if (!ocupado) location.reload(); else toast('El administrador cambió las zonas y fincas que puede ver. Se aplicará al volver a abrir la app.', {fijo: true, accion: 'Aplicar', alAccion: () => location.reload()});
 }
 /* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.

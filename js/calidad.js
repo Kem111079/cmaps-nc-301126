@@ -178,10 +178,15 @@ function calGuardarBor() {
   const m = calBorMapa();
   if (calB) { calB.mod = Date.now(); m[calB.id] = calB; _calBorId = calB.id; }
   else if (_calBorId) { delete m[_calBorId]; _calBorId = null; }
-  calBorEscribir();
+  calBorEscribir(); calMarcarAbierta();
 }
+/* La evaluación abierta en pantalla queda anotada: si el teléfono recarga la app (cámara, poca memoria, actualización),
+   al volver a abrirla sigue en la misma evaluación en vez de quedar en el mapa. */
+const CAL_ABIERTA = 'casur_calidad_abierta';
+function calMarcarAbierta() { try { if (calB && calVista === 'form') localStorage.setItem(CAL_ABIERTA, calB.id); else localStorage.removeItem(CAL_ABIERTA); } catch (_) {} }
+const calFormAbierto = () => !!calB && calVista === 'form';
 /* Cierra el formulario sin borrar la evaluación en curso (queda en «Pendientes»). */
-function calCerrarBor() { if (calB) calGuardarBor(); calB = null; _calBorId = null; }
+function calCerrarBor() { if (calB) calGuardarBor(); calB = null; _calBorId = null; calMarcarAbierta(); }
 /* Abre una evaluación en curso en el formulario (la que estaba abierta queda guardada). */
 function calAbrirBor(id) {
   const m = calBorMapa(), b = m[id] || (calB && calB.id === id ? calB : null); if (!b) return false;
@@ -313,6 +318,7 @@ function renderCalidad() {
   const el = $('tabCalidad'); if (!el) return; el.classList.remove('qt-on');
   if (!calidadOk()) { el.innerHTML = ''; mostrarTab('mapa'); return; }
   if (calVista === 'form' && calB) pintarFormCal(); else { calVista = 'lista'; pintarListaCal(); }
+  calMarcarAbierta();
   if (!el.dataset.enlazado) { el.dataset.enlazado = '1'; enlazarCal(el); }
 }
 /* De dónde salen los informes: de este teléfono o, mientras el tablero en línea arma uno, de las evaluaciones que bajó. */
@@ -1125,6 +1131,8 @@ async function calAlAbrir() {
   try { await calBorRecuperar(); } catch (_) {}
   try { await calPapelPurgar(); } catch (_) {}
   if (!calidadOk()) return;
+  let ab = null; try { ab = localStorage.getItem(CAL_ABIERTA); } catch (_) {}
+  if (ab && !calB) { if (calAbrirBor(ab)) { toast('Siguió en la evaluación que estaba llenando: lo anotado está guardado.', {tipo: 'bien'}); return; } calMarcarAbierta(); }
   const xs = calBorLista(); if (!xs.length || calB) return;
   if (typeof _borradorAviso !== 'undefined' && _borradorAviso) return; // ya hay un aviso de la Bitácora: Calidad lo muestra en «Pendientes»
   calTrasAvisos(() => {

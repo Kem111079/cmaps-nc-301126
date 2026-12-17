@@ -102,8 +102,16 @@ function progEstado() {
 }
 const progCausas = E => CAUSAS_BASE.filter(c => E.causas[c] !== false).concat(Object.keys(E.causas).filter(c => E.causas[c] && !CAUSAS_BASE.includes(c)));
 /* Guardar un cambio del coordinador: queda en la cola, se aplica de inmediato y se envía cuando haya internet. */
+/* El administrador principal también cambia el programa (p. ej. «Lote cosechado»). Sin el permiso de Coordinador en este
+   teléfono, la nube acepta sus cambios con la clave del panel: si todavía no está guardada aquí, se pide antes de anotar nada. */
+function progPuedeEnviar() {
+  if (coordPermitido() || clavePanelGuardada()) return true;
+  toast('Como administrador, abra una vez el panel de Usuarios con su clave: así sus cambios del programa llegan a todos. Luego repita el cambio.', {tipo: 'mal', ms: 12000, accion: 'Abrir panel', alAccion: () => abrirPanelUsuarios()});
+  return false;
+}
 function progCambio(t, d) {
   if (!coordOk()) { toast('Solo el Coordinador de cosecha puede cambiar el programa.'); return false; }
+  if (!progPuedeEnviar()) return false;
   const c = progCola(); c.push({u: progUid(), t, d, ts: new Date().toISOString(), por: S.tecnico || ''});
   if (!grabarJSON(PROG_COLA, c)) { toast('No se pudo guardar el cambio en este teléfono.', {tipo: 'mal'}); return false; }
   _progVer++; progRefrescar(); progSincronizar(true);
@@ -111,6 +119,7 @@ function progCambio(t, d) {
 }
 function progCambios(lista) { // varios cambios juntos (por ejemplo, subir un lote = cambiar el orden de dos)
   if (!coordOk()) { toast('Solo el Coordinador de cosecha puede cambiar el programa.'); return false; }
+  if (!progPuedeEnviar()) return false;
   const c = progCola(), ts = new Date().toISOString(); lista.forEach(([t, d]) => c.push({u: progUid(), t, d, ts, por: S.tecnico || ''}));
   if (!grabarJSON(PROG_COLA, c)) { toast('No se pudo guardar el cambio en este teléfono.', {tipo: 'mal'}); return false; }
   _progVer++; progRefrescar(); progSincronizar(true);

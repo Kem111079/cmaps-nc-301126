@@ -649,6 +649,8 @@ function atrasUnaCapa() {
   if (cerrarPregunta(false)) return;
   if (document.body.dataset.tab === 'ajustes' && ajSec) { ajSec = ''; renderAjustes(); $('tabAjustes').scrollTop = 0; return; }
   if (document.body.dataset.tab === 'visita' && _visDesdeAj) { mostrarTab('ajustes'); return; }
+  // Una evaluación de Calidad abierta no se deja con Atrás (ni con el gesto del borde): se sale terminándola, con «‹» o descartándola
+  if (document.body.dataset.tab === 'calidad' && typeof calFormAbierto === 'function' && calFormAbierto()) { toast('La evaluación sigue abierta y guardada. Para salir: termínela, toque «‹» (queda en Pendientes) o descártela.', {ms: 4000}); return; }
   if (document.body.dataset.tab !== 'mapa') { mostrarTab('mapa'); return; }
   if (medir.modo) { medirCerrar(); return; }
   if ($('estBar') && !$('estBar').hidden) { cerrarEstacionesCal(); return; }
@@ -1606,7 +1608,7 @@ let _swReg = null, _swRevisado = 0;
 let _interactuo = false;
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _interactuo = true; }, {once: true, capture: true, passive: true}));
 function ocupado() {
-  return _interactuo || $('hoja').classList.contains('abierta') || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
+  return _interactuo || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
     !$('card').classList.contains('oculta') || !!$('q').value.trim();
 }
 function recargaSegura() { // evita ciclos: como mucho una recarga automática por minuto
@@ -1659,6 +1661,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Calidad: la evaluación ya no se cierra sola', 'La evaluación abierta se queda en pantalla hasta terminarla, salir con «‹» o descartarla: el botón Atrás no la cierra y, si el teléfono recarga la app (por ejemplo al tomar una foto), vuelve a la misma evaluación con todo lo anotado. En el mapa del informe cada muestra muestra su % y se nombran las zonas más afectadas.'],
   ['Cosecha: «Lote cosechado» y plan que inicia el 21 de diciembre', 'El plan de cosecha se actualizó: la zafra empieza el 21 de diciembre. El Coordinador de cosecha tiene en cada lote el botón «Lote cosechado», con el área y las toneladas cosechadas: la app compara el TCH real y las toneladas con lo estimado, y el lote deja de mostrar atraso.'],
   ['Calidad: base de datos y tableros en Excel', 'Nuevo botón «Base de datos y tableros (Excel)»: se eligen las fechas (desde y hasta) y la labor, y sale un solo archivo con el tablero general, un tablero por labor con zona y lote para elegir en una lista, el resumen y todas las mediciones de todos los lotes. En el tablero en línea trae lo de todos los fiscales. Además, «Fiscal de calidad» ya viene con el nombre registrado en el teléfono.'],
   ['Tablero «En vivo» de Calidad', 'El tablero en línea del Administrador de Calidad abre ahora en «En vivo»: las evaluaciones que se están llenando en este momento (lote, labor, fiscal, cuántas estaciones llevan y el resultado parcial), las cifras de hoy y las recién guardadas. Se actualiza solo cada minuto. Para eso, el teléfono del fiscal avisa en línea en qué va cada evaluación en curso; no manda las mediciones ni la ubicación hasta que la evaluación se guarda.'],
