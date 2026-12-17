@@ -141,7 +141,7 @@ function enlazarCosecha(W, M) {
   const mm = $('cosMonteMapa'); if (mm) mm.addEventListener('click', () => verFrenteMapa('Montelimar (no CASUR)'));
   el.querySelectorAll('.cos-frente').forEach(b => b.addEventListener('click', () => verFrenteMapa(nomFrente(b.dataset.f))));
   el.querySelectorAll('.cos-sem').forEach(b => b.addEventListener('click', () => { cosSem = Number(b.dataset.i); verCosechaVista('semana'); }));
-  el.querySelectorAll('.cos-fila').forEach(b => b.addEventListener('click', () => irLoteCosecha(b.dataset.cod)));
+  el.querySelectorAll('.cos-fila').forEach(b => b.addEventListener('click', () => cosVista === 'montelimar' && coordOk() ? progHojaMonte(b.dataset.cod) : irLoteCosecha(b.dataset.cod))); // Montelimar: el coordinador lo marca cosechado
   $('cosExcel').addEventListener('click', excelCosecha);
 }
 function excelCosecha() {

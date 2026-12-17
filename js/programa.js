@@ -54,7 +54,7 @@ function progEventos() {
    Un cambio con datos raros (de una versión vieja o metido a mano en la nube) se ignora en vez de romper el programa. */
 const isoOk = s => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split('-').map(Number), x = new Date(Date.UTC(y, m - 1, d)); return y >= 2000 && y <= 2100 && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; };
 const horaOk = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
-const loteOk = c => typeof c === 'string' && !!COSECHA && Object.prototype.hasOwnProperty.call(COSECHA.lotes, c);
+const loteOk = c => typeof c === 'string' && ((!!COSECHA && Object.prototype.hasOwnProperty.call(COSECHA.lotes, c)) || (typeof LOTES !== 'undefined' && Object.prototype.hasOwnProperty.call(LOTES, c))); // fuera del plan (Montelimar): solo «Lote cosechado»
 const frenteOk = (f, todos) => typeof f === 'string' && ((todos && f === '*') || frentesPlan().includes(f));
 const numOk = v => v != null && v !== '' && Number.isFinite(Number(v));
 const txtOk = (v, n = 80) => typeof v === 'string' && v.length <= n;
@@ -462,6 +462,7 @@ function enlazarPrograma(el) {
 }
 /* Repinta lo que muestra el programa (pestaña, tarjeta, capa del mapa). soloEstado: solo la línea de la nube. */
 function progRefrescar(soloEstado = false) {
+  if (!soloEstado) progAplicarCosechados();
   if (document.body.dataset.tab === 'cosecha' && typeof cosVista !== 'undefined' && (cosVista === 'programa' || cosVista === 'avance')) {
     if (soloEstado) { const p = document.querySelector('#tabCosecha .prog-nube'); if (p) { p.outerHTML = progEstadoNube(); document.querySelectorAll('#tabCosecha .prog-nube [data-pa]').forEach(b => b.addEventListener('click', () => progNubeAccion(b.dataset.pa))); } }
     else { const el = $('tabCosecha'), y = el.scrollTop; renderCosecha(); el.scrollTop = y; }
@@ -469,6 +470,7 @@ function progRefrescar(soloEstado = false) {
   if (soloEstado) return;
   const hp = hojaProgAbierta(); if (hp.startsWith('parte|')) { const y = $('hojaBody').scrollTop; progParte(hp.slice(6)); $('hojaBody').scrollTop = y; }
   else if (hp.startsWith('lote|')) progHojaLote(hp.slice(5), true);
+  else if (hp.startsWith('monte|')) progHojaMonte(hp.slice(6), true);
   if (S.colorear === 'programa' && typeof prepararTema === 'function' && capaLotes) { prepararTema(); restilar(); pintarLeyenda(); }
   if (typeof selCod !== 'undefined' && selCod && typeof renderCard === 'function') renderCard();
 }
@@ -534,7 +536,7 @@ const difCls = (x, y) => !y ? 'est-neutro' : x / y >= 1 ? 'est-bien' : x / y >= 
 function cosCmpHtml(L, a, t) {
   const c = cosCalc(L, a, t);
   if (!c.tU || !c.aU) return '<p class="pie">Escriba el área y las toneladas cosechadas para compararlas con lo estimado.</p>';
-  const fila = (nom, real, est, nf, u) => `<div class="prog-cmp-f"><span>${nom}</span><b>${nf.format(real)} ${u}</b><small>estimado ${nf.format(est)} ${u}</small><em class="chip ${difCls(real, est)}">${difTxt(real, est, nf)}</em></div>`;
+  const fila = (nom, real, est, nf, u) => `<div class="prog-cmp-f"><span>${nom}</span><b>${nf.format(real)} ${u}</b><small>${est ? `estimado ${nf.format(est)} ${u}` : 'sin estimado'}</small>${est ? `<em class="chip ${difCls(real, est)}">${difTxt(real, est, nf)}</em>` : ''}</div>`;
   return `<div class="prog-cmp">${fila('TCH real', c.tchR, c.tchE, nfTch, 't/ha')}${fila('Toneladas', c.tU, L.ton, nfT, 't')}${c.aU !== c.aP ? fila('Área', c.aU, c.aP, nfHaTab, 'ha') : ''}</div>
     ${c.aU !== c.aP ? `<p class="pie">Para las ${nfHaTab.format(c.aU)} ha cosechadas se estimaban ${nfT.format(c.tEstA)} t.</p>` : ''}`;
 }
@@ -559,6 +561,49 @@ function leerCosechado(L, R) {
   if (aP && a > aP * 1.5) { toast(`El área cosechada (${nfHaTab.format(a)} ha) es mucho mayor que la del lote (${nfHaTab.format(aP)} ha): revísela.`, {tipo: 'mal'}); return null; }
   const tch = t / (a || aP); if (t && tch > 250) { toast(`Da ${nf0.format(tch)} t/ha: revise el área o las toneladas.`, {tipo: 'mal'}); return null; }
   return {fe, a: Math.round(a * 100) / 100, t: Math.round(t * 10) / 10};
+}
+/* Lo marcado «Lote cosechado» (plan de CASUR o Montelimar) se ve en el mapa como cosechado y deja de salir vencido.
+   Si el lote ya trae su corte de los datos de la zafra, manda ese. Devuelve true si algo cambió. */
+function progAplicarCosechados(redibujar = true) {
+  if (typeof LOTES === 'undefined' || !LOTES) return false;
+  const E = progEstado(); let cambio = false;
+  Object.values(LOTES).forEach(l => {
+    if (!l._cosFeed) l._cosFeed = {c: !!l.cosechado, f: l.fCorte || ''};
+    const x = E.lote[l.cod], fin = x && x.fin && !l._cosFeed.c ? x.fin : '', antes = l.cosApp ? l.cosApp.fin : '';
+    if (fin) { l.cosechado = true; l.fCorte = fin; l.cosApp = {fin, areaC: Number(x.areaC) || 0, tonC: Number(x.tonC) || 0}; }
+    else if (l.cosApp) { l.cosechado = l._cosFeed.c; l.fCorte = l._cosFeed.f; delete l.cosApp; }
+    if (antes !== fin) cambio = true;
+  });
+  if (cambio && redibujar) {
+    if (typeof calcularSemanas === 'function') calcularSemanas();
+    if (typeof capaLotes !== 'undefined' && capaLotes && typeof restilar === 'function') { if (typeof prepararTema === 'function') prepararTema(); restilar(); if (typeof pintarLeyenda === 'function') pintarLeyenda(); }
+    if (typeof selCod !== 'undefined' && selCod && $('card') && !$('card').classList.contains('oculta') && typeof renderCard === 'function') renderCard();
+  }
+  return cambio;
+}
+/* Desde la tarjeta del lote en el mapa: la hoja del programa (lote del plan) o la de Montelimar. */
+function abrirCosechaLote(cod) { const l = LOTES[cod]; if (!l) return; if (COSECHA && COSECHA.lotes[cod]) progHojaLote(cod); else progHojaMonte(cod); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cosh]'); if (b) abrirCosechaLote(b.dataset.cosh); });
+/* Lote de Montelimar (fuera del plan de CASUR): fecha programada y «Lote cosechado» con área y toneladas contra el aforo. */
+function progHojaMonte(cod, refresco = false) {
+  const l = LOTES[cod]; if (!l) return;
+  const x = progEstado().lote[cod] || {}, coord = coordOk(), hoy = isoHoy(), area = l.areaAforo || l.areaShape || 0, fin = l._cosFeed && l._cosFeed.c ? '' : x.fin || '';
+  const L = {cod, p: {area}, ton: l.tonEst > 0 ? l.tonEst : 0, real: 0, ultReal: '', fin, areaC: fin && x.areaC > 0 ? Number(x.areaC) : 0, tonC: fin && x.tonC > 0 ? Number(x.tonC) : 0}, d = l.fProg ? diasPara(l.fProg) : null;
+  const estado = l._cosFeed && l._cosFeed.c ? `Cosechado el ${fechaCorta(l._cosFeed.f)} (datos de la zafra)` : fin ? `Cosechado el ${fechaCorta(fin)}` : d === null ? 'Sin fecha programada' : d < 0 ? `Vencido: programado el ${fechaCorta(l.fProg)} (hace ${-d} día${d === -1 ? '' : 's'})` : `Programado el ${fechaCorta(l.fProg)}`;
+  const kvs = `<div class="kvs">${kv('Cosecha', 'Montelimar (fuera del plan de CASUR)')}${kv('Zona', l.zona || '')}${kv('Área', `${nfHaTab.format(area)} ha`)}${kv('Toneladas estimadas (aforo)', L.ton ? `${nfT.format(L.ton)} t · ${nfTch.format(L.ton / (area || 1))} t/ha` : '')}${kv('Estado', estado)}
+    ${fin ? cosComparar(L) : ''}</div>`;
+  const ctrl = !coord || (l._cosFeed && l._cosFeed.c) ? '' : `<h4>${fin ? 'Corregir lo cosechado' : 'Lote cosechado'}</h4>${formCosechado(L, {hoy})}${fin ? `<div class="acciones"><button type="button" class="btn sec" data-pl="reabrir">${ico('rotate')} Reabrir (no está cosechado)</button></div>` : ''}`;
+  const tit = `Lote ${cod} · ${l.hac || ''}`, html = `${kvs}<div class="acciones">${l.nPoly ? `<button type="button" class="btn sec" data-pl="mapa">${ico('map')} Ver en el mapa</button>` : ''}</div>${ctrl}`;
+  if (refresco) { if (!repintarHojaProg(tit, html, 'monte|' + cod)) return; } else abrirHojaProg(tit, html, 'monte|' + cod);
+  const cmp = () => { if ($('plCosCmp')) $('plCosCmp').innerHTML = cosCmpHtml(L, Number($('plCosA').value), Number($('plCosT').value)); };
+  ['plCosA', 'plCosT'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', cmp); });
+  $('hojaBody').querySelectorAll('[data-pl]').forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.pl;
+    if (a === 'mapa') { soltarHojaProg(); cerrarHoja(); mostrarTab('mapa'); seleccionarLote(cod, {zoom: true}); }
+    else if (a === 'terminar') { const v = leerCosechado(L, {hoy}); if (!v) return; const nuevo = !fin;
+      if (progCambio('lote', {cod, fin: v.fe, areaC: v.a || null, tonC: v.t || null})) toast(nuevo ? `Lote ${cod} (Montelimar) cosechado el ${diaTxt(v.fe).toLowerCase()}.` : `Lote ${cod}: datos de cosecha guardados.`, {tipo: 'bien'}); }
+    else if (a === 'reabrir') progCambio('lote', {cod, fin: null, areaC: null, tonC: null});
+  }));
 }
 /* Orden de la cola: el número «ord» de cada lote. Para poner L en la posición pos de la lista (lotes sin báscula del frente,
    ya ordenados) basta un cambio con el punto medio entre sus nuevos vecinos; si los vecinos tienen el mismo número, se renumera. */

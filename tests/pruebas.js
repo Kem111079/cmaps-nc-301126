@@ -1485,6 +1485,17 @@ async function suite(nav, disp, extra) {
       _ultToque = _visibleEn - 1000; intentarActualizar(true); const alVolver = n === 2;
       window.recargarApp = rc0; _actLista = false; sessionStorage.removeItem('casur_recarga'); document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
       r.actSola = espera && tocando && sola && tocoAlVolver && alVolver; r.actDet = [espera, tocando, sola, tocoAlVolver, alVolver].join(' · '); }
+    // Montelimar (fuera del plan): «Lote cosechado» con área y toneladas; en el mapa deja de salir vencido. Un lote del plan marcado también.
+    { const hoy = isoHoy(), cm = Object.keys(LOTES).find(c => LOTES[c].montelimar && !LOTES[c].cosechado && LOTES[c].nPoly), l0 = LOTES[cm], fp0 = l0.fProg; l0.fProg = masDias(hoy, -5);
+      const venc0 = corteVencido(l0), btnCard = /data-cosh/.test(cosechaLoteHtml(l0));
+      progHojaMonte(cm); await esp(100); const $q = id => document.getElementById(id);
+      const form = !!$q('plCosF') && /Vencido/.test($q('hojaBody').textContent); $q('plCosA').value = '5'; $q('plCosT').value = '400'; $q('plCosT').dispatchEvent(new Event('input'));
+      const cmp = /TCH real/.test($q('plCosCmp').textContent); document.querySelector('#hojaBody [data-pl=terminar]').click(); await esp(150);
+      const marcado = l0.cosechado && !corteVencido(l0) && /^Cosechado/.test(estadoLote(l0).txt) && (progEstado().lote[cm] || {}).tonC === 400 && /Cosechado el/.test($q('hojaBody').textContent);
+      document.querySelector('#hojaBody [data-pl=reabrir]').click(); await esp(150); const reabre = !l0.cosechado && corteVencido(l0); cerrarHoja();
+      const Lp = progCalcular().colas.F3.find(L => !L.real && !L.fin && !L.fuera); progCambio('lote', {cod: Lp.cod, fin: masDias(hoy, -1), areaC: 3, tonC: 250}); await esp(50);
+      const plan = LOTES[Lp.cod] ? LOTES[Lp.cod].cosechado && !corteVencido(LOTES[Lp.cod]) : true; progCambio('lote', {cod: Lp.cod, fin: null, areaC: null, tonC: null}); await esp(50);
+      l0.fProg = fp0; r.monte = venc0 && btnCard && form && cmp && marcado && reabre && plan; r.monteDet = [cm, venc0, btnCard, form, cmp, marcado, reabre, plan].join(' · '); }
     progHojaBascula(hoy, '', Lt.cod); await esp(100); document.getElementById('pbTon').value = '30'; document.getElementById('pbOk').click(); await esp(100);
     r.finMueve = progEstado().lote[Lt.cod].fin === hoy && progEstado().lote[Lt.cod].tonC > 0;
     progHojaLote(Lt.cod); await esp(100); document.querySelector('#hojaBody [data-pl=reabrir]').click(); await esp(100); r.reabre = !progEstado().lote[Lt.cod].fin && !progEstado().lote[Lt.cod].tonC; cerrarHoja();
@@ -1534,6 +1545,7 @@ async function suite(nav, disp, extra) {
   ok('Lote cosechado: área y toneladas, comparación con lo estimado, sin desfase y se puede reabrir', p3.cmpVivo && p3.areaMal && p3.sinDesfase && p3.reabre, p3.cosDet);
   ok('Lote cosechado: el administrador principal también lo marca (con la clave del panel guardada)', p3.admin, p3.adminDet);
   ok('Actualización: espera si hay algo abierto y se aplica sola al quedar libre o al volver a la app', p3.actSola, p3.actDet);
+  ok('Montelimar: «Lote cosechado» con área y toneladas, deja de salir vencido y se reabre; un lote del plan marcado tampoco sale vencido', p3.monte, p3.monteDet);
   ok('Hoja del lote: no se redibuja sin cambios y conserva lo elegido', p3.sinRepintar && p3.conserva && p3.moverPide, [p3.sinRepintar, p3.conserva, p3.moverPide].join());
   ok('Importar: propone terminar los lotes que el frente ya dejó', p3.dejados, p3.cods.join(','));
   ok('Errores en campo: se anotan, se mandan con el aviso y sin la v9 no insiste', p3.errAnota && p3.errEnvia && p3.errSinV9 && p3.errPanel);

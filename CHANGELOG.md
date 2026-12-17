@@ -1,5 +1,10 @@
 # Cambios
 
+## V171226C · 17-dic-2026 · Lote cosechado: Montelimar y desde el mapa
+- **Montelimar**: los lotes que cosecha Montelimar (fuera del plan de CASUR) también se marcan **«Lote cosechado»**, con fecha, área y toneladas, comparadas con las del aforo. En Cosecha › Montelimar, el coordinador o el administrador toca el lote y se abre su hoja.
+- **Desde el mapa**: en la tarjeta del lote, el coordinador o el administrador tiene el botón **«Lote cosechado»** (plan de CASUR o Montelimar).
+- Un lote marcado cosechado en la app **deja de salir vencido** en el mapa y se ve como cosechado. Si los datos de la zafra ya traen su corte, mandan esos.
+
 ## V171226B · 17-dic-2026 · Actualización automática
 - La app busca la versión nueva **cada vez que vuelven a ella** (no solo al abrirla, ni cada 5 minutos).
 - La versión que ya bajó **se aplica sola** cuando el teléfono está libre: al volver a la app sin haber tocado nada todavía, o tras un minuto sin tocarla. Vuelve a la misma pestaña y al mismo lote.
