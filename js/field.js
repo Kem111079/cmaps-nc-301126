@@ -1622,12 +1622,38 @@ function registrarSW() {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!habia) return;
     if (Date.now() - _abiertaEn < 20000 && !ocupado() && recargaSegura()) return;
-    avisoActualizacion();
+    actualizacionLista();
   });
+  // Cada vez que vuelven a la app (no solo al abrirla) se busca la versión nueva; lo que ya bajó se aplica si está libre
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !_swReg || !navigator.onLine || Date.now() - _swRevisado < 300000) return;
+    if (document.visibilityState !== 'visible') return;
+    _visibleEn = Date.now(); if (_actLista) setTimeout(() => intentarActualizar(true), 1500);
+    if (!_swReg || !navigator.onLine || Date.now() - _swRevisado < 30000) return;
     _swRevisado = Date.now(); _swReg.update().catch(() => {});
   });
+  setInterval(() => intentarActualizar(false), 20000);
+}
+/* Versión nueva (o datos nuevos) ya descargada: se aplica sola cuando el teléfono está libre —al volver a la app sin
+   haber tocado nada todavía, o tras un minuto sin tocarla—. Nunca con una evaluación de Calidad abierta, un hallazgo a
+   medio escribir, una medición, una visita grabando la ruta, una hoja o una pregunta abiertas. Mientras tanto queda el
+   aviso «Actualización lista · Aplicar». */
+let _actLista = false, _visibleEn = Date.now(), _ultToque = 0;
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _ultToque = Date.now(); }, {capture: true, passive: true}));
+function libreParaActualizar() {
+  const a = document.activeElement;
+  return document.visibilityState === 'visible' && !$('hoja').classList.contains('abierta') && !(typeof calFormAbierto === 'function' && calFormAbierto())
+    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta')
+    && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function actualizacionLista() {
+  _actLista = true;
+  if (!intentarActualizar(Date.now() - _visibleEn < 20000)) avisoActualizacion();
+}
+function intentarActualizar(recienVuelve) {
+  if (!_actLista || !libreParaActualizar()) return false;
+  const quieto = recienVuelve ? _ultToque < _visibleEn : Date.now() - _ultToque > 60000;
+  if (!quieto || !recargaSegura()) return false;
+  _actLista = false; return true;
 }
 /* Botón manual: busca la versión publicada y la aplica solo cuando ya bajó completa. No toca registros, fotos ni visitas.
    La copia sin internet de la versión actual no se borra antes: si la descarga falla, la app sigue abriendo como estaba. */
@@ -1661,6 +1687,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['La app se actualiza sola', 'Al volver a la app se busca la versión nueva y, si el teléfono está libre, se aplica sola. Nunca en medio de una evaluación, un hallazgo, una medición o una visita: espera a que termine.'],
   ['Calidad: la evaluación ya no se cierra sola', 'La evaluación abierta se queda en pantalla hasta terminarla, salir con «‹» o descartarla: el botón Atrás no la cierra y, si el teléfono recarga la app (por ejemplo al tomar una foto), vuelve a la misma evaluación con todo lo anotado. En el mapa del informe cada muestra muestra su % y se nombran las zonas más afectadas.'],
   ['Cosecha: «Lote cosechado» y plan que inicia el 21 de diciembre', 'El plan de cosecha se actualizó: la zafra empieza el 21 de diciembre. El Coordinador de cosecha tiene en cada lote el botón «Lote cosechado», con el área y las toneladas cosechadas: la app compara el TCH real y las toneladas con lo estimado, y el lote deja de mostrar atraso.'],
   ['Calidad: base de datos y tableros en Excel', 'Nuevo botón «Base de datos y tableros (Excel)»: se eligen las fechas (desde y hasta) y la labor, y sale un solo archivo con el tablero general, un tablero por labor con zona y lote para elegir en una lista, el resumen y todas las mediciones de todos los lotes. En el tablero en línea trae lo de todos los fiscales. Además, «Fiscal de calidad» ya viene con el nombre registrado en el teléfono.'],

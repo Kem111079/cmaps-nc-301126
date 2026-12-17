@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V171226A';
+const APP_VERSION = 'V171226B';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -719,7 +719,7 @@ async function cargarDatos() {
 }
 function datosListos() { // al abrir, los datos nuevos se aplican solos; si el usuario ya está trabajando, se le avisa
   if (typeof recargaSegura === 'function' && typeof ocupado === 'function' && Date.now() - _abiertaEn < 25000 && !ocupado() && recargaSegura()) return;
-  avisoActualizacion();
+  if (typeof actualizacionLista === 'function') actualizacionLista(); else avisoActualizacion();
 }
 /* Un solo aviso para app nueva y datos nuevos: si llegan los dos, no se repite. */
 /* Con una hoja abierta (el formulario de un hallazgo, por ejemplo) el aviso espera a que se cierre: abajo, su botón

@@ -1476,6 +1476,15 @@ async function suite(nav, disp, extra) {
       r.admin = hayBtn && pide && !!(progEstado().lote[La.cod] || {}).fin; r.adminDet = [hayBtn, pide, (progEstado().lote[La.cod] || {}).fin].join(' · ');
       progCambio('lote', {cod: La.cod, fin: null, areaC: null, tonC: null}); cerrarHoja();
       [['casur_coord', co0], ['casur_admin_hasta', ad0], ['casur_panel_clave', cl0]].forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); _progVer++; }
+    // Versión nueva descargada: espera si hay algo abierto; se aplica sola al quedar libre (un minuto sin tocar) o al volver a la app sin tocar nada
+    { const rc0 = window.recargarApp; let n = 0; window.recargarApp = () => { n++; }; sessionStorage.removeItem('casur_recarga');
+      abrirHoja('Prueba', '<p>abierta</p>'); _ultToque = 0; actualizacionLista(); const espera = n === 0 && _actLista;
+      cerrarHoja(); await esp(50); _ultToque = Date.now() - 5000; intentarActualizar(false); const tocando = n === 0;
+      _ultToque = Date.now() - 70000; intentarActualizar(false); const sola = n === 1 && !_actLista;
+      _actLista = true; sessionStorage.removeItem('casur_recarga'); _visibleEn = Date.now() - 1000; _ultToque = Date.now(); intentarActualizar(true); const tocoAlVolver = n === 1;
+      _ultToque = _visibleEn - 1000; intentarActualizar(true); const alVolver = n === 2;
+      window.recargarApp = rc0; _actLista = false; sessionStorage.removeItem('casur_recarga'); document.querySelectorAll('#toasts .toast').forEach(t => t.remove());
+      r.actSola = espera && tocando && sola && tocoAlVolver && alVolver; r.actDet = [espera, tocando, sola, tocoAlVolver, alVolver].join(' · '); }
     progHojaBascula(hoy, '', Lt.cod); await esp(100); document.getElementById('pbTon').value = '30'; document.getElementById('pbOk').click(); await esp(100);
     r.finMueve = progEstado().lote[Lt.cod].fin === hoy && progEstado().lote[Lt.cod].tonC > 0;
     progHojaLote(Lt.cod); await esp(100); document.querySelector('#hojaBody [data-pl=reabrir]').click(); await esp(100); r.reabre = !progEstado().lote[Lt.cod].fin && !progEstado().lote[Lt.cod].tonC; cerrarHoja();
@@ -1524,6 +1533,7 @@ async function suite(nav, disp, extra) {
   ok('Lote cosechado: propone la fecha de su última báscula; una entrega posterior la mueve', p3.btnUlt && p3.finUlt && p3.finMueve);
   ok('Lote cosechado: área y toneladas, comparación con lo estimado, sin desfase y se puede reabrir', p3.cmpVivo && p3.areaMal && p3.sinDesfase && p3.reabre, p3.cosDet);
   ok('Lote cosechado: el administrador principal también lo marca (con la clave del panel guardada)', p3.admin, p3.adminDet);
+  ok('Actualización: espera si hay algo abierto y se aplica sola al quedar libre o al volver a la app', p3.actSola, p3.actDet);
   ok('Hoja del lote: no se redibuja sin cambios y conserva lo elegido', p3.sinRepintar && p3.conserva && p3.moverPide, [p3.sinRepintar, p3.conserva, p3.moverPide].join());
   ok('Importar: propone terminar los lotes que el frente ya dejó', p3.dejados, p3.cods.join(','));
   ok('Errores en campo: se anotan, se mandan con el aviso y sin la v9 no insiste', p3.errAnota && p3.errEnvia && p3.errSinV9 && p3.errPanel);

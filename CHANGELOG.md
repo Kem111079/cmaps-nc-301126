@@ -1,5 +1,10 @@
 # Cambios
 
+## V171226B · 17-dic-2026 · Actualización automática
+- La app busca la versión nueva **cada vez que vuelven a ella** (no solo al abrirla, ni cada 5 minutos).
+- La versión que ya bajó **se aplica sola** cuando el teléfono está libre: al volver a la app sin haber tocado nada todavía, o tras un minuto sin tocarla. Vuelve a la misma pestaña y al mismo lote.
+- Nunca se aplica con una evaluación de Calidad abierta, un hallazgo a medio escribir, una medición, una visita grabando la ruta, una hoja o una pregunta abiertas: espera a que terminen. Mientras tanto queda el aviso «Actualización lista · Aplicar».
+
 ## V171226A · 17-dic-2026 · Calidad: la evaluación no se cierra sola y mapa de despoblación con %
 - **La evaluación abierta se queda en pantalla** hasta terminarla, salir con «‹» (queda en Pendientes) o descartarla:
   - el botón **Atrás** del teléfono y el **gesto del borde** ya no la cierran (se avisa cómo salir);
