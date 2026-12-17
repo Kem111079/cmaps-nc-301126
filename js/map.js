@@ -468,13 +468,14 @@ const quienCosecha = l => !cosechaOk() ? '' : l.cos && l.cos.frente ? ' · ' + n
 function cosechaLoteHtml(l) {
   if (!cosechaOk()) return '';
   const p = l.cos;
-  if (!p) return l.montelimar ? `<div class="nota est-medio cos-monte">${ico('truck')} <b>La cosecha Montelimar, no CASUR.</b> Este lote no está en el plan de cosecha de CASUR; conserva su fecha programada${l.fProg ? ' (' + fechaCorta(l.fProg) + ')' : ''}.</div>` : '';
+  const btn = coordOk() && (p || l.montelimar) ? `<div class="acciones"><button type="button" class="btn ${l.cosechado ? 'sec' : 'pri'}" data-cosh="${esc(l.cod)}">${ico('check')} ${l.cosApp ? 'Lote cosechado: ver o corregir' : l.cosechado ? 'Cosecha del lote' : 'Lote cosechado'}</button></div>` : '';
+  if (!p) return l.montelimar ? `<div class="nota est-medio cos-monte">${ico('truck')} <b>La cosecha Montelimar, no CASUR.</b> Este lote no está en el plan de cosecha de CASUR; conserva su fecha programada${l.fProg ? ' (' + fechaCorta(l.fProg) + ')' : ''}.</div>${btn}` : '';
   const f = COSECHA && COSECHA.frentes ? COSECHA.frentes[p.frente] : null;
   return `<h4>${ico('truck')} Plan de cosecha ${esc(COSECHA.zafra || '26/27')}</h4><div class="kvs">
     ${kv('Frente', p.frente ? `${nomFrente(p.frente)}${p.cap ? ' · ' + nf0.format(p.cap) + ' t/día' : ''}` : '')}${kv('Fecha media de corte', p.fecha ? fechaCorta(p.fecha) : '')}
     ${kv('Semana de zafra', p.sem ? 'Semana ' + p.sem + (p.sec ? ' · secuencia ' + p.sec : '') : '')}${kv('Corte', [p.tipo, p.cond].filter(Boolean).join(' · '))}
     ${kv('Edad al corte', p.edad ? nf.format(p.edad) + ' meses' : '')}${kv('Plan: TCH y toneladas', p.tch ? `${nfTch.format(p.tch)} t/ha · ${nfT.format(p.ton || 0)} t` : '')}
-    ${typeof progLoteHtml === 'function' ? progLoteHtml(l) : ''}${kv('Zona de cosecha', p.zonaCos)}${kv('Renovación', p.renov ? 'Sí, se renueva tras el corte' : '')}${f ? kv('Total del frente', `${nf0.format(f.n)} lotes · ${nfT.format(f.ton)} t`) : ''}</div>`;
+    ${typeof progLoteHtml === 'function' ? progLoteHtml(l) : ''}${kv('Zona de cosecha', p.zonaCos)}${kv('Renovación', p.renov ? 'Sí, se renueva tras el corte' : '')}${f ? kv('Total del frente', `${nf0.format(f.n)} lotes · ${nfT.format(f.ton)} t`) : ''}</div>${btn}`;
 }
 /* Datos propios de Caña Intercambio (atributos del KMZ de la finca). */
 function interLoteHtml(l) {

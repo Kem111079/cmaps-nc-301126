@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V171226B';
+const APP_VERSION = 'V171226C';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -882,7 +882,7 @@ function construirLotes(geo, metricas, cortes, renov, cosecha = null, inter = nu
     if (b) l.bbox = l.bbox ? [Math.min(l.bbox[0], b[0]), Math.min(l.bbox[1], b[1]), Math.max(l.bbox[2], b[2]), Math.max(l.bbox[3], b[3])] : b.slice();
   });
   Object.keys(M).forEach(cod => { if (!LOTES[cod] && permitido(M[cod])) nuevo(cod, M[cod]); });
-  aplicarEscenario(false); calcularSemanas(); calcularRenovacion();
+  aplicarEscenario(false); if (typeof progAplicarCosechados === 'function') progAplicarCosechados(false); calcularSemanas(); calcularRenovacion(); // lo marcado «Lote cosechado» en la app
   Object.values(LOTES).forEach(l => {
     l.area = l.areaAforo !== null && l.areaAforo > 0 ? l.areaAforo : l.areaShape;
     l.principal = l.feats.slice().sort((a, b) => (b.properties.Area_Ha || 0) - (a.properties.Area_Ha || 0))[0] || null;
@@ -989,7 +989,7 @@ const rotulo = v => ROTULOS[v] ?? v;
 /* Semáforo agronómico. Mismos umbrales de versiones anteriores; se agregan estados informativos. */
 function estadoLote(l) {
   if (!l) return {cls: 'neutro', txt: 'Sin dato'};
-  if (l.cosechado) return {cls: 'info', txt: 'Cosechado ' + (l.zafra || ''), det: 'Corte ' + fechaCorta(l.fCorte)};
+  if (l.cosechado) return {cls: 'info', txt: 'Cosechado ' + (l.cosApp ? (COSECHA && COSECHA.zafra) || '' : l.zafra || ''), det: 'Corte ' + fechaCorta(l.fCorte) + (l.cosApp ? ' · anotado en la app' : '')};
   if (l.conAforo && l.clas && !esMolienda(l)) return {cls: 'neutro', txt: rotulo(l.clas), det: 'Fuera del área de molienda'};
   const edad = edadMeses(l);
   if (l.tchAnt === null && edad === null) return l.ultHist

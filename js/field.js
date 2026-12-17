@@ -1687,6 +1687,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Lote cosechado: Montelimar y desde el mapa', 'El coordinador y el administrador marcan «Lote cosechado» también en los lotes de Montelimar (Cosecha › Montelimar) y desde la tarjeta del lote en el mapa. El lote marcado deja de salir vencido.'],
   ['La app se actualiza sola', 'Al volver a la app se busca la versión nueva y, si el teléfono está libre, se aplica sola. Nunca en medio de una evaluación, un hallazgo, una medición o una visita: espera a que termine.'],
   ['Calidad: la evaluación ya no se cierra sola', 'La evaluación abierta se queda en pantalla hasta terminarla, salir con «‹» o descartarla: el botón Atrás no la cierra y, si el teléfono recarga la app (por ejemplo al tomar una foto), vuelve a la misma evaluación con todo lo anotado. En el mapa del informe cada muestra muestra su % y se nombran las zonas más afectadas.'],
   ['Cosecha: «Lote cosechado» y plan que inicia el 21 de diciembre', 'El plan de cosecha se actualizó: la zafra empieza el 21 de diciembre. El Coordinador de cosecha tiene en cada lote el botón «Lote cosechado», con el área y las toneladas cosechadas: la app compara el TCH real y las toneladas con lo estimado, y el lote deja de mostrar atraso.'],
