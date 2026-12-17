@@ -688,7 +688,10 @@ async function suite(nav, disp, extra) {
     __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); __escribir('#tabCalidad input[data-rap="mue"]', '5');
     await __esp(500); r.pend = (b1.rapPend || {}).mue === '5' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b1.id].rapPend.mue === '5';
     r.gps = b1.est.mue.length === 2 && b1.est.mue.every(x => x.lat && x.ge === 'dentro');
-    $('calAtras').click(); await __esp(100);
+    // Atrás del teléfono (o el gesto del borde) no saca de la evaluación; queda anotada para volver a ella si la app se recarga
+    mostrarTab('calidad'); await __esp(50); atrasUnaCapa(); await __esp(50);
+    r.atras = document.body.dataset.tab === 'calidad' && calFormAbierto() && localStorage.getItem('casur_calidad_abierta') === b1.id;
+    $('calAtras').click(); await __esp(100); r.atrasSale = !localStorage.getItem('casur_calidad_abierta');
     localStorage.setItem('casur_admin_hasta', String(Date.now() + 6e4));
     const cod2 = Object.keys(LOTES).find(k => k !== '1301' && LOTES[k].nPoly && !calGeo(k).ok); r.cod2 = cod2;
     const pr = iniciarEvalCal(cod2, 'cosecha', 'cosecha|manual'); await __si(2); await pr; const b2 = calB;
@@ -699,6 +702,10 @@ async function suite(nav, disp, extra) {
     // La app se cierra y se vuelve a abrir
     _calBors = null; calB = null; _calBorId = null;
     const L = calBorLista(); r.reabre = L.length === 2 && (L.find(x => x.id === b1.id) || {rapPend: {}}).rapPend.mue === '5';
+    // Si la app se recargó con la evaluación abierta en pantalla, vuelve directo a ella (no queda en el mapa)
+    localStorage.setItem('casur_calidad_abierta', b1.id); mostrarTab('mapa'); await calAlAbrir(); await __esp(100);
+    r.vuelve = document.body.dataset.tab === 'calidad' && calFormAbierto() && calB.id === b1.id && b1.est.mue.length === 2 && calB.est.mue.every(x => x.lat && x.lng);
+    calCerrarBor(); calVista = 'lista'; r.vuelveLimpia = !localStorage.getItem('casur_calidad_abierta');
     // Una por lote: empezar otra en 1301 abre la que está en curso
     document.querySelectorAll('.toast').forEach(t => t.remove()); await iniciarEvalCal('1301', 'siembra');
     r.ocupado = !!calB && calB.id === b1.id && /lote 1301 está en curso una evaluación \(.+\): se abrió/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join('|'));
@@ -714,6 +721,8 @@ async function suite(nav, disp, extra) {
     const e = calTodas().find(x => x.id === id1); r.guardada = e ? {n: e.est.mue.length, v3: e.est.mue[2] && e.est.mue[2].v.v, gps: e.est.mue.every(x => x.lat), fis: e.evaluador, bor: calBorLista().length} : null;
     return r; });
   ok('Protección: varias evaluaciones en curso (una por lote) que siguen al cerrar la app, con la muestra escrita sin «Agregar»', pb1.fis && pb1.pend && pb1.gps && pb1.dos && pb1.lista === 2 && pb1.reabre && pb1.ocupado, JSON.stringify(pb1));
+  ok('Calidad: Atrás no saca de la evaluación abierta; con «‹» sí (queda en Pendientes)', pb1.atras && pb1.atrasSale, JSON.stringify([pb1.atras, pb1.atrasSale]));
+  ok('Calidad: si la app se recarga en medio de una evaluación, vuelve a ella con sus muestras y GPS', pb1.vuelve && pb1.vuelveLimpia, JSON.stringify([pb1.vuelve, pb1.vuelveLimpia]));
   ok('Protección: con la memoria llena avisa y la copia de seguridad recupera lo último al abrir', pb1.aviso && pb1.antes === '' && pb1.rec === 2 && pb1.tras === 'Anotado con la memoria llena', JSON.stringify(pb1));
   ok('Protección: al guardar pregunta por la muestra sin agregar y la agrega con su ubicación', pb1.guardada && pb1.guardada.n === 3 && pb1.guardada.v3 === '5' && pb1.guardada.gps && pb1.guardada.fis === 'Fiscal Prueba' && pb1.guardada.bor === 1, JSON.stringify(pb1.guardada));
   ok('Protección: pestaña con evaluaciones en curso sin desborde lateral', await desborde('#tabCalidad') <= 0);
@@ -1101,6 +1110,12 @@ async function suite(nav, disp, extra) {
       && vF.find(v => v.k === 'dos').sec === 'estat' && vF.find(v => v.k === 'prof').sec === 'prof' && vF.find(v => v.k === 'prof').filas.length === 2 && calFilasGeo(fer).length === 5
       && vC[0].k === 'cump' && vC.some(v => v.k === 'perdidas') && !calMapaVars(sin).length && !calFilasGeo(sin).length;
     r.radio = rgRadio(yv) >= 30 && isFinite(rgRadio(yv)) && rgMapaCanvas(sie, yv).radio === rgRadio(yv) && rgMapaCanvas(cos, vC[0]).radio === undefined;
+    // Despoblación: el % de cada muestra se interpola; las de más % quedan en rojo y se nombran como las zonas más afectadas
+    const dsp = Object.assign({}, base, {id: 'pb8-dsp', fmt: 'despob', cab: {largo: '100'}, est: {mue: pts.slice(0, 6).map((g, i) => Object.assign({v: {v: String([2, 30, 4, 22, 1, 3][i])}}, g))}}); dsp.par = calPar('despob');
+    const vD = calMapaVars(dsp).find(v => v.k === 'desp'), eD = vD ? rgEscala(vD) : null, tD = vD ? rgPeores(vD, FICHAS.despob) : '';
+    r.despInt = !!vD && vD.filas.map(f => Math.round(f.val)).join() === '2,30,4,22,1,3' && eD.col(30)[0] > 150 && eD.col(30)[1] < 120 && eD.col(1)[1] > eD.col(1)[0]
+      && /de 1 % a 30 %/.test(tD) && /muestra 2 \(30 %\), muestra 4 \(22 %\)/.test(tD) && rgMapaCanvas(dsp, vD).radio > 0;
+    r.despDet = tD;
     // Texto del PDF: WinAnsi, paréntesis escapados, símbolos sin equivalente cambiados
     r.cad = pdfCad('Ñandú (1) \\ ≥ 5 — ok') === '(\xd1and\xfa \\(1\\) \\\\ >= 5 \x97 ok)' && pdfLineas('una frase bastante larga que no cabe en tan poco ancho', 80, 10).every(x => pdfAncho(x, 10) <= 80) && pdfLineas('a\nb', 500, 10).length === 2;
     // Estructura del PDF: cada referencia de la tabla xref apunta a su objeto y las páginas coinciden
@@ -1216,6 +1231,7 @@ async function suite(nav, disp, extra) {
     return r; });
   ok('Informe técnico: variables del mapa por estación, cada una con su sección; sin GPS no hay mapa', pb8.pts >= 6 && pb8.vars, JSON.stringify(pb8));
   ok('Informe técnico: interpolación con radio de influencia; con menos de 3 estaciones no se interpola', pb8.radio, JSON.stringify(pb8));
+  ok('Despoblación: el mapa interpola el % de cada muestra, rojo donde más falta y nombra las más afectadas', pb8.despInt, pb8.despDet);
   ok('PDF: texto WinAnsi con acentos, paréntesis y símbolos; las líneas caben en su ancho', pb8.cad, JSON.stringify(pb8));
   ok('PDF: estructura válida (xref, páginas, largos) en siembra, cosecha, sin GPS y fertilización', pb8.pdfOk, pb8.pdf);
   ok('PDF: trae encabezado, estaciones con coordenadas, un mapa por variable y número de página', pb8.pdfTxt, JSON.stringify(pb8));
