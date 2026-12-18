@@ -890,6 +890,7 @@ async function calTerminar() {
   }
   if (!await calRapPendientes(b)) return;
   if (b.comp && typeof qcAntesDeGuardar === 'function' && !await qcAntesDeGuardar(b)) return; // trae las últimas muestras del equipo
+  if (b.comp && b.comp.rol !== 'lider') return; // otro tomó la evaluación mientras se preguntaba: ahora entrega (no guarda)
   if (b.comp && b.comp.rol === 'lider' && typeof _qcGuarda !== 'undefined') _qcGuarda = b.id; // desde aquí se guarda lo que ya llegó
   if (b.modo === 'seg') {
     const p0 = calPadre(b); if (!p0) return;
@@ -976,9 +977,10 @@ async function calTerminar() {
   if (antes && cambios.length && !prev) return calSinEspacio('la corrección con su versión anterior');
   const todas = calTodas().filter(x => x.id !== e.id); todas.push(e);
   if (!calGuardarTodas(todas)) { calPapelQuitar(prev); return calSinEspacio(antes ? 'la corrección' : 'la evaluación'); }
-  const comp = !antes && b.comp && b.comp.rol === 'lider' ? b.comp.codigo : '', compN = comp ? b.comp.n || 0 : 0;
+  const comp = !antes && b.comp && b.comp.rol === 'lider' ? b.comp.codigo : '', compN = comp ? b.comp.n || 0 : 0, compQ = comp ? (b.comp.quit || []).slice() : [];
+  if (b.tard && typeof qcTardeHecho === 'function') qcTardeHecho(b.tard); // lo que llegó tarde y se agregó queda atendido
   calTrasGuardar(e, antes ? `Corrección guardada · lote ${e.cod}: ${cambios.length ? `${cambios.length} cambio${cambios.length === 1 ? '' : 's'}` : 'sin cambios'} · ${calResCorto(e)}.` : ''); // primero se cierra la evaluación, así una foto que termine tarde ya no se pega a ella
-  if (comp && typeof qcCerrar === 'function') qcCerrar(comp, e.id, false, compN); // el equipo se cierra: a los demás les llega «guardó la evaluación»
+  if (comp && typeof qcCerrar === 'function') qcCerrar(comp, e.id, false, compN, compQ); // el equipo se cierra: a los demás les llega «guardó la evaluación»
   if (antes && !cambios.length) await calFotosSueltas(antes.fotos);
 }
 /* Muestras rápidas escritas sin tocar «Agregar»: antes de guardar se agregan (dentro del lote) o se avisa que quedan fuera. */

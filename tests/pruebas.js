@@ -1015,6 +1015,7 @@ async function suite(nav, disp, extra) {
       const t1 = calB;
       r.toma = !!t1 && qcLider(t1) && srv.tomo && srv.tomo.p_codigo === 'ZZ2345' && !t1.comp.ext && t1.est.mue.length === 2 && t1.est.mue.some(x => x.sid === 'anaaaaaa0001' && x.rem)
         && t1.est.mue.map((x, i) => calRapN(t1, x, i)).join(',') === 'A1,B1' && t1.paso === 0 && /Ahora usted es el responsable/.test(toastTxt()) && t1.comp.lider.nombre === 'Juan';
+      { const ec = {est: {mue: calClon(t1.est.mue)}}; qcSello(t1, ec); r.conTxt = ec.comp.yo === 'B' && qcConTxt(ec) === ' con Ana López'; r.conDet = qcConTxt(ec); }
       r.tomaDet = [qcLider(t1), JSON.stringify(t1.est.mue.map(x => [x.sid, x.rem])), t1.paso, t1.comp.lider && t1.comp.lider.nombre].join('|');
       calB = null; delete calBorMapa()[t1.id]; calBorEscribir(); document.querySelectorAll('.toast').forEach(t => t.remove());
       // 2. Responsable (Ana): vuelve la señal y Juan ya la tomó → sigue como ayudante; sus muestras siguen llegando
@@ -1023,9 +1024,11 @@ async function suite(nav, disp, extra) {
       __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); await qcCrear(); await __esp(50);
       srv.est.push({sid: 'juanaaaa0001', rv: 1, fila: {v: {v: '5'}, t: 2, o: 1, de: 'B'}, n: ++srv.n, de: 'B', por: 'Juan'}); await qcSinc(b);
       r.lider0 = b.est.mue.length === 2;
+      { const C = b.comp, i = b.est.mue.findIndex(x => x.sid === 'juanaaaa0001'); b.est.mue.splice(i, 1); C.quit = ['juanaaaa0001']; C.quitN = {juanaaaa0001: 'B1'}; } // la excluyó sin señal
       Object.assign(srv, {lider: false, liderNom: 'Juan', cab: {largo: '50', area: '2'}, cabRev: 3}); srv.miembros.forEach(m => { m.lider = m.letra === 'B'; });
       __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await qcSinc(b);
-      r.ayuda = qcAyuda(b) && b.est.mue.length === 2 && b.est.mue.every(x => !x.rem) && (b.comp.ext || []).length === 1 && b.comp.lider.nombre === 'Juan' && b.cab.largo === '50'
+      r.sinExcluir = /Usted había excluido B1 sin señal: no se excluyó, avísele a Juan/.test(toastTxt()) && !b.comp.quit.length;
+      r.ayuda = qcAyuda(b) && b.est.mue.length === 2 && b.est.mue.every(x => !x.rem) && b.comp.lider.nombre === 'Juan' && b.cab.largo === '50'
         && /Juan tomó la evaluación del lote 1301: ahora usted le ayuda/.test(toastTxt()) && srv.ult.p_est.some(x => x.fila && x.fila.v.v === '4');
       r.ayudaDet = [qcAyuda(b), b.est.mue.length, (b.comp.ext || []).length, b.cab.largo, toastTxt().slice(0, 120)].join('|');
       // Al guardar (ya no es responsable) no guarda: «Entregar mis muestras»
@@ -1061,12 +1064,15 @@ async function suite(nav, disp, extra) {
       calIrPaso(calPasos(c).length - 1); const pr = terminarEvalCal(); await sis(); await pr; await __esp(150);
       const e2 = calTodas().find(x => x.id === e.id);
       r.guarda = !!e2 && e2.est.mue.length === 4 && qcPartTxt(e2) === 'Ana (A) 1 · Juan (B) 3' && !('tard' in e2) && (e2.correcciones || []).length === 1 && !qcTardePend().length;
+      { const x = qcTardeLeer()[0] || {}; r.hecho = (x.no || {}).juanaaaa0015 === 1 && (x.no || {}).juanaaaa0013 === 2 && x.av === 0;
+        const t = calTodas(), j = t.findIndex(y => y.id === e.id), e3 = calClon(t[j]); e3.est.mue = e3.est.mue.filter(y => y.sid !== 'juanaaaa0015'); t[j] = e3; calGuardarTodas(t);
+        r.noVuelve = !qcTardePend().length; }
       r.guardaDet = e2 ? [e2.est.mue.length, qcPartTxt(e2), (e2.correcciones || []).length, qcTardePend().length, calB && calB.id].join('|') : 'sin';
       // Otra que llega después: «No agregarlas» la deja fuera y no vuelve a avisar
       srv.est.push(fl('juanaaaa0017', '3', 7)); await qcTardeRevisar(true); calVista = 'lista'; renderCalidad(); await __esp(50);
-      const no = document.querySelector('.q-tarde [data-qct="no"]'); r.hayOtra = !!no && /Llegó 1 muestra después de guardar/.test(document.querySelector('.q-tarde').textContent);
+      const no = document.querySelector('.q-tarde [data-qct="no"]'); r.hayOtra = !!no && /Llegó 1 muestra después de guardar/.test(document.querySelector('.q-tarde').textContent) && /Llegó 1 muestra de Juan/.test(toastTxt());
       if (no) { no.click(); await __si(1); await __esp(150); }
-      r.noAgrega = !document.querySelector('.q-tarde') && !qcTardePend().length && calTodas().find(x => x.id === e.id).est.mue.length === 4;
+      r.noAgrega = !document.querySelector('.q-tarde') && !qcTardePend().length && calTodas().find(x => x.id === e.id).est.mue.length === 3;
       // A los 3 días se deja de revisar
       const a = qcTardeLeer(); a[0].t = Date.now() - 4 * 864e5; qcTardeEscribir(a); await qcTardeRevisar(true); r.vence = !qcTardeLeer().length;
     } catch (x) { r.err = String(x && x.stack || x).slice(0, 400); }
@@ -1080,9 +1086,9 @@ async function suite(nav, disp, extra) {
     return r;
   });
   await gpsCal(false); await espera(200);
-  ok('Tomar la evaluación: solo si el responsable no se conecta hace 2 h; pregunta, y el ayudante pasa a responsable con todas las muestras', pe3.noOfrece && pe3.ofrece && pe3.pregunta && pe3.activo && pe3.toma && !pe3.err, JSON.stringify(pe3));
-  ok('Tomar la evaluación: el responsable anterior sigue como ayudante (sus muestras siguen llegando) y, si guardó sin señal, se le avisa', pe3.lider0 && pe3.ayuda && pe3.boton && pe3.doble, JSON.stringify(pe3));
-  ok('Muestras que llegaron tarde: aviso una vez, «Revisar y agregar» abre la corrección con ellas marcadas y al guardar desaparece', pe3.pide && pe3.aviso && pe3.unaVez && pe3.corr && pe3.notaOk && pe3.guarda, JSON.stringify(pe3));
+  ok('Tomar la evaluación: solo si el responsable no se conecta hace 2 h; pregunta, y el ayudante pasa a responsable con todas las muestras', pe3.noOfrece && pe3.ofrece && pe3.pregunta && pe3.activo && pe3.toma && pe3.conTxt && !pe3.err, JSON.stringify(pe3));
+  ok('Tomar la evaluación: el responsable anterior sigue como ayudante (sus muestras siguen llegando) y, si guardó sin señal, se le avisa', pe3.lider0 && pe3.ayuda && pe3.sinExcluir && pe3.boton && pe3.doble, JSON.stringify(pe3));
+  ok('Muestras que llegaron tarde: aviso una vez, «Revisar y agregar» abre la corrección con ellas marcadas y al guardar desaparece', pe3.pide && pe3.aviso && pe3.unaVez && pe3.corr && pe3.notaOk && pe3.guarda && pe3.hecho && pe3.noVuelve, JSON.stringify(pe3));
   ok('Muestras que llegaron tarde: «No agregarlas» las deja fuera y a los 3 días se deja de revisar', pe3.hayOtra && pe3.noAgrega && pe3.vence, JSON.stringify(pe3));
   // Mapas sin señal: la finca se guarda en su caché (sin volver a bajar lo que ya está); Ajustes la lista; la tarjeta la ofrece; sin señal el aviso la nombra.
   const mf = await p.evaluate(async () => {
