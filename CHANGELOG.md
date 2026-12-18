@@ -1,5 +1,12 @@
 # Cambios
 
+## V171226D · 17-dic-2026 · Calidad: medir la muestra de despoblación con GPS
+- En **Despoblación**, botón **«Medir la muestra N con GPS»**: el fiscal se para al inicio del surco, la app fija el punto y le dice cuánto le falta mientras camina contando los vacíos. Al llegar a los **100 m** (o los metros que se elijan) avisa con **sonido, vibración y destello**.
+- **Largo de cada muestra** en los datos de la evaluación: 100 m por defecto, o 50 m u otro valor.
+- Si el surco se acaba antes, **«Llegué aquí»** guarda la muestra con los metros reales; el % de despoblación se calcula sobre los metros medidos de verdad.
+- Las muestras medidas con GPS llevan un punto en la lista, se ven como una línea en el mapa del informe y en el KML. Se puede seguir anotando con cinta como antes.
+- La distancia es en línea recta y el GPS del teléfono tiene un margen de 3 a 10 m (más bajo caña alta o árboles).
+
 ## V171226C · 17-dic-2026 · Lote cosechado: Montelimar y desde el mapa
 - **Montelimar**: los lotes que cosecha Montelimar (fuera del plan de CASUR) también se marcan **«Lote cosechado»**, con fecha, área y toneladas, comparadas con las del aforo. En Cosecha › Montelimar, el coordinador o el administrador toca el lote y se abre su hoja.
 - **Desde el mapa**: en la tarjeta del lote, el coordinador o el administrador tiene el botón **«Lote cosechado»** (plan de CASUR o Montelimar).

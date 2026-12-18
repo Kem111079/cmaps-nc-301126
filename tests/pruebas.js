@@ -823,9 +823,9 @@ async function suite(nav, disp, extra) {
     r.pct = b.est.mue.length === 2 && b.est.mue[1].largo === lg && Math.abs(ind.val - 7 / (100 + lg) * 100) < 1e-9 && R.ind.find(x => x.t === 'Espacios vacíos por muestra').u === 'm por muestra';
     r.chipLargo = new RegExp(`2 · ${lg} m`).test(document.querySelector('#tabCalidad .f-raps').textContent);
     // Manual con cinta: toma el largo de «Datos»
-    __gpsEn(30, 5, 1); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); await __esp(40); r.manual = b.est.mue[2].largo === 100 && !b.est.mue[2].med;
+    __gpsEn(30, 5, 1); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); await __esp(40); r.manual = !b.est.mue[2].largo && despLargo(b.est.mue[2], b.cab) === 100 && !b.est.mue[2].med;
     // Corregir el largo de una muestra queda en el registro
-    const ant = calClon(b); ant.est = calClon(b.est); b.est.mue[2].largo = 80; r.dif = calDiferencias(ant, b, FICHAS.despob.secs, false).some(x => /Muestra 3 · Largo/.test(x.q) && x.de === '100' && x.a === '80'); b.est.mue[2].largo = 100;
+    const ant = calClon(b); ant.est = calClon(b.est); b.est.mue[2].largo = 80; r.dif = calDiferencias(ant, b, FICHAS.despob.secs, false).some(x => /Muestra 3 · Largo/.test(x.q) && x.de === '100' && x.a === '80'); delete b.est.mue[2].largo;
     // Midiendo y se recarga: queda guardado el inicio
     document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
     for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 1); await __esp(40); } for (let i = 0; i < 3; i++) { __gpsEn(30, 5, 1); await __esp(30); }
@@ -852,12 +852,26 @@ async function suite(nav, disp, extra) {
     document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
     r.pend = await (async () => { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="0"]'); if (c) c.click(); await pr; return /Está midiendo la muestra 4/.test(t); })();
     r.sigue = !!b.medir; document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __esp(60);
+    // Lo anotado con cinta antes de medir no se mezcla con la muestra medida y vuelve al cancelar
+    b.rapPend = Object.assign(b.rapPend || {}, {mue: '4'}); calGuardarBor(); pintarFormCal();
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    const sinPend = !(b.rapPend || {}).mue && b.medir && b.medir.pend0 === '4';
+    document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __esp(60);
+    r.pend0 = sinPend && !b.medir && (b.rapPend || {}).mue === '4'; delete b.rapPend.mue;
+    // Al terminar en la orilla (fuera del lote), una muestra que ya llegó con sus vacíos escritos sí se agrega
+    const n0 = b.est.mue.length, fin = {lat: ini.lat + 0.0009, lng: ini.lng, acc: 4};
+    b.medir = {sk: 'mue', largo: 100, est: 'llego', ini: Object.assign({}, ini), fin, d: 100}; b.rapPend.mue = '2';
+    alPosicion({coords: {latitude: 11.479563, longitude: -85.841067, accuracy: 5, speed: 0, heading: null}, timestamp: Date.now()}); await __esp(40); r.fuera = calBloq(b);
+    { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="1"]'); if (c) c.click(); const ok = await pr;
+      const f = b.est.mue[n0] || {}; r.orilla = ok && /Agregar la muestra/.test(t) && b.est.mue.length === n0 + 1 && f.v.v === '2' && !!f.med && !b.medir; }
+    if (b.est.mue.length > n0) b.est.mue.splice(n0, 1);
     // La evaluación guardada no lleva el estado del medidor
     const e = calClon(b); r.vieja = (() => { const v = {fmt: 'despob', fecha: e.fecha, cab: {area: '1', largo: '100'}, est: {mue: [{v: {v: '3'}}, {v: {v: '5'}}]}}; const x = fichaRes(v).ind[0].val; return Math.abs(x - 4) < 1e-9; })();
     calB = null; delete calBorMapa()[b.id]; calBorEscribir(); calVista = 'lista'; renderCalidad(); return r;
   }, pm1.ini);
   await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
   ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
+  ok('Medir con GPS: lo anotado con cinta vuelve al cancelar y la muestra que llegó en la orilla se agrega al terminar', pm2.pend0 && pm2.fuera && pm2.orilla, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
   const pb3 = await p.evaluate(async () => {
     const r = {}; cerrarHoja();

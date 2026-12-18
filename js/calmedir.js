@@ -44,12 +44,14 @@ function medAudio() {
 }
 function medPitido(n = 1, hz = 880) {
   if (!S.medSonido) return;
-  try { const ac = MED.ac; if (!ac) return; if (ac.state === 'suspended') ac.resume().catch(() => {});
+  try { if (!MED.ac) medAudio(); const ac = MED.ac; if (!ac) return; if (ac.state === 'suspended') ac.resume().catch(() => {});
     for (let i = 0; i < n; i++) { const t0 = ac.currentTime + i * 0.28, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz;
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
       o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.22); }
   } catch (_) {}
 }
+/* Tras una recarga el navegador no deja sonar hasta que se toque la pantalla: se ofrece un botón. */
+const medSinSonido = () => !!S.medSonido && (!MED.ac || MED.ac.state !== 'running');
 function medVibrar(p) { if (S.vibrar && navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} } }
 function medDestello() { document.body.classList.add('med-llego'); clearTimeout(MED.flash); MED.flash = setTimeout(() => document.body.classList.remove('med-llego'), 2600); }
 
@@ -59,7 +61,8 @@ function medAbrir(sk) {
   if (calBloq(b)) { toast('La medición empieza dentro del lote: así la muestra queda en él.', {tipo: 'mal'}); return; }
   if ((b.est[sk] || []).length >= (sec.max || 40)) { toast(`Ya tiene ${sec.max || 40} ${calVarios(sec.uno)}.`); return; }
   medAudio(); delete b.eRap;
-  b.medir = {sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()};
+  const pend0 = (b.rapPend || {})[sk]; if (b.rapPend) delete b.rapPend[sk]; // lo anotado con cinta no se mezcla con la muestra medida
+  b.medir = {sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()}; if (pend0) b.medir.pend0 = pend0;
   MED.lect = []; MED.dS = null; MED.okN = 0;
   if (typeof GPS !== 'undefined' && GPS.watch === null && typeof iniciarGps === 'function') iniciarGps(false);
   calGuardarBor(); pintarFormCal(); medEncender(); medLeer();
@@ -95,7 +98,7 @@ function medTick() {
 function medLeer() {
   const b = calB, m = b && b.medir; if (!m) return;
   if (m.est === 'fijando') {
-    const t0 = m.t0 || 0, xs = MED.lect.filter(x => x.reloj >= t0 && Date.now() - x.reloj < 6000 && x.acc <= MED_ACC_INI).slice(-4);
+    const t0 = m.t0 || 0, xs = MED.lect.filter(x => x.reloj >= t0 && Date.now() - x.reloj < 12000 && x.acc <= MED_ACC_INI).slice(-4);
     if (xs.length >= 3) { const p = medProm(xs); if (xs.every(x => medDist(p, x) <= MED_DISP)) return medEmpezar(b, p); }
   } else if (m.est === 'midiendo' && m.ini) {
     const p = medPos();
@@ -118,6 +121,7 @@ async function medClic(t) {
   const b = calB, m = b && b.medir, q = t.dataset.medacc;
   medAudio();
   if (q === 'abrir') return medAbrir(t.dataset.sec);
+  if (q === 'sonido') { medAudio(); setTimeout(() => { medPitido(1, 660); medPintar(); }, 150); return; }
   if (!m) return;
   if (q === 'igual') { // señal regular: fija el inicio con lo que hay
     const xs = MED.lect.filter(x => x.reloj >= (m.t0 || 0) && Date.now() - x.reloj < 8000 && x.acc <= MED_ACC_IGUAL).slice(-4);
@@ -139,13 +143,13 @@ async function medClic(t) {
   if (q === 'reset') {
     if (m.est !== 'fijando' && !await preguntar('¿Empezar de nuevo?', 'Se borra el inicio marcado. Párese otra vez al inicio del surco.', 'Empezar de nuevo', 'Cancelar')) return;
     if (calB !== b || b.medir !== m) return;
-    b.medir = {sk: m.sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()}; MED.lect = []; MED.dS = null; MED.okN = 0;
+    b.medir = Object.assign({sk: m.sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()}, m.pend0 ? {pend0: m.pend0} : {}); MED.lect = []; MED.dS = null; MED.okN = 0;
     calGuardarBor(); pintarFormCal(); return;
   }
   if (q === 'cancelar') {
     if (m.est !== 'fijando' && !await preguntar('¿Cancelar la medición?', m.est === 'llego' ? 'La muestra medida no se agrega.' : 'Se pierde lo medido de esta muestra.', 'Cancelar la medición', 'Seguir midiendo')) return;
     if (calB !== b || b.medir !== m) return;
-    if (b.rapPend) delete b.rapPend[m.sk];
+    if (m.pend0) (b.rapPend || (b.rapPend = {}))[m.sk] = m.pend0; else if (b.rapPend) delete b.rapPend[m.sk];
     medTerminar(b); calGuardarBor(); pintarFormCal();
   }
 }
@@ -171,7 +175,7 @@ function medVista(b, m) {
   const n = (b.est[m.sk] || []).length + 1, e = medFixEdad(), apagado = typeof GPS !== 'undefined' && GPS.watch === null;
   if (m.est === 'fijando') {
     const t = Math.round((Date.now() - (m.t0 || Date.now())) / 1000), f = typeof GPS !== 'undefined' ? GPS.fix : null;
-    const igual = t >= MED_IGUAL_S && f && e <= 8 && f.acc > MED_ACC_INI && f.acc <= MED_ACC_IGUAL;
+    const igual = t >= MED_IGUAL_S && f && e <= 8 && f.acc <= MED_ACC_IGUAL;
     return {n, num: 'Fijando el inicio…', sub: apagado ? 'Active el GPS para medir.' : !f || e > 8 ? 'Esperando la señal del GPS: a cielo abierto llega en unos segundos.' : f.acc > MED_ACC_IGUAL ? `El GPS todavía es impreciso (±${f.acc} m): espere a cielo abierto.` : 'Quédese quieto en el inicio del surco unos segundos.',
       igual: igual ? f.acc : 0, pct: 0, aviso: ''};
   }
@@ -187,10 +191,12 @@ function medHtml(b, sec, m) {
     <div class="med-top"><b>${esc(sec.uno)} ${v.n} · ${medM(m.largo)} m</b><span class="q-gps est-${cls}" data-med="gps"><i></i>${esc(gps)}</span></div>
     <div class="med-num" data-med="num" aria-live="polite">${esc(v.num)}</div>
     <p class="med-sub" data-med="sub">${esc(v.sub)}</p>
-    ${fij ? `${apagado ? '<button type="button" class="btn sec ancho" data-gpson="1">Activar GPS</button>' : ''}<button type="button" class="btn sec ancho" data-medacc="igual" data-med="igual"${v.igual ? '' : ' hidden'}>Marcar el inicio igual${v.igual ? ` (±${v.igual} m)` : ''}</button>
+    ${apagado ? '<button type="button" class="btn sec ancho" data-gpson="1">Activar GPS</button>' : ''}
+    ${fij ? `<button type="button" class="btn sec ancho" data-medacc="igual" data-med="igual"${v.igual ? '' : ' hidden'}>Marcar el inicio igual${v.igual ? ` (±${v.igual} m)` : ''}</button>
       <p class="nota">Párese en el inicio del surco (la cabecera). Cuando el inicio quede fijado, camine por el surco contando los vacíos.</p>`
     : `<div class="med-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v.pct)}"><i data-med="barra" style="width:${v.pct.toFixed(1)}%"></i></div>
       <p class="med-aviso est-medio" data-med="aviso"${v.aviso ? '' : ' hidden'}>${esc(v.aviso)}</p>
+      <button type="button" class="btn sec ancho" data-medacc="sonido" data-med="son"${medSinSonido() ? '' : ' hidden'}>${ico('megafono')} Activar el sonido del aviso</button>
       <p class="nota">${ico('walk')} Camine por el surco <b>contando los vacíos</b>. Mantenga la pantalla encendida: al faltar 10 m y al llegar le avisa con sonido${navigator.vibrate ? ' y vibración' : ' y la pantalla en verde'}.</p>
       <button type="button" class="btn grande ancho med-ok" data-medacc="llegue">${ico('flag')} Llegué aquí</button>`}
     <div class="acciones med-acc"><button type="button" class="btn ter" data-medacc="reset">${ico('rotate')} Empezar de nuevo</button><button type="button" class="btn ter" data-medacc="cancelar">${ico('x')} Cancelar</button></div>
@@ -210,6 +216,7 @@ function medPintar() {
   const g = el.querySelector('[data-med="gps"]'); if (g && g.dataset.k !== cls + gps) { g.dataset.k = cls + gps; g.className = 'q-gps est-' + cls; g.innerHTML = '<i></i>' + esc(gps); }
   const br = el.querySelector('[data-med="barra"]'); if (br) { br.style.width = v.pct.toFixed(1) + '%'; br.parentNode.setAttribute('aria-valuenow', Math.round(v.pct)); }
   const av = put('aviso', v.aviso); if (av) av.hidden = !v.aviso;
+  const so = el.querySelector('[data-med="son"]'); if (so) so.hidden = !medSinSonido();
   const ig = el.querySelector('[data-med="igual"]'); if (ig) { ig.hidden = !v.igual; if (v.igual) ig.textContent = `Marcar el inicio igual (±${v.igual} m)`; }
 }
 
@@ -219,14 +226,16 @@ function medApagar() { MED.on = false; if (typeof soltarPantalla === 'function' 
 setInterval(() => {
   if (!medActivo()) { if (MED.on) medApagar(); return; }
   if (!MED.on) medEncender();
-  const G = typeof GPS !== 'undefined' ? GPS : null;
+  const G = typeof GPS !== 'undefined' ? GPS : null, fij = calB.medir.est === 'fijando';
   // Quieto, algunos teléfonos dejan de mandar lecturas: si la última tiene más de 2,5 s se pide otra.
-  if (G && G.watch !== null && navigator.geolocation && document.visibilityState === 'visible' && (!G.fix || Date.now() - (G.fix.reloj || 0) > 2500) && Date.now() - MED.pide > 3000) {
+  if (G && G.watch !== null && navigator.geolocation && document.visibilityState === 'visible' && (!G.fix || Date.now() - (G.fix.reloj || 0) > (fij ? 1200 : 2500)) && Date.now() - MED.pide > (fij ? 1500 : 3000)) {
     MED.pide = Date.now();
     try { navigator.geolocation.getCurrentPosition(pos => { if (GPS.watch !== null) alPosicion(pos); }, () => {}, {enableHighAccuracy: true, maximumAge: 0, timeout: 8000}); } catch (_) {}
   }
   if (calB.medir.est === 'fijando') medLeer(); else medPintar();
 }, 1000);
+// Cualquier toque con una medición abierta habilita el sonido (tras recargar la app no suena hasta tocar algo).
+document.addEventListener('pointerdown', () => { if (typeof calB !== 'undefined' && calB && calB.medir && (!MED.ac || MED.ac.state !== 'running')) medAudio(); }, {capture: true, passive: true});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !medActivo()) return;
   MED.lect = []; MED.okN = 0; if (calB.medir.est === 'midiendo') MED.volvio = Date.now(); medAudio();

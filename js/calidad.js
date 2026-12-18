@@ -584,7 +584,7 @@ function fSecHtml(sec, b, P) {
         ${pend && bloq && !llego ? `<p class="nota est-medio">${ico('alert')} La ${esc(sec.uno.toLowerCase())} ${rows.length + 1} (${esc(pend)} ${esc(c.u)}) quedó anotada sin agregar: se agrega dentro del lote, con su ubicación.</p>` : ''}`;
     return `<div class="q-sec">${cab}${caja}
       ${rows.length ? `<div class="f-raps">${rows.map((r, i) => { const lg = sec.medir ? despLargo(r, b.cab) : 0, otro = sec.medir && lg !== lgBase;
-        return `<button type="button" data-rapsel="${i}" data-sec="${sec.k}" class="${i === ed ? 'activo' : ''}${r.med ? ' gps' : ''}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}${otro ? ` en ${esc(nf.format(lg))} m` : ''}${r.med ? ', medida con GPS' : ''}. Tocar para corregir o quitar"><small>${i + 1}${otro ? ` · ${esc(nf.format(lg))} m` : ''}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`; }).join('')}</div><p class="pie">${rows.some(r => r.med) ? `${ico('ruler')} = medida con GPS. ` : ''}Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
+        return `<button type="button" data-rapsel="${i}" data-sec="${sec.k}" class="${i === ed ? 'activo' : ''}${r.med ? ' gps' : ''}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}${otro ? ` en ${esc(nf.format(lg))} m` : ''}${r.med ? ', medida con GPS' : ''}. Tocar para corregir o quitar"><small>${i + 1}${otro ? ` · ${esc(nf.format(lg))} m` : ''}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`; }).join('')}</div><p class="pie">${rows.some(r => r.med) ? '<i class="gps-pt"></i> = medida con GPS. ' : ''}Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
   const cur = Math.min(b.cur[sec.k] || 0, max - 1), tot = calTot(sec, b, base), r = rows[cur] || {v: {}}, lk = bloq && !calFilaAbierta(r);
   return `<div class="q-sec">${cab}<div class="f-chips" role="group" aria-label="${esc(sec.t)}">${Array.from({length: tot}, (_, i) => `<button type="button" data-ir="${i}" data-sec="${sec.k}" class="${i === cur ? 'activo' : ''}${filaCon(rows[i]) ? ' con' : ''}" aria-pressed="${i === cur}" aria-label="${esc(sec.uno)} ${i + 1}${filaCon(rows[i]) ? ', con datos' : ''}">${i + 1}</button>`).join('')}${!base && tot < max ? `<button type="button" class="mas" data-ir="${tot}" data-sec="${sec.k}" aria-label="Agregar ${uno}">${ico('plus')}</button>` : ''}</div>
     <div class="f-card${lk ? ' bloq' : ''}" data-sec="${sec.k}"><div class="f-card-t"><b>${esc(sec.uno)} ${cur + 1}</b><span data-gps="${sec.k}">${calGpsTxt(r, lk, bloq)}</span></div>
@@ -981,7 +981,8 @@ async function calRapPendientes(b) {
   for (const [sk, v] of Object.entries(b.rapPend || {})) {
     const sec = calSec(b, sk), txt = String(v || '').trim(); if (!sec || !txt) continue;
     const n = (b.est[sk] || []).length + 1, c = sec.grupos[0].campos[0], uno = sec.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === sk);
-    if (!calBloq(b)) {
+    const ml = sec.medir && typeof medDe === 'function' ? medDe(b, sk) : null; // una muestra medida que ya llegó se agrega aunque esté en la orilla
+    if (!calBloq(b) || (ml && ml.est === 'llego')) {
       if (!await preguntar(`¿Agregar la ${uno} ${n}?`, `Tiene ${txt} ${c.u} anotados en la ${uno} ${n} sin tocar «Agregar».`, 'Agregarla y seguir', 'Revisar')) { calIrPaso(paso); return false; }
       if (!calRapAdd(sk, txt)) { calIrPaso(paso); return false; }
     } else if (!await preguntar(`La ${uno} ${n} no se agregó`, `Tiene ${txt} ${c.u} anotados sin agregar. Fuera del lote no se puede agregar (quedaría sin ubicación): si guarda, esa ${uno} no entra.`, 'Guardar sin ella', 'Revisar')) { calIrPaso(paso); return false; }
@@ -1415,7 +1416,6 @@ function calRapAdd(sk, valor) {
   if (rows.length >= (sec.max || 40)) { toast(`Ya tiene ${sec.max || 40} ${calVarios(sec.uno)}.`); return false; }
   const f = calFix(), fila = {v: {[c.k]: String(v)}, t: Date.now(), sid: calSid()};
   if (med) Object.assign(fila, medFila(b, med)); else if (f) Object.assign(fila, f, {ge: calGeoDe(b).est});
-  if (sec.medir && !fila.largo) fila.largo = despLargo(null, b.cab);
   rows.push(fila);
   if (med) medTerminar(b);
   if (b.rapPend) delete b.rapPend[sk];
@@ -1511,7 +1511,9 @@ function enlazarCal(el) {
       if (con) toast(`${(p.n || '').trim() || 'Producto'} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => { const ps = (Array.isArray(y.cab.prods) ? y.cab.prods : []).slice(); ps.splice(Math.min(i, ps.length), 0, quitado); y.cab.prods = ps; })}); return; }
     if (t.closest('[data-medacc]') && typeof medClic === 'function') return medClic(t.closest('[data-medacc]'));
     if (t.dataset.rapadd) return calRapAdd(t.dataset.rapadd);
-    if (t.dataset.rapsel !== undefined) { const i = Number(t.dataset.rapsel), sk = t.dataset.sec; b.eRap = b.eRap && b.eRap.sk === sk && b.eRap.i === i ? null : {sk, i}; if (!b.eRap) delete b.eRap; calGuardarBor(); pintarFormCal();
+    if (t.dataset.rapsel !== undefined) { const i = Number(t.dataset.rapsel), sk = t.dataset.sec;
+      if (typeof medDe === 'function' && medDe(b, sk)) return toast('Termine o cancele la medición con GPS para corregir otra muestra.');
+      b.eRap = b.eRap && b.eRap.sk === sk && b.eRap.i === i ? null : {sk, i}; if (!b.eRap) delete b.eRap; calGuardarBor(); pintarFormCal();
       const x = el.querySelector(`input[data-rapedit="${sk}"]`); if (x) { x.focus({preventScroll: true}); x.select(); } return; }
     if (t.dataset.rapsave) return calRapGuardar(t.dataset.rapsave);
     if (t.dataset.rapcancel) { delete b.eRap; calGuardarBor(); return pintarFormCal(); }
