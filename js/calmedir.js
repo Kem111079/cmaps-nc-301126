@@ -172,7 +172,7 @@ const medGps = () => {
   return f.acc <= 8 ? ['bien', `GPS ±${f.acc} m`] : f.acc <= MED_ACC_INI ? ['medio', `GPS ±${f.acc} m`] : ['mal', `GPS débil ±${f.acc} m`];
 };
 function medVista(b, m) {
-  const n = (b.est[m.sk] || []).length + 1, e = medFixEdad(), apagado = typeof GPS !== 'undefined' && GPS.watch === null;
+  const n = typeof calRapSig === 'function' ? calRapSig(b, b.est[m.sk] || []) : (b.est[m.sk] || []).length + 1, e = medFixEdad(), apagado = typeof GPS !== 'undefined' && GPS.watch === null;
   if (m.est === 'fijando') {
     const t = Math.round((Date.now() - (m.t0 || Date.now())) / 1000), f = typeof GPS !== 'undefined' ? GPS.fix : null;
     const igual = t >= MED_IGUAL_S && f && e <= 8 && f.acc <= MED_ACC_IGUAL;

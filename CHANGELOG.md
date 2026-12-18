@@ -1,5 +1,14 @@
 # Cambios
 
+## V181226B · 18-dic-2026 · Calidad: despoblación en equipo
+- **Varios fiscales miden la misma despoblación**, cada uno con su teléfono. En el paso «Muestras», **«Trabajar en equipo»** da un código de 6 letras (por ejemplo **K7M-Q2P**) que se comparte por WhatsApp. Hace falta señal solo para pedirlo.
+- Los demás se suman desde la **hoja de Calidad del lote** («Ana tiene una despoblación en equipo · **Sumarme**») o escribiendo el código. Hasta 6 personas y 100 muestras.
+- Cada muestra lleva la **letra del teléfono y su número** (A1, B3…). El responsable ve todas (las de los demás con borde) y el resultado con todas; puede **excluir** una que esté mal. Cada uno corrige o quita solo las suyas.
+- **Sin señal se sigue midiendo**: las muestras se envían solas cuando vuelve la señal.
+- **Solo el responsable guarda**, con sus fotos y su cierre. Antes de guardar avisa si alguien tiene muestras sin enviar. La evaluación recuerda quién midió y cuántas muestras puso cada uno (en la hoja, el PDF y el tablero).
+- El ayudante ve los datos del responsable (solo para ver), el resultado de todos y toca **«Entregar mis muestras»**: su copia pasa a la papelera de Calidad (o queda «por entregar» hasta que haya señal). También puede salir del equipo dejando o quitando sus muestras.
+- **Requiere correr una vez en Supabase el script `docs/supabase_v15_calidad_compartida.sql`.** Sin él, la app funciona igual que antes (el botón de equipo no aparece).
+
 ## V181226A · 18-dic-2026 · Calidad: medir la muestra con GPS, línea de 100 m, PDF de una hoja y pantallas más simples
 - En **Despoblación**, botón **«Medir la muestra N con GPS»**: el fiscal se para al inicio del surco, la app fija el punto y le dice cuánto le falta mientras camina contando los vacíos. Al llegar a los **100 m** (o los metros que se elijan) avisa con **sonido, vibración y destello**.
 - **Largo de cada muestra** en los datos de la evaluación: 100 m por defecto, o 50 m u otro valor.

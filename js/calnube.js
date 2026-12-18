@@ -45,6 +45,7 @@ function qtFila(e) {
   if (e.fmt) { const c = e.cab || {}; f.fmt = t(e.fmt, 24); if (c.nEval) f.nEval = t(c.nEval, 30); if (c.fCorte) f.fCorte = t(c.fCorte, 10); f.parSin = e.parSin !== false; }
   else { f.labor = t(e.labor, 24); f.sub = t(e.sub, 24); }
   if (e.fuera) f.fuera = true;
+  if (e.comp && e.comp.codigo) { f.comp = t(e.comp.codigo, 8); const p = typeof qcPartTxt === 'function' ? qcPartTxt(e) : ''; if (p) f.part = t(p, 240); } // medida en equipo
   const nf = (e.fotos || []).filter(Boolean).length; if (nf) f.nFotos = nf;
   try { const g = typeof calFilasGeo === 'function' ? calFilasGeo(e).length : 0; if (g) f.geo = g; } catch (_) {}
   try { const d = typeof calDesvio === 'function' ? t(calDesvio(e), 220) : ''; if (d) f.desv = d; } catch (_) {}
@@ -133,6 +134,7 @@ function qtCursoFila(b) {
     act: Math.floor((b.mod || b.creado || 0) / 300000)}; // en qué tramo de 5 minutos se tocó por última vez: así se sabe si sigue activa
   if (b.fmt) { f.fmt = t(b.fmt, 24); const n = (b.cab || {}).nEval; if (n) f.nEval = t(n, 30); } else { f.labor = t(b.labor, 24); f.sub = t(b.sub, 24); }
   if (modo === 'seg') { const d = calSegDef(b); f.seg = t(d ? d.t : 'Seguimiento', 60); }
+  if (b.comp && b.comp.codigo) { f.comp = t(b.comp.codigo, 8); f.np = ent((b.comp.miembros || []).length || 1); } // en equipo: cuántas personas
   try { const a = calAvance(b); if (a) { f.h = ent(a[0]); f.de = ent(a[1]); f.u = t(a[2], 20); } } catch (_) {}
   try {
     let r = null;
@@ -153,7 +155,7 @@ async function qtCursoSubir() {
   if (!qtPuedeSubir() || !navigator.onLine || typeof calBorLista !== 'function') return false;
   if (_qtCurAlto && Date.now() - _qtCurAltoT < 30 * 60000) return false; // sin permiso, sin la v14 o tope del día: no insistir
   let lista = [], ant = '';
-  try { lista = calBorLista().filter(b => b && qtIdOk(b.id)).slice(0, 30).map(b => { const fila = qtCursoFila(b); return {id: b.id, h: qtHash(JSON.stringify(fila)), fila, edad: Math.max(0, Math.min(1209600, Math.round((Date.now() - (b.mod || b.creado || Date.now())) / 1000)) || 0)}; }); } catch (_) { return false; } // edad: segundos desde que se tocó por última vez
+  try { lista = calBorLista().filter(b => b && qtIdOk(b.id) && !(b.comp && b.comp.rol === 'ayuda')).slice(0, 30).map(b => { const fila = qtCursoFila(b); return {id: b.id, h: qtHash(JSON.stringify(fila)), fila, edad: Math.max(0, Math.min(1209600, Math.round((Date.now() - (b.mod || b.creado || Date.now())) / 1000)) || 0)}; }); } catch (_) { return false; } // edad: segundos desde que se tocó por última vez
   const hh = lista.length ? qtHash(lista.map(x => x.id + ':' + x.h).sort().join('|')) : '';
   try { ant = localStorage.getItem(QT_CURSO) || ''; } catch (_) {}
   if (hh === ant) return false; // internet ya tiene esto mismo (o nunca hubo nada en curso)
@@ -173,6 +175,7 @@ async function qtCursoSubir() {
 function qtLatido() {
   if (_qtAlto === 'permiso') _qtAltoT = 0; qtSubir(); if (qtVisible()) qtBajar();
   if (_qtCurAlto === 'permiso') _qtCurAltoT = 0; qtCursoSubir();
+  if (typeof qcLatido === 'function') qcLatido(); // evaluaciones en equipo y cierres pendientes (v15)
   if (!qtPuede() && (_qtE || !_qtLimpiado)) { _qtLimpiado = true; qtOlvidar(); } // venció el PIN o ya no tiene el permiso: no queda nada bajado
 }
 window.addEventListener('online', () => { qtProgramar(3000); qtCursoCambio(); if (typeof qtVisible === 'function' && qtVisible() && !navigator.webdriver) setTimeout(() => { if (qtVisible()) qtBajar(); }, 1500); });
