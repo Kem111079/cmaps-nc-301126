@@ -1260,8 +1260,9 @@ async function suite(nav, disp, extra) {
     const pS = valido(await pdfEvalCal('pb8-sie', true)), pC = valido(await pdfEvalCal('pb8-cos', true)), pN = valido(await pdfEvalCal('pb8-sin', true)), pF = valido(await pdfEvalCal('pb8-fer', true));
     r.pdf = [pS, pC, pN, pF].map(x => typeof x === 'string' ? x : x.nP + 'p/' + x.img + 'i').join(',');
     r.pdfOk = [pS, pC, pN, pF].every(x => typeof x === 'object');
-    r.pdfTxt = r.pdfOk && pS.t.includes('(Informe t\xe9cnico de control de calidad)') && pS.t.includes('(Estaci\xf3n 6)') && pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
-      && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img >= 1 + vS.length && /\(P\xe1gina 1 de \d+\)/.test(pS.t)
+    // Informe ejecutivo: una sola hoja con los generales, los resultados y un mapa; sin coordenadas
+    r.pdfTxt = r.pdfOk && [pS, pC, pN, pF].every(x => x.nP === 1 && x.t.includes('(P\xe1gina 1 de 1)')) && pS.t.includes('(Informe ejecutivo de control de calidad)') && !pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
+      && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img === 2 && pS.t.includes('(Resultados de la evaluaci\xf3n)') && pS.t.includes('(Datos generales)')
       && pC.t.includes('(Mapa \xb7 Cumplimiento del punto)') && pN.t.includes('no tienen ubicaci\xf3n GPS') && pN.img === 1;
     // Informe del período (lo filtrado)
     const filAntes = Object.assign({}, calFil); calFil.labor = ''; calFil.dias = 0;
@@ -1311,10 +1312,10 @@ async function suite(nav, disp, extra) {
     const f3 = pts.slice(0, 3).map(q => ({lat: q.lat, lng: q.lng, val: 1}));
     r.dup = Math.abs(rgRadio({filas: f3.flatMap(q => [q, Object.assign({}, q)])}) - rgRadio({filas: f3})) < 1e-9;
     r.palabra = pdfLineas('a ' + 'x'.repeat(100), 100, 10).every(x => pdfAncho(x, 10) <= 100) && pdfLineas('Hacienda SanJerónimoDeLasMontañasAltasDelNorte', 80, 8.5, true).every(x => pdfAncho(x, 8.5, true) <= 80) && pdfAncho('í', 1000) === 278;
-    const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
+    const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', obs: largo + ' fin', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
     calGuardarTodas(calTodas().concat([lar]));
     const pL = valido(await pdfEvalCal('pb8-larga', true)), ys = typeof pL === 'object' ? [...pL.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
-    r.alta = typeof pL === 'object' && ys.length > 100 && ys.every(y => y > 15 && y < 792) && pL.t.includes('( fin)') === false && /fin\)/.test(pL.t) && pL.t.includes('/Title <FEFF');
+    r.alta = typeof pL === 'object' && pL.nP === 1 && ys.length > 20 && ys.every(y => y > 15 && y < 792) && !/fin\)/.test(pL.t) && /\x85\)/.test(pL.t) && pL.t.includes('/Title <FEFF'); // una observación larguísima se corta (…) y la hoja sigue siendo una
     const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
       && /<\/description><styleUrl>/.test(kL);
     // Fotos: van en el PDF de la evaluación (con fecha y ubicación), en el anexo del período y citadas en el Excel
@@ -1324,8 +1325,8 @@ async function suite(nav, disp, extra) {
     calGuardarTodas(calTodas().concat([fot, fotNo]));
     const pFo = valido(await pdfEvalCal('pb8-fot', true)), pFn = valido(await pdfEvalCal('pb8-fotno', true)), pPf = valido(await pdfCalidad(true));
     const xF = JSON.stringify(calInformeEval(fot, {'pb8-foto1': await fotoGet('pb8-foto1')}));
-    r.fotos = typeof pFo === 'object' && pFo.img === pS.img + 1 && pFo.t.includes('(Registro fotogr\xe1fico)') && pFo.t.includes('(Foto 1)') && pFo.t.includes('11.500000, -85.900000')
-      && typeof pFn === 'object' && pFn.img === pS.img && pFn.t.includes('no est\xe1n en este tel\xe9fono')
+    r.fotos = typeof pFo === 'object' && pFo.img === pS.img && pFo.nP === 1 && !pFo.t.includes('(Registro fotogr\xe1fico)') // el informe ejecutivo no lleva las fotos
+      && typeof pFn === 'object' && pFn.img === pS.img
       && typeof pPf === 'object' && pPf.t.includes('(Anexo: registro fotogr\xe1fico)') && pPf.img >= 1
       && xF.includes('Registro fotográfico') && xF.includes(calFotoArchivo(fot, 0).slice(6)) && !JSON.stringify(calInformeEval(sie)).includes('Registro fotográfico');
     await fotoDel('pb8-foto1');
@@ -1367,7 +1368,7 @@ async function suite(nav, disp, extra) {
   ok('Despoblación: el mapa interpola el % de cada muestra, rojo donde más falta y nombra las más afectadas', pb8.despInt, pb8.despDet);
   ok('PDF: texto WinAnsi con acentos, paréntesis y símbolos; las líneas caben en su ancho', pb8.cad, JSON.stringify(pb8));
   ok('PDF: estructura válida (xref, páginas, largos) en siembra, cosecha, sin GPS y fertilización', pb8.pdfOk, pb8.pdf);
-  ok('PDF: trae encabezado, estaciones con coordenadas, un mapa por variable y número de página', pb8.pdfTxt, JSON.stringify(pb8));
+  ok('PDF ejecutivo: una sola hoja con encabezado, datos generales, resultados y el mapa; sin coordenadas', pb8.pdfTxt, JSON.stringify(pb8));
   ok('PDF del período: resúmenes y lista de evaluaciones', pb8.periodo, JSON.stringify(pb8));
   ok('KML: válido, el lote y una marca por estación con su color y coordenadas; KMZ es un ZIP con doc.kml', pb8.kml && pb8.kmlP && pb8.kmz, JSON.stringify(pb8));
   ok('Botones: Informe PDF, Estaciones en el mapa y KMZ (solo con GPS) en el detalle; PDF y KMZ en la lista', pb8.botones && pb8.sinGps && pb8.lista, JSON.stringify(pb8));
@@ -1375,11 +1376,11 @@ async function suite(nav, disp, extra) {
   ok('Estaciones en el mapa: un círculo numerado por estación, en rojo la que no cumple; «Cerrar» las quita', pb8.mapa && pb8.cerrar, JSON.stringify(pb8));
   ok('Mapa: germinación y efectividad de herbicida (seguimientos) por estación; fertilización con el cincel más alejado', pb8.segs && pb8.peor, JSON.stringify(pb8));
   ok('Radio de influencia: dos estaciones con la misma lectura del GPS no lo achican', pb8.dup, JSON.stringify(pb8));
-  ok('PDF: una palabra larga se parte; una fila más alta que la página sigue en la siguiente; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
+  ok('PDF: una palabra larga se parte; una observación larguísima se corta y el informe sigue en una hoja; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
   ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
   ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
   ok('WhatsApp: en Chrome el PDF por la hoja y el Excel a Descargas; en iPhone juntos; «Enviar» si tardó; nunca falla en silencio', pb8.wa1 && pb8.wa2 && pb8.wa3 && pb8.wa4 && pb8.wa5 && pb8.wa6 && pb8.wa7, JSON.stringify(pb8));
-  ok('Fotos: en el PDF de la evaluación con fecha y ubicación, aviso si no están, anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
+  ok('Fotos: fuera del PDF ejecutivo de la evaluación; en el anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
