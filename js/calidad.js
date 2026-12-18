@@ -1678,11 +1678,12 @@ const calDet = (t, sub, html, ic = 'file') => html ? `<details class="aforo-det 
 const calSinH4 = h => String(h || '').replace(/^\s*<h4>[\s\S]*?<\/h4>/, '');
 function calAccionesEnlazar(e) {
   if ($('calVerLote')) $('calVerLote').onclick = () => { cerrarHoja(); mostrarTab('mapa'); seleccionarLote(e.cod, {zoom: true}); };
-  if ($('calXlUna')) $('calXlUna').onclick = () => excelEvalCal(e.id);
+  const soloAdm = f => () => calAdminOk() ? f() : toast('Solo el administrador descarga el Excel y el KMZ.'); // el permiso pudo quitarse con la hoja abierta
+  if ($('calXlUna')) $('calXlUna').onclick = soloAdm(() => excelEvalCal(e.id));
   $('calPdfUna').onclick = () => calConEspera($('calPdfUna'), () => pdfEvalCal(e.id));
   $('calWaUna').onclick = () => calConEspera($('calWaUna'), () => calEnviarWa(e.id));
   if ($('calEstMapa')) $('calEstMapa').onclick = () => verEstacionesCal(e.id);
-  if ($('calKmzUna')) $('calKmzUna').onclick = () => calConEspera($('calKmzUna'), () => kmzEvalCal(e.id));
+  if ($('calKmzUna')) $('calKmzUna').onclick = soloAdm(() => calConEspera($('calKmzUna'), () => kmzEvalCal(e.id)));
   if (e._nube) return;
   $('calCorregir').onclick = () => corregirEvalCal(e.id);
   $('calBorrar').onclick = async () => {
@@ -1694,7 +1695,7 @@ function calAccionesEnlazar(e) {
     if (!ya) { cerrarHoja(); renderCalidad(); return toast('Esta evaluación ya no está en el historial: se eliminó en otra ventana de la app.'); }
     const x = calAPapelera('eval', ya, {cod: ya.cod, txt: `${calNom(ya)} del ${fechaCortaDM(ya.fecha)} · lote ${ya.cod}`});
     if (!x) { // la memoria está llena: no cabe en la papelera
-      if (!await preguntar('No cabe en la papelera', 'El teléfono no tiene espacio para dejar la evaluación en la papelera de Calidad. ¿Eliminarla definitivamente, con sus seguimientos y fotos? Si la necesita, descargue antes su Excel.', 'Eliminar definitivamente', 'Cancelar')) return;
+      if (!await preguntar('No cabe en la papelera', `El teléfono no tiene espacio para dejar la evaluación en la papelera de Calidad. ¿Eliminarla definitivamente, con sus seguimientos y fotos? Si la necesita, ${calAdminOk() ? 'descargue antes su Excel' : 'descargue antes su informe PDF o envíelo por WhatsApp'}.`, 'Eliminar definitivamente', 'Cancelar')) return;
       if (!calGuardarTodas(calTodas().filter(y => y.id !== e.id))) return;
       await calFotosSueltas(ya.fotos); cerrarHoja(); renderCalidad(); calRepintarCapa(); if (typeof selCod !== 'undefined' && selCod) renderCard();
       return toast('Evaluación eliminada definitivamente.', {tipo: 'bien'});

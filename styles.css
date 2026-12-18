@@ -703,11 +703,11 @@ body[data-tab=mapa] .toast{max-width:none}
 @media (max-width:379px){.mas-tabs button{font-size:12px}}
 @media (max-width:999px){.marca{margin-bottom:8px}.marca img{height:34px;padding:3px 6px}.marca b{font-size:calc(17px * var(--esc))}.marca span{font-size:calc(12px * var(--esc))}}
 .aforo-det{border:1px solid var(--linea);border-radius:14px;background:var(--sup);padding:4px 12px 10px;margin-top:12px}
-.aforo-det summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:48px;font-weight:800;font-size:calc(15.5px * var(--esc))}
-.aforo-det summary::-webkit-details-marker{display:none}
-.aforo-det summary .ico{width:20px;height:20px;color:var(--azul)}
-.aforo-det summary small{font-weight:500;color:var(--texto2);font-size:calc(12.5px * var(--esc))}
-.aforo-det summary::after{content:'▾';margin-left:auto;color:var(--texto2)}.aforo-det[open] summary::after{content:'▴'}
+.aforo-det>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:48px;font-weight:800;font-size:calc(15.5px * var(--esc))}
+.aforo-det>summary::-webkit-details-marker{display:none}
+.aforo-det>summary .ico{width:20px;height:20px;color:var(--azul)}
+.aforo-det>summary small{font-weight:500;color:var(--texto2);font-size:calc(12.5px * var(--esc))}
+.aforo-det>summary::after{content:'▾';margin-left:auto;color:var(--texto2)}.aforo-det[open]>summary::after{content:'▴'}
 /* Textos mínimos del Resumen */
 .h-ley{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .h-ley span{display:inline-flex;align-items:center;gap:5px;font-size:calc(12px * var(--esc));font-weight:600;color:var(--texto2)}

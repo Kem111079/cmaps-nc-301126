@@ -21,11 +21,8 @@ function rgLin(r) {
   const m = r && r.med, a = m && m.ini, b = m && m.fin; if (!a || !b) return null;
   const xs = [a.lat, a.lng, b.lat, b.lng].map(rgNum); return xs.every(x => x !== null) ? [[xs[0], xs[1]], [xs[2], xs[3]]] : null;
 }
-/* Puntos cada ~10 m a lo largo de la línea (incluye los extremos): la interpolación usa todo el surco medido, no solo su centro. */
-function rgLinPuntos(lin) {
-  const [[a, b], [c, d]] = lin, mx = 111320 * Math.cos(a * Math.PI / 180), my = 110574, L = Math.hypot((d - b) * mx, (c - a) * my), n = Math.max(1, Math.round(L / 10));
-  return Array.from({length: n + 1}, (_, i) => [a + (c - a) * i / n, b + (d - b) * i / n]);
-}
+/* Distancia² del punto (x, y) al segmento (a, b)–(c, d), en píxeles. */
+function rgSeg2(x, y, a, b, c, d) { const dx = c - a, dy = d - b, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / L)) : 0, px = a + t * dx - x, py = b + t * dy - y; return px * px + py * py; }
 function calMapaVars(e) {
   const out = [], P = e.fmt ? fichaPar(e) : null, c = e.cab || {};
   const de = (k, t, u, sec, f, min, max, extra) => {
@@ -141,7 +138,8 @@ function rgMapaCanvas(e, v, W = 1600, H = 1100) {
   if (polys.length) { camino(); g.fillStyle = '#ffffff'; g.fill('evenodd'); }
   const idw = v && v.filas.length >= 3, esc0 = v ? rgEscala(v) : null;
   if (idw) {
-    const P = v.filas.flatMap(f => (f.lin ? rgLinPuntos(f.lin) : [[f.lat, f.lng]]).map(([a, b]) => [X(b), Y(a), f.val])), cel = 4, R = rgRadio(v) * esc, R2 = R * R; cv.radio = rgRadio(v);
+    // Cada muestra pesa una vez: la de GPS con su distancia a la línea (el surco medido), la puntual con su distancia al punto
+    const P = v.filas.map(f => f.lin ? [X(f.lin[0][1]), Y(f.lin[0][0]), f.val, X(f.lin[1][1]), Y(f.lin[1][0])] : [X(f.lng), Y(f.lat), f.val]), cel = 4, R = rgRadio(v) * esc, R2 = R * R; cv.radio = rgRadio(v);
     // La grilla se calcula en baja resolución y se amplía suavizada: los bordes de color no quedan en escalones
     const gw = Math.ceil(W / cel), gh = Math.ceil(H / cel), red = document.createElement('canvas'); red.width = gw; red.height = gh;
     const gr = red.getContext('2d'), img = gr.createImageData(gw, gh), gris = [223, 228, 232];
@@ -150,7 +148,7 @@ function rgMapaCanvas(e, v, W = 1600, H = 1100) {
     else { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), m = 60; g.beginPath(); g.rect(Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) - Math.min(...xs) + 2 * m, Math.max(...ys) - Math.min(...ys) + 2 * m); g.clip(); }
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
       const qx = (i + .5) * cel, qy = (j + .5) * cel; let sw = 0, sv = 0, exacto = null, cerca = Infinity;
-      for (const [a, b, val] of P) { const d2 = (qx - a) * (qx - a) + (qy - b) * (qy - b); if (d2 < cerca) cerca = d2; if (d2 < 1) { exacto = val; break; } const w = 1 / d2; sw += w; sv += w * val; }
+      for (const [a, b, val, c, e2] of P) { const d2 = c === undefined ? (qx - a) * (qx - a) + (qy - b) * (qy - b) : rgSeg2(qx, qy, a, b, c, e2); if (d2 < cerca) cerca = d2; if (d2 < 1) { exacto = val; break; } const w = 1 / d2; sw += w; sv += w * val; }
       // Lejos de toda estación no se estima: queda en gris
       const c = exacto === null && cerca > R2 ? gris : esc0.col(exacto !== null ? exacto : sv / sw), o = (j * gw + i) * 4;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
@@ -398,30 +396,35 @@ async function pdfEvalCal(id, soloBytes) {
   d.cabe = () => true; // una sola hoja: nada pasa a otra página (los tamaños se calculan para que quepa)
   const logo = await rgLogo(d);
   rgCabeza(d, logo, 'Informe ejecutivo de control de calidad', `${calNom(e)}${F ? ' · formato ' + F.cod : ''} · ${fechaCorta(e.fecha)}`, [`Lote ${e.cod}`, e.hac || '']);
-  const [cc, cf] = rgResCol(R.res), nM = F ? geo.length || Object.values(e.est || {}).reduce((a, r) => a + (r || []).filter(filaCon).length, 0) : (e.puntos || []).length;
+  const [cc, cf] = rgResCol(R.res), nM = F ? Object.values(e.est || {}).reduce((a, r) => a + (r || []).filter(filaCon).length, 0) : (e.puntos || []).length;
   rgCifras(d, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col: cc, fill: cf}, {t: 'CUMPLIMIENTO', v: R.pct === null || R.pct === undefined ? '—' : `${nf0.format(R.pct)} %`, s: F ? 'de los parámetros cumplen' : 'de las mediciones en la meta', col: cc},
-    {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', s: 'cumplen'}, {t: F ? (F.secs.some(x => x.medir) ? 'MUESTRAS' : 'ESTACIONES') : 'PUNTOS', v: String(nM), s: geo.length ? `${geo.length} con ubicación GPS` : 'evaluadas'}]);
+    {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', s: 'cumplen'}, {t: F ? (F.secs.some(x => x.medir) ? 'MUESTRAS' : 'ESTACIONES') : 'PUNTOS', v: String(nM), s: geo.length ? `${geo.length} con ubicación GPS` : 'sin ubicación GPS'}]);
   rgSeccion(d, 'Datos generales');
   rgDatos(d, [['Lote', `${e.cod}${e.hac ? ' · ' + e.hac : ''}`], ['Zona', e.zona || l.zona || ''], ['Fecha', fechaCorta(e.fecha)], ['Variedad', l.variedad || ''],
     [F ? F.resp : 'Contratista, frente o cuadrilla', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || ''], ['Área del lote', l.area ? `${nf.format(calRed(l.area))} ha` : ''], ['Resultados informados a', e.informado || '']]);
   // Resultados: los indicadores frente a su parámetro (máximo 10 renglones; si hay más, una línea los resume)
   let filas = F ? R.ind.filter(x => x.val !== null).map(x => { const st = indEstado(x), [c1, c2] = rgResCol(st); return {mal: st === 'No cumple', f: [{v: x.t}, {v: indVal(x), b: 1, col: st ? c1 : RG.texto}, x.meta || 'informativo', x.n > 1 && !x.txt ? `${x.ok} de ${x.n}` : '', {v: st || '—', b: 1, col: c1, fill: st ? c2 : null}]}; })
     : calPorVariable(e).filter(x => x.n).map(x => { const st = x.ok === x.n ? 'Cumple' : x.ok / x.n >= .75 ? 'Parcial' : 'No cumple', [c1, c2] = rgResCol(st); return {mal: st === 'No cumple', f: [x.v.t, {v: x.val, b: 1, col: c1}, metaTxt(x.v), `${x.ok} de ${x.n}`, {v: st, b: 1, col: c1, fill: c2}]}; });
-  const MAXF = 10, resto = filas.slice(MAXF); filas = filas.slice(0, MAXF);
+  // Notas (abajo): fuera del lote y el próximo seguimiento primero; la observación se corta si es larga
+  const sig = F ? fichaSegs(e).find(x => !x.hecho) : null;
+  const notas = [e.fuera ? 'Hecha fuera del lote (prueba del administrador).' : '', sig ? `Próximo seguimiento: ${sig.s.t}, toca el ${fechaCorta(sig.toca)}.` : '', e.obs ? 'Observaciones: ' + e.obs : ''].filter(Boolean).join(' ');
+  const v = vars[0] || null, bajo = geo.length ? (v ? 8 + 26 + 21 : 8) + 31 : 40, altoFirmas = 50, MAPA_MIN = geo.length ? 150 : 0, FILA = 8.5 * 1.25 + 7;
+  let lsN = notas ? rgCorto(notas, d.ancho, 8.5, false, 3) : [];
+  const altoNotas = () => lsN.length ? lsN.length * 11.2 + 6 : 0;
+  // Cuántas filas de resultados caben dejando lugar al mapa (mínimo 150 pt), las notas y las firmas
+  const libre = () => RG_FIN - d.y - 31 - 29 - 6 - 13 - bajo - MAPA_MIN - altoNotas() - altoFirmas;
+  if (Math.floor(libre() / FILA) < Math.min(filas.length, 4) && lsN.length > 1) lsN = rgCorto(notas, d.ancho, 8.5, false, 1);
+  const MAXF = Math.max(3, Math.min(10, Math.floor(libre() / FILA))), resto = filas.slice(MAXF); filas = filas.slice(0, MAXF);
   rgSeccion(d, 'Resultados de la evaluación', F ? 'cada resultado frente a su parámetro' : `${(e.puntos || []).length} puntos de muestreo`);
   const fs = filas.map(x => x.f.map((c, k) => k ? c : Object.assign({}, typeof c === 'object' ? c : {v: c}, {v: rgCorto(typeof c === 'object' ? c.v : c, d.ancho * .38 - 8, 8.5, false)[0]})));
   if (fs.length) rgTabla(d, [{t: F ? 'Indicador' : 'Variable', w: .38}, {t: 'Resultado', w: .15, al: 'd'}, {t: F ? 'Parámetro' : 'Meta', w: .17}, {t: F ? 'Mediciones dentro' : 'Cumplen', w: .14, al: 'c'}, {t: 'Estado', w: .16, al: 'c'}], fs);
   else d.parrafo('Sin resultados calculados.', {sz: 9, col: RG.gris});
   if (resto.length) { const m = resto.filter(x => x.mal).length; d.y -= 2; d.parrafo(`Y ${resto.length} indicador${resto.length === 1 ? '' : 'es'} más: ${m ? `${m} no cumple${m === 1 ? '' : 'n'}` : 'todos cumplen o son informativos'} (detalle en la app).`, {sz: 8, col: RG.gris}); }
-  // Notas (abajo): fuera del lote, observaciones (2 renglones) y el próximo seguimiento
-  const sig = F ? fichaSegs(e).find(x => !x.hecho) : null;
-  const notas = [e.fuera ? 'Hecha fuera del lote (prueba del administrador).' : '', e.obs ? 'Observaciones: ' + e.obs : '', sig ? `Próximo seguimiento: ${sig.s.t}, toca el ${fechaCorta(sig.toca)}.` : ''].filter(Boolean).join(' ');
-  const lsN = notas ? rgCorto(notas, d.ancho, 8.5, false, 3) : [], altoN = lsN.length ? lsN.length * 11.2 + 6 : 0, altoFirmas = 50;
   // El mapa ocupa lo que queda de la hoja, a todo el ancho
-  const v = vars[0] || null;
+  const altoN = altoNotas();
   if (geo.length) {
     rgSeccion(d, v ? `Mapa · ${v.t}` : 'Mapa de las estaciones', v ? `${v.filas.length} ${F ? (F.secs.some(x => x.medir) ? 'muestras' : 'estaciones') : 'puntos'} con dato y ubicación` : `${geo.length} con ubicación`);
-    const bajo = v ? 26 + 22 : 4, alto = Math.max(110, Math.min(d.ancho * 1100 / 1600, RG_FIN - d.y - bajo - altoN - altoFirmas));
+    const alto = Math.max(60, Math.min(d.ancho * 1100 / 1600, RG_FIN - d.y - (bajo - 31) - altoN - altoFirmas));
     const cv = rgMapaCanvas(e, v, 1600, Math.round(1600 * alto / d.ancho)), im = d.jpeg(rgJpeg(cv), cv.width, cv.height);
     d.imagen(im, d.M, d.y, d.ancho, alto); d.rect(d.M, d.y, d.ancho, alto, {stroke: RG.linea}); d.y += alto + 8;
     if (v) { rgLeyenda(d, v, d.M + 60, d.y, d.ancho - 120); d.y += 26;
@@ -432,7 +435,7 @@ async function pdfEvalCal(id, soloBytes) {
   } else { rgSeccion(d, 'Mapa'); d.parrafo('Las estaciones de esta evaluación no tienen ubicación GPS: no hay mapa.', {sz: 9, col: RG.gris}); }
   if (lsN.length) { d.y += 4; lsN.forEach(t => { d.texto(d.M, d.y + 9, t, {sz: 8.5}); d.y += 11.2; }); }
   // Firmas, al pie de la hoja
-  const fy = Math.max(d.y + 30, RG_FIN - 22), fw = (d.ancho - 60) / 2;
+  const fy = Math.min(Math.max(d.y + 30, RG_FIN - 22), RG_FIN - 22), fw = (d.ancho - 60) / 2; // nunca sobre el pie de la hoja
   [[e.evaluador || '', F ? 'Fiscal de calidad' : 'Evaluador'], [e.contratista || '', F ? F.resp : 'Responsable de la labor']].forEach(([n, t], i) => { const x = d.M + i * (fw + 60);
     d.linea(x, fy, x + fw, fy, {col: RG.texto, lw: .8}); d.texto(x + fw / 2, fy + 11, n, {sz: 9, b: 1, al: 'c'}); d.texto(x + fw / 2, fy + 21, t, {sz: 7.5, col: RG.gris, al: 'c'}); });
   const bytes = d.bytes(); if (soloBytes) return bytes;
@@ -446,8 +449,9 @@ async function pdfCalidad(soloBytes) {
   const n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size;
   const per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`, tipo = calTipoDef(_calFuente ? _calFuente.labor : calFil.labor);
   const d = pdfNuevo(`Informe de calidad · ${per}`); d.pie = rgPie(d) + ` · ${per}`; d.pagina();
+  d.cabe = () => true; // una sola hoja ejecutiva: las tablas se acortan para que quepa
   const logo = await rgLogo(d);
-  rgCabeza(d, logo, 'Informe técnico de control de calidad', `Labores agrícolas · ${per}${tipo ? ' · ' + tipo.t : ''}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
+  rgCabeza(d, logo, 'Informe ejecutivo de control de calidad', `Labores agrícolas · ${per}${tipo ? ' · ' + tipo.t : ''}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
   const [cc, cf] = rgResCol(res), porHacer = calSegsPorHacerDe(es);
   rgCifras(d, [{t: 'CUMPLIMIENTO', v: prom === null ? '—' : `${nf0.format(prom)} %`, s: res || 'sin calificar', col: cc, fill: cf}, {t: 'BUENAS', v: cuenta('Bueno'), s: '≥ 90 %', col: RG.bien}, {t: 'REGULARES', v: cuenta('Regular'), s: '75–89 %', col: RG.medio},
     {t: 'MALAS', v: cuenta('Malo'), s: '< 75 %', col: RG.mal}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, s: 'ya tocan'}]);
@@ -456,45 +460,25 @@ async function pdfCalidad(soloBytes) {
   d.parrafo(`En el período se evaluaron ${n} labor${n === 1 ? '' : 'es'} en ${lotes} lote${lotes === 1 ? '' : 's'}${prom !== null ? `, con un cumplimiento promedio de ${nf0.format(prom)} % (${res})` : ''}. `
     + (malos.length ? `${malos.length} evaluaci${malos.length === 1 ? 'ón quedó' : 'ones quedaron'} en Malo. ` : 'Ninguna evaluación quedó en Malo. ')
     + (peor && gL.length > 1 ? `La labor con menor cumplimiento fue ${peor.nom} (${nf0.format(peor.pct)} %).` : ''), {sz: 9.5});
-  const tablaG = (t, gs, rot) => { rgSeccion(d, t);
-    rgTabla(d, [{t: rot, w: .32}, {t: 'Evaluaciones', w: .12, al: 'c'}, {t: 'Lotes', w: .09, al: 'c'}, {t: 'Cumplimiento', w: .14, al: 'd'}, {t: 'Buenas', w: .11, al: 'c'}, {t: 'Regulares', w: .11, al: 'c'}, {t: 'Malas', w: .11, al: 'c'}],
-      gs.map(g => { const r = calResDe(g.pct), [c1, c2] = rgResCol(r); return [{v: g.nom, b: 1}, g.n, g.lotes, {v: g.pct === null ? '—' : `${nf0.format(g.pct)} %`, b: 1, col: c1, fill: g.pct === null ? null : c2}, g.buenos || '', g.regulares || '', {v: g.malos || '', b: !!g.malos, col: RG.mal}]; })); };
-  tablaG('Resumen por labor', gL, 'Labor');
-  tablaG('Resumen por responsable de la labor', calGrupos(es, calResp), 'Responsable');
-  tablaG('Resumen por finca', calGrupos(es, e => e.hac || 'Sin finca'), 'Finca');
-  // Indicadores clave de las fichas
-  const ind = new Map();
-  es.filter(e => e.fmt && FICHAS[e.fmt]).forEach(e => calIndClave(e).forEach(x => { const k = calClaveLabor(e) + '|' + x.t, g = ind.get(k) || ind.set(k, {lab: calNom(e), t: x.t, u: x.u, metas: new Set(), vals: [], n: 0, ok: 0}).get(k);
-    if (!x.txt && typeof x.val === 'number') g.vals.push(x.val); if (x.meta) g.metas.add(x.meta); if (indConPar(x)) { g.n++; if (x.kpi) g.ok++; } }));
-  if (ind.size) { rgSeccion(d, 'Indicadores clave', 'promedio del período y evaluaciones que cumplen el parámetro');
-    rgTabla(d, [{t: 'Labor', w: .2}, {t: 'Indicador', w: .32}, {t: 'Promedio', w: .14, al: 'd'}, {t: 'Parámetro', w: .16}, {t: 'Cumplen', w: .18, al: 'c'}],
-      [...ind.values()].map(g => { const r = g.n ? calResDe(g.ok / g.n * 100) : '', [c1, c2] = rgResCol(r); return [{v: g.lab, b: 1}, g.t, {v: g.vals.length ? `${nf.format(calRed(fProm(g.vals)))} ${g.u}` : '—', b: 1}, [...g.metas].join(' / ') || 'sin parámetro', {v: g.n ? `${g.ok} de ${g.n}` : 'informativo', b: 1, col: c1, fill: g.n ? c2 : null}]; })); }
+  // Tablas de un renglón por fila, con tope de filas según el espacio; lo que no cabe se resume en una línea
+  const FILA = 8.5 * 1.25 + 7, tabla = (t, nota, cols, filas, tope, resto) => { if (!filas.length) return;
+    const caben = Math.min(tope, Math.floor((RG_FIN - 40 - d.y - 31 - 16 - 8) / FILA)), xs = filas.slice(0, caben); if (caben < 1) return; // sin espacio, la tabla no va
+    rgSeccion(d, t, nota);
+    rgTabla(d, cols, xs.map(f => f.map((c, i) => { const o = c && typeof c === 'object' ? c : {v: c}; return Object.assign({}, o, {v: rgCorto(String(o.v ?? ''), cols[i].w * d.ancho - 8, 8.5, o.b)[0]}); })));
+    if (filas.length > caben) { d.y -= 2; d.parrafo(resto(filas.length - caben), {sz: 8, col: RG.gris}); } };
+  const filaG = g => { const r = calResDe(g.pct), [c1, c2] = rgResCol(r); return [{v: g.nom, b: 1}, g.n, g.lotes, {v: g.pct === null ? '—' : `${nf0.format(g.pct)} %`, b: 1, col: c1, fill: g.pct === null ? null : c2}, g.buenos || '', g.regulares || '', {v: g.malos || '', b: !!g.malos, col: RG.mal}]; };
+  const colsG = rot => [{t: rot, w: .32}, {t: 'Evaluaciones', w: .12, al: 'c'}, {t: 'Lotes', w: .09, al: 'c'}, {t: 'Cumplimiento', w: .14, al: 'd'}, {t: 'Buenas', w: .11, al: 'c'}, {t: 'Regulares', w: .11, al: 'c'}, {t: 'Malas', w: .11, al: 'c'}];
+  tabla('Resumen por labor', '', colsG('Labor'), gL.map(filaG), 8, k => `Y ${k} labor${k === 1 ? '' : 'es'} más.`);
   const aten = es.filter(e => e.res === 'Malo' || e.res === 'Regular').sort((a, b) => (a.pct || 0) - (b.pct || 0));
-  if (aten.length) { rgSeccion(d, 'Lotes que requieren atención', 'regulares y malas, de menor a mayor cumplimiento');
-    rgTabla(d, [{t: 'Lote y finca', w: .2}, {t: 'Fecha', w: .1}, {t: 'Labor', w: .18}, {t: 'Cumpl.', w: .1, al: 'c'}, {t: 'Principal desviación', w: .42}],
-      aten.map(e => { const [c1, c2] = rgResCol(e.res); return [{v: `${e.cod} · ${e.hac || ''}`, b: 1}, fechaCortaDM(e.fecha), calNom(e), {v: typeof e.pct === 'number' ? `${nf0.format(e.pct)} %` : '—', b: 1, col: c1, fill: c2}, calDesvio(e)]; }), {sz: 8}); }
-  if (porHacer.length) { rgSeccion(d, 'Seguimientos por hacer');
-    rgTabla(d, [{t: 'Lote y finca', w: .22}, {t: 'Evaluación', w: .26}, {t: 'Seguimiento', w: .24}, {t: 'Toca', w: .12}, {t: 'Estado', w: .16}],
-      porHacer.map(({e, x}) => [{v: `${e.cod} · ${e.hac || ''}`, b: 1}, `${calNom(e)} del ${fechaCortaDM(e.fecha)}`, x.s.t, fechaCortaDM(x.toca), {v: segCuando(x), b: 1, col: x.estado === 'atrasado' ? RG.mal : x.estado === 'toca' ? RG.medio : RG.texto}]), {sz: 8}); }
-  rgSeccion(d, 'Evaluaciones del período', `${n}`);
-  rgTabla(d, [{t: 'Fecha', w: .1}, {t: 'Lote y finca', w: .21}, {t: 'Labor', w: .19}, {t: 'Responsable', w: .19}, {t: 'Fiscal', w: .13}, {t: 'Cumpl.', w: .09, al: 'c'}, {t: 'Resultado', w: .09, al: 'c'}],
-    es.map(e => { const [c1, c2] = rgResCol(e.res); return [fechaCortaDM(e.fecha), {v: `${e.cod} · ${e.hac || ''}`, b: 1}, calNom(e), e.contratista || '', e.evaluador || '', {v: typeof e.pct === 'number' ? `${nf0.format(e.pct)} %` : '—', b: 1, col: c1}, {v: e.res || 'Sin calificar', b: 1, col: c1, fill: e.res ? c2 : null}]; }), {sz: 7.8});
-  const fichas = [...new Set(es.map(e => e.fmt).filter(f => FICHAS[f]))];
-  if (fichas.length) { const m = calParMeta(); rgSeccion(d, 'Parámetros de la gerencia agrícola', calParConf() ? `confirmados el ${fechaCorta(fechaLocalTxt(new Date(m.t)))}` : 'valores de partida, SIN CONFIRMAR');
-    rgTabla(d, [{t: 'Labor', w: .2}, {t: 'Parámetro', w: .6}, {t: 'Valor', w: .2, al: 'd'}], fichas.flatMap(f => { const P = calPar(f); return FICHA_PAR[f].map((p, i) => [{v: i ? '' : FICHAS[f].t, b: 1}, p.t, P[p.k] === null || P[p.k] === undefined ? 'sin meta' : `${nf.format(P[p.k])} ${p.u}`]); }), {sz: 8}); }
-  const met = 'Fichas: la calificación es el % de parámetros que cumplen (cada resultado total frente a su parámetro). Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %. El promedio del período solo cuenta las evaluaciones calificadas. El informe de cada evaluación (PDF) trae el mapa de sus estaciones con la interpolación; el KMZ del período abre todas las estaciones en Google Earth.';
-  rgSeccion(d, 'Método', '', pdfLineas(met, d.ancho, 8.5).length * 8.5 * 1.32); d.parrafo(met, {sz: 8.5, col: RG.gris});
-  // Anexo: las fotos de las evaluaciones del período (en tamaño reducido; en el PDF de cada evaluación van grandes)
-  const conF = es.flatMap(e => (e.fotos || []).filter(Boolean).map((id, i) => ({e, id, i}))), TOPE = 60;
-  if (conF.length) {
-    rgSeccion(d, 'Anexo: registro fotográfico', `${conF.length} foto${conF.length === 1 ? '' : 's'}${conF.length > TOPE ? `, se muestran las primeras ${TOPE}` : ''}`, 190);
-    const xs = [];
-    for (const x of conF.slice(0, TOPE)) { const f = await rgFoto(x.id, 560, 0.72); if (f) xs.push({f, t: `Lote ${x.e.cod} · ${calNom(x.e)} · foto ${x.i + 1}`, s: [`${fechaCorta(x.e.fecha)}${x.e.res ? ' · ' + x.e.res : ''}`, rgFotoDonde(f.r)].join(' · ')}); }
-    if (xs.length) rgFotos(d, xs, 3, 150); else d.parrafo('Las fotos de estas evaluaciones no están en este teléfono.', {sz: 9, col: RG.gris});
-    if (conF.length > TOPE) d.parrafo(`Hay ${conF.length - TOPE} fotos más: están en el informe PDF de cada evaluación y en «Excel y fotos (ZIP)».`, {sz: 8.5, col: RG.gris});
-  }
+  tabla('Lotes que requieren atención', 'regulares y malas, de menor a mayor cumplimiento', [{t: 'Lote y finca', w: .2}, {t: 'Fecha', w: .1}, {t: 'Labor', w: .18}, {t: 'Cumpl.', w: .1, al: 'c'}, {t: 'Principal desviación', w: .42}],
+    aten.map(e => { const [c1, c2] = rgResCol(e.res); return [{v: `${e.cod} · ${e.hac || ''}`, b: 1}, fechaCortaDM(e.fecha), calNom(e), {v: typeof e.pct === 'number' ? `${nf0.format(e.pct)} %` : '—', b: 1, col: c1, fill: c2}, calDesvio(e)]; }), 12, k => `Y ${k} evaluaci${k === 1 ? 'ón' : 'ones'} más en Regular o Malo.`);
+  if (!aten.length) { rgSeccion(d, 'Lotes que requieren atención'); d.parrafo('Ninguna evaluación del período quedó en Regular ni en Malo.', {sz: 9, col: RG.bien}); }
+  const gR = calGrupos(es, calResp).sort((a, b) => (a.pct === null) - (b.pct === null) || a.pct - b.pct);
+  tabla('Por responsable de la labor', 'de menor a mayor cumplimiento', colsG('Responsable'), gR.map(filaG), 6, k => `Y ${k} responsable${k === 1 ? '' : 's'} más.`);
+  tabla('Por finca', 'de menor a mayor cumplimiento', colsG('Finca'), calGrupos(es, e => e.hac || 'Sin finca').sort((a, b) => (a.pct === null) - (b.pct === null) || a.pct - b.pct).map(filaG), 6, k => `Y ${k} finca${k === 1 ? '' : 's'} más.`);
+  d.texto(d.M, RG_FIN - 4, rgCorto('Calificación: Bueno ≥ 90 %, Regular 75–89 %, Malo < 75 %. El detalle y el mapa de cada evaluación están en su propio informe PDF.', d.ancho, 7.5, false)[0], {sz: 7.5, col: RG.gris});
   const bytes = d.bytes(); if (soloBytes) return bytes;
-  descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.pdf`, new Blob([bytes], {type: 'application/pdf'})); toast('Informe PDF del período generado.', {tipo: 'bien'});
+  descargarBlob(`calidad_agricola_${fechaLocalTxt(new Date())}.pdf`, new Blob([bytes], {type: 'application/pdf'})); toast('Informe PDF del período generado: una hoja.', {tipo: 'bien'});
   return bytes;
 }
 

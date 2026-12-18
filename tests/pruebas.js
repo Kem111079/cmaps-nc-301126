@@ -893,7 +893,7 @@ async function suite(nav, disp, extra) {
     const fila = (y, v) => { const ini = q(y, -50), fin = q(y, 50); return {v: {v: String(v)}, lat: (ini.lat + fin.lat) / 2, lng: (ini.lng + fin.lng) / 2, acc: 4, largo: 100, med: {ini, fin, d: 100}}; };
     const e = {id: 'pml', fmt: 'despob', cod: '1301', fecha: '2026-12-18', cab: {largo: '100', area: '4'}, est: {mue: [fila(-60, 2), fila(0, 20), fila(60, 4), {v: {v: '1'}, lat: q(30, 0).lat, lng: q(30, 0).lng, acc: 5}]}};
     const v = calMapaVars(e)[0], r = {};
-    r.lin = v.filas.filter(f => f.lin).length === 3 && v.filas[3].lin === null && rgLinPuntos(v.filas[0].lin).length === 11;
+    r.lin = v.filas.filter(f => f.lin).length === 3 && v.filas[3].lin === null && rgSeg2(0, 5, 0, 0, 10, 0) === 25 && rgSeg2(13, 4, 0, 0, 10, 0) === 25;
     const cv = rgMapaCanvas(e, v, 800, 600); r.canvas = cv.width === 800 && cv.radio >= 30;
     // Sobre la línea de la muestra 2 (20 %: no cumple) el mapa es rojo; el centro de la muestra 1 (2 %) es verde
     const kml = kmlDoc('x', kmlEval(e)); r.kml = (kml.match(/<LineString>/g) || []).length === 3 && /<LineStyle><color>/.test(kml);
@@ -1266,7 +1266,11 @@ async function suite(nav, disp, extra) {
       && pC.t.includes('(Mapa \xb7 Cumplimiento del punto)') && pN.t.includes('no tienen ubicaci\xf3n GPS') && pN.img === 1;
     // Informe del período (lo filtrado)
     const filAntes = Object.assign({}, calFil); calFil.labor = ''; calFil.dias = 0;
-    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Evaluaciones del per\xedodo)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.nP === 1 && pP.t.includes('(Informe ejecutivo de control de calidad)') && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Lotes que requieren atenci\xf3n)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    // Con muchas evaluaciones, labores y responsables sigue siendo una hoja (las tablas se acortan y avisan cuántas faltan)
+    const muchas = Array.from({length: 45}, (_, i) => Object.assign({}, sie, {id: 'pb8-m' + i, cod: String(1000 + i), hac: 'Hacienda con un nombre bastante largo ' + i, contratista: 'Contratista de prueba número ' + (i % 14), res: i % 3 ? 'Malo' : 'Bueno', pct: i % 3 ? 40 + i : 95}));
+    const pM = valido(await calConFuente({es: muchas, todas: muchas, desde: '', labor: '', linea: false}, () => pdfCalidad(true))), yM = typeof pM === 'object' ? [...pM.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
+    r.periodoMuchas = typeof pM === 'object' && pM.nP === 1 && yM.every(y => y === 22 || (y > 36 && y < 792)) && /\(Y \d+ (responsables|evaluaciones) m\xe1s/.test(pM.t);
     // KML: XML válido, una marca por estación más el lote, color según el parámetro
     const kml = await kmzEvalCal('pb8-sie', true), doc = new DOMParser().parseFromString(kml, 'application/xml'), pm = [...doc.getElementsByTagName('Placemark')];
     r.kml = !doc.getElementsByTagName('parsererror').length && pm.length === 7 && pm[0].getElementsByTagName('Polygon').length >= 1
@@ -1313,9 +1317,13 @@ async function suite(nav, disp, extra) {
     r.dup = Math.abs(rgRadio({filas: f3.flatMap(q => [q, Object.assign({}, q)])}) - rgRadio({filas: f3})) < 1e-9;
     r.palabra = pdfLineas('a ' + 'x'.repeat(100), 100, 10).every(x => pdfAncho(x, 10) <= 100) && pdfLineas('Hacienda SanJerónimoDeLasMontañasAltasDelNorte', 80, 8.5, true).every(x => pdfAncho(x, 8.5, true) <= 80) && pdfAncho('í', 1000) === 278;
     const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', obs: largo + ' fin', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
-    calGuardarTodas(calTodas().concat([lar]));
+    // Siembra con el seguimiento de 30 días anotado, el de 45–60 por hacer y una observación larga: muchos indicadores en una hoja
+    const llena = Object.assign({}, sie, {id: 'pb8-llena', obs: 'Semilla mal tapada en la parte baja del lote; se pidió repasar el tapado. '.repeat(4), seg: {g30: {fecha: sie.fecha, evaluador: 'Fiscal', est: {est: sie.est.est.map(() => ({v: {germ: '120'}}))}}}});
+    calGuardarTodas(calTodas().concat([lar, llena]));
+    const pLl = valido(await pdfEvalCal('pb8-llena', true)), yLl = typeof pLl === 'object' ? [...pLl.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
+    r.llena = typeof pLl === 'object' && pLl.nP === 1 && yLl.every(y => y === 22 || (y > 36 && y < 792)) && pLl.t.includes('(Fiscal de calidad)') && fichaRes(llena).ind.length >= 9;
     const pL = valido(await pdfEvalCal('pb8-larga', true)), ys = typeof pL === 'object' ? [...pL.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
-    r.alta = typeof pL === 'object' && pL.nP === 1 && ys.length > 20 && ys.every(y => y > 15 && y < 792) && !/fin\)/.test(pL.t) && /\x85\)/.test(pL.t) && pL.t.includes('/Title <FEFF'); // una observación larguísima se corta (…) y la hoja sigue siendo una
+    r.alta = typeof pL === 'object' && pL.nP === 1 && ys.length > 20 && ys.every(y => y === 22 || (y > 36 && y < 792)) // nada sobre el pie de la hoja && !/fin\)/.test(pL.t) && /\x85\)/.test(pL.t) && pL.t.includes('/Title <FEFF'); // una observación larguísima se corta (…) y la hoja sigue siendo una
     const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
       && /<\/description><styleUrl>/.test(kL);
     // Fotos: van en el PDF de la evaluación (con fecha y ubicación), en el anexo del período y citadas en el Excel
@@ -1327,7 +1335,7 @@ async function suite(nav, disp, extra) {
     const xF = JSON.stringify(calInformeEval(fot, {'pb8-foto1': await fotoGet('pb8-foto1')}));
     r.fotos = typeof pFo === 'object' && pFo.img === pS.img && pFo.nP === 1 && !pFo.t.includes('(Registro fotogr\xe1fico)') // el informe ejecutivo no lleva las fotos
       && typeof pFn === 'object' && pFn.img === pS.img
-      && typeof pPf === 'object' && pPf.t.includes('(Anexo: registro fotogr\xe1fico)') && pPf.img >= 1
+      && typeof pPf === 'object' && pPf.nP === 1 && !pPf.t.includes('(Anexo: registro fotogr\xe1fico)')
       && xF.includes('Registro fotográfico') && xF.includes(calFotoArchivo(fot, 0).slice(6)) && !JSON.stringify(calInformeEval(sie)).includes('Registro fotográfico');
     await fotoDel('pb8-foto1');
     // Enviar por WhatsApp: el PDF por la hoja de compartir. Chrome rechaza el Excel aunque canShare diga que sí: queda en Descargas
@@ -1369,18 +1377,18 @@ async function suite(nav, disp, extra) {
   ok('PDF: texto WinAnsi con acentos, paréntesis y símbolos; las líneas caben en su ancho', pb8.cad, JSON.stringify(pb8));
   ok('PDF: estructura válida (xref, páginas, largos) en siembra, cosecha, sin GPS y fertilización', pb8.pdfOk, pb8.pdf);
   ok('PDF ejecutivo: una sola hoja con encabezado, datos generales, resultados y el mapa; sin coordenadas', pb8.pdfTxt, JSON.stringify(pb8));
-  ok('PDF del período: resúmenes y lista de evaluaciones', pb8.periodo, JSON.stringify(pb8));
+  ok('PDF del período: una sola hoja ejecutiva con resumen por labor, por responsable y los lotes que requieren atención', pb8.periodo && pb8.periodoMuchas, JSON.stringify(pb8));
   ok('KML: válido, el lote y una marca por estación con su color y coordenadas; KMZ es un ZIP con doc.kml', pb8.kml && pb8.kmlP && pb8.kmz, JSON.stringify(pb8));
   ok('Botones: Informe PDF, Estaciones en el mapa y KMZ (solo con GPS) en el detalle; PDF y KMZ en la lista', pb8.botones && pb8.sinGps && pb8.lista, JSON.stringify(pb8));
   ok('Botones: muestran «Generando…» y descargan el PDF y el KMZ con su nombre', pb8.espera && pb8.boton && pb8.nombres, JSON.stringify(pb8));
   ok('Estaciones en el mapa: un círculo numerado por estación, en rojo la que no cumple; «Cerrar» las quita', pb8.mapa && pb8.cerrar, JSON.stringify(pb8));
   ok('Mapa: germinación y efectividad de herbicida (seguimientos) por estación; fertilización con el cincel más alejado', pb8.segs && pb8.peor, JSON.stringify(pb8));
   ok('Radio de influencia: dos estaciones con la misma lectura del GPS no lo achican', pb8.dup, JSON.stringify(pb8));
-  ok('PDF: una palabra larga se parte; una observación larguísima se corta y el informe sigue en una hoja; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
+  ok('PDF: una palabra larga se parte; una observación larguísima se corta y el informe sigue en una hoja; título en UTF-16', pb8.palabra && pb8.alta && pb8.llena, JSON.stringify(pb8));
   ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
   ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
   ok('WhatsApp: en Chrome el PDF por la hoja y el Excel a Descargas; en iPhone juntos; «Enviar» si tardó; nunca falla en silencio', pb8.wa1 && pb8.wa2 && pb8.wa3 && pb8.wa4 && pb8.wa5 && pb8.wa6 && pb8.wa7, JSON.stringify(pb8));
-  ok('Fotos: fuera del PDF ejecutivo de la evaluación; en el anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
+  ok('Fotos: fuera de los PDF ejecutivos (evaluación y período); citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
