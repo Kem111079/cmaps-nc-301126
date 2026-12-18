@@ -1368,6 +1368,8 @@ h4.cal-det-t{margin-top:18px}h4.cal-det-t small{font-weight:500;color:var(--text
 .q-equipo-lote{margin:6px 0 4px}.q-equipo-lote .acciones{margin-top:8px}
 .q-unir .f-rap{margin-top:8px}.q-unir input{text-transform:uppercase;letter-spacing:.08em}
 .f-raps button.rem{border-style:dashed;border-width:2px;background:var(--sup)}
+.f-raps button.tarde{border:2px solid var(--medio);background:var(--medio-f)}.f-raps button.tarde.activo{border-color:var(--azul)}
+.qe-toma{display:block;margin:8px 0 0}.qe-toma .acciones{margin-top:8px}.q-tarde{margin:10px 0}.q-tarde .qe-cab>span{display:flex;flex-direction:column;min-width:0}.q-tarde .acciones{margin-top:8px}.q-tarde-nota{margin:8px 0}
 .f-rem .nota{margin:0}
 /* Mapas sin señal */
 .mf-fila{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--linea)}

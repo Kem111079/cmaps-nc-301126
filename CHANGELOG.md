@@ -1,5 +1,13 @@
 # Cambios
 
+## V181226D · 18-dic-2026 · Calidad en equipo: muestras que llegan tarde y tomar la evaluación
+- **Muestras que llegan después de guardar**: durante 3 días, el teléfono del responsable revisa (cada 10 minutos, con señal) si alguien del equipo mandó muestras nuevas, corrigió o quitó alguna después de que guardó. Si hay, la lista de Calidad muestra «Llegaron N muestras después de guardar · de Juan (2 nuevas y 1 corregida)», con **«Revisar y agregar»** y **«No agregarlas»**.
+- «Revisar y agregar» abre la **corrección** de la evaluación con esas muestras ya puestas y marcadas, y una nota que dice qué cambió («B4 y B5 son nuevas y B3 cambió de 4 a 6»). Se revisan y se toca «Terminar y guardar»: queda en el registro de correcciones, como cualquier corrección.
+- Al ayudante, el aviso de «llegaron tarde» ahora le dice que al responsable le llega el aviso para agregarlas.
+- **Tomar la evaluación**: si el responsable no se conecta hace **2 horas** o más (perdió el teléfono o se quedó sin batería), los demás ven «Ana no se conecta hace 2 h» y el botón **«Tomar la evaluación»**. Quien la toma pasa a ser el responsable: le llegan las muestras de todos (también las del anterior), anota los datos, las fotos y el cierre, y guarda.
+- Cuando el responsable anterior vuelve a tener señal, su teléfono le avisa «Juan tomó la evaluación» y sigue como ayudante: sus muestras siguen llegando. Sus fotos y observaciones no pasan (quedan en su copia). Si llegó a guardar sin señal después de que otro la tomó, se le avisa que pueden quedar dos evaluaciones del lote.
+- **Requiere correr una vez en Supabase el script `docs/supabase_v16_calidad_tomar.sql`** (después del v15). Sin él, el equipo funciona igual que antes; «Tomar la evaluación» avisa que falta el script.
+
 ## V181226C · 18-dic-2026 · Mapas sin señal y sin avisos de cortes vencidos
 - **Mapas sin señal**: antes de ir a una finca sin señal, se guarda su **imagen satelital** en el teléfono, con señal (mejor con Wi‑Fi). Se hace desde **Ajustes › Mapas sin señal** (buscar la finca y «Guardar») o desde la tarjeta del lote («¿Va sin señal? Guarde el mapa de…»).
 - Se baja solo la imagen de los lotes de esa finca, desde la vista de la finca hasta el detalle de un tablón. Una finca típica pesa unos 2 MB; las más grandes, unos 25 MB. Muestra el avance y se puede parar y continuar.
