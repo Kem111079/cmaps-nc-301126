@@ -226,11 +226,11 @@ function qcHacerAyuda(b, r) {
   C.ext = rows.filter(x => x && x.rem); b.est[sk] = rows.filter(x => !(x && x.rem));
   if (b.eRap && !b.est[sk].some(x => x && x.sid === b.eRap.sid)) delete b.eRap;
   const qok = new Set(C.qok || []), QN = C.quitN || {}, sin = (C.quit || []).filter(s => !qok.has(s)).map(s => QN[s] || 'una muestra');
-  // Los datos pasan a ser los del nuevo responsable; si cambió alguno sin señal (no llegó), se quedan los suyos en su copia.
-  const cabSinEnviar = C.cabH !== undefined && qcCabH(b) !== C.cabH;
-  C.rol = 'ayuda'; C.quit = []; C.qok = []; delete C.quitN; delete C.cabH; C.cabRev = cabSinEnviar ? Number(r.cab_rev) || 0 : 0;
+  // Los datos pasan a ser los del nuevo responsable (si cambió alguno sin señal, no llegó: se le avisa).
+  const cabSinEnviar = typeof C.cabH === 'string' && qcCabH(b) !== C.cabH;
+  C.rol = 'ayuda'; C.quit = []; C.qok = []; delete C.quitN; delete C.cabH; C.cabRev = 0;
   C.lider = {nombre: String(r.lider || '').slice(0, 60)};
-  return sin;
+  return {sin, cab: cabSinEnviar};
 }
 
 /* ── Sincronizar ── */
@@ -272,9 +272,9 @@ async function qcSincYa(id) {
   const C = b.comp;
   if ((C.rol === 'lider') !== lider) { qcGuardar(b); qcLuego(id, 500); return false; } // cambió de papel mientras se enviaba (tomó la evaluación): se repite
   if (r.tope) { C.err = 'tope'; C.alto = Date.now(); qcGuardar(b); qcRepintar(b, false); return false; }
-  let tomo = '', cambioLider = '', sinExcluir = [];
+  let tomo = '', cambioLider = '', sinExcluir = [], cabPerdida = false;
   const perdio = lider && r.soy_lider === false; // otro tomó la evaluación (v16): sus exclusiones sin enviar ya no valen
-  if (perdio) { sinExcluir = qcHacerAyuda(b, r); lider = false; tomo = String(r.lider || 'Otro fiscal'); }
+  if (perdio) { const h = qcHacerAyuda(b, r); sinExcluir = h.sin; cabPerdida = h.cab; lider = false; tomo = String(r.lider || 'Otro fiscal'); }
   else if (!lider && r.soy_lider === true) { qcHacerLider(b, r); lider = true; } // la tomó desde otra ventana de la app
   else if (!lider && r.lider && C.lider && C.lider.nombre && r.lider !== C.lider.nombre && !r.cerrada) cambioLider = String(r.lider);
   const ok = new Set(r.ok || []), rech = new Set(r.rech || []); C.env = C.env || {}; C.rech = C.rech && typeof C.rech === 'object' ? C.rech : {}; C.try = C.try || {};
@@ -304,7 +304,7 @@ async function qcSincYa(id) {
       : `${quien} guardó la evaluación del lote ${b.cod}. Su copia pasó a la papelera de Calidad.`) : `Sus muestras le llegaron a ${qcLiderNom(b)}. Su copia pasó a la papelera de Calidad.`, {tipo: nt ? 'mal' : 'bien', ms: nt ? 9000 : 6000});
     return true;
   }
-  if (tomo && !r.cerrada) toast(`${tomo} tomó la evaluación del lote ${b.cod}: ahora usted le ayuda. Sus muestras le siguen llegando; sus fotos y observaciones quedan solo en su copia.${sinExcluir.length ? ` Usted había excluido ${qcY(sinExcluir)} sin señal: no se excluy${sinExcluir.length === 1 ? 'ó' : 'eron'}, avísele a ${tomo}.` : ''}`, {ms: sinExcluir.length ? 15000 : 10000});
+  if (tomo && !r.cerrada) toast(`${tomo} tomó la evaluación del lote ${b.cod}: ahora usted le ayuda. Sus muestras le siguen llegando; sus fotos y observaciones quedan solo en su copia.${sinExcluir.length ? ` Usted había excluido ${qcY(sinExcluir)} sin señal: no se excluy${sinExcluir.length === 1 ? 'ó' : 'eron'}, avísele a ${tomo}.` : ''}${cabPerdida ? ` Lo que cambió en «Datos» sin señal no le llegó: avísele a ${tomo}.` : ''}`, {ms: sinExcluir.length || cabPerdida ? 15000 : 10000});
   else if (cambioLider) toast(`${cambioLider} tomó la evaluación del lote ${b.cod}: sus muestras ahora le llegan a ${cambioLider}.`, {ms: 7000});
   qcRepintar(b, filas || cabCambio || !!tomo);
   if (r.mas || resta > 0 && todo.length > lote.length) qcLuego(id, 800); // quedan más por traer o por mandar

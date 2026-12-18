@@ -1024,10 +1024,10 @@ async function suite(nav, disp, extra) {
       __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); await qcCrear(); await __esp(50);
       srv.est.push({sid: 'juanaaaa0001', rv: 1, fila: {v: {v: '5'}, t: 2, o: 1, de: 'B'}, n: ++srv.n, de: 'B', por: 'Juan'}); await qcSinc(b);
       r.lider0 = b.est.mue.length === 2;
-      { const C = b.comp, i = b.est.mue.findIndex(x => x.sid === 'juanaaaa0001'); b.est.mue.splice(i, 1); C.quit = ['juanaaaa0001']; C.quitN = {juanaaaa0001: 'B1'}; } // la excluyó sin señal
+      { const C = b.comp, i = b.est.mue.findIndex(x => x.sid === 'juanaaaa0001'); b.est.mue.splice(i, 1); C.quit = ['juanaaaa0001']; C.quitN = {juanaaaa0001: 'B1'}; C.cabH = 'otro'; } // la excluyó y cambió «Datos» sin señal
       Object.assign(srv, {lider: false, liderNom: 'Juan', cab: {largo: '50', area: '2'}, cabRev: 3}); srv.miembros.forEach(m => { m.lider = m.letra === 'B'; });
       __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await qcSinc(b);
-      r.sinExcluir = /Usted había excluido B1 sin señal: no se excluyó, avísele a Juan/.test(toastTxt()) && !b.comp.quit.length;
+      r.sinExcluir = /Usted había excluido B1 sin señal: no se excluyó, avísele a Juan\. Lo que cambió en «Datos» sin señal no le llegó/.test(toastTxt()) && !b.comp.quit.length;
       r.ayuda = qcAyuda(b) && b.est.mue.length === 2 && b.est.mue.every(x => !x.rem) && b.comp.lider.nombre === 'Juan' && b.cab.largo === '50'
         && /Juan tomó la evaluación del lote 1301: ahora usted le ayuda/.test(toastTxt()) && srv.ult.p_est.some(x => x.fila && x.fila.v.v === '4');
       r.ayudaDet = [qcAyuda(b), b.est.mue.length, (b.comp.ext || []).length, b.cab.largo, toastTxt().slice(0, 120)].join('|');
