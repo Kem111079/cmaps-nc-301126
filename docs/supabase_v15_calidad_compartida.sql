@@ -7,7 +7,8 @@
 --   3. Van el valor de cada muestra, su hora, su ubicación y el largo medido. No van fotos ni observaciones.
 --   4. Cada teléfono solo cambia o quita sus propias muestras; el responsable además puede excluir una de otro.
 --   5. Hasta 6 personas (letras A a F) y 100 muestras por evaluación. El código vence a los 3 días; lo de más de 21 días se borra.
---   6. Límite por teléfono y por día, y un tope de códigos equivocados, para que nadie adivine códigos.
+--   6. Límite por teléfono y por día (llamadas, bytes y equipos nuevos) y un tope de 20 códigos equivocados por día, para que
+--      nadie adivine códigos. Un código equivocado y uno de un equipo ajeno reciben la misma respuesta.
 -- Ningún resultado devuelve el identificador del teléfono: solo el mismo alias de la v13 («tel»).
 -- Al final muestra cuántos equipos hay abiertos y revisa que las funciones internas no se puedan llamar desde afuera.
 
@@ -73,15 +74,30 @@ revoke all on public.cal_comp_est from public, anon, authenticated;
 -- Cuántas llamadas de equipo hizo cada teléfono en el día y cuántos códigos equivocados probó (la tabla es de la v13).
 alter table public.cal_cuota add column if not exists comp integer not null default 0;
 alter table public.cal_cuota add column if not exists comp_mal integer not null default 0;
+alter table public.cal_cuota add column if not exists comp_bytes bigint not null default 0;
+-- «Tomar la evaluación» llega con la app que la use (Entrega 3): mientras, nadie puede quedarse con un equipo ajeno.
+drop function if exists public.cal_comp_tomar(text, text, text);
 
--- Uso interno: cuenta una llamada; da true si pasó el tope del día.
-create or replace function public._cal_comp_cuenta(p_id text)
+-- Uso interno: cuenta una llamada (y los bytes que trae); da true si pasó el tope del día (3000 llamadas u 8 MB).
+drop function if exists public._cal_comp_cuenta(text);
+drop function if exists public.cal_comp_cerrar(text, text, text, boolean);
+create or replace function public._cal_comp_cuenta(p_id text, p_bytes integer default 0)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare c int; hoy date := (now() at time zone 'utc')::date;
+declare c int; b bigint; hoy date := (now() at time zone 'utc')::date;
 begin
-  insert into cal_cuota (dispositivo, dia, comp) values (p_id, hoy, 1)
-    on conflict (dispositivo, dia) do update set comp = cal_cuota.comp + 1 returning comp into c;
-  return c > 3000;
+  insert into cal_cuota (dispositivo, dia, comp, comp_bytes) values (p_id, hoy, 1, greatest(coalesce(p_bytes, 0), 0))
+    on conflict (dispositivo, dia) do update set comp = cal_cuota.comp + 1, comp_bytes = cal_cuota.comp_bytes + greatest(coalesce(p_bytes, 0), 0)
+    returning comp, comp_bytes into c, b;
+  return c > 3000 or b > 8000000;
+end $$;
+
+-- Uso interno: un código equivocado (o de un equipo ajeno). Se cuenta sin «raise», para que el conteo no se deshaga:
+-- con 20 en el día, el teléfono ya no puede sumarse a nada hasta mañana. Siempre la misma respuesta: no dice si el código existe.
+create or replace function public._cal_comp_mal(p_id text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  update cal_cuota set comp_mal = comp_mal + 1 where dispositivo = p_id and dia = (now() at time zone 'utc')::date;
+  return jsonb_build_object('error', 'codigo');
 end $$;
 
 -- Uso interno: deja en la muestra solo lo que se usa (valor, hora, ubicación, largo y medición con GPS). null si no sirve.
@@ -138,9 +154,10 @@ begin
   if p_eval_id is null or p_eval_id !~ '^[A-Za-z0-9_-]{4,40}$' or p_cod is null or length(p_cod) not between 1 and 24
      or coalesce(p_fmt, '') <> 'despob' or length(coalesce(p_neval, '')) > 30 or length(coalesce(p_nombre, '')) > 60
      or p_cab is null or jsonb_typeof(p_cab) <> 'object' or length(p_cab::text) > 1500 then raise exception 'datos no validos'; end if;
-  if p_fecha ~ '^\d{4}-\d{2}-\d{2}$' then v_fecha := p_fecha::date; end if;
+  if p_fecha ~ '^\d{4}-\d{2}-\d{2}$' then begin v_fecha := p_fecha::date; exception when others then v_fecha := null; end; end if;
   if _cal_comp_cuenta(p_id) then raise exception 'tope'; end if;
-  delete from cal_comp where creada < now() - interval '21 days';
+  delete from cal_comp where creada < now() - interval '21 days' or (cerrada is null and expira < now() - interval '10 days');
+  if (select count(*) from cal_comp where dueno = p_id and creada > now() - interval '1 day' and eval_id <> p_eval_id) >= 30 then raise exception 'tope'; end if;
   select * into c from cal_comp where dueno = p_id and eval_id = p_eval_id;
   if not found then
     for i in 1..10 loop
@@ -161,7 +178,7 @@ begin
 end $$;
 
 -- Sumarse con el código. Devuelve los datos de la evaluación y la letra de este teléfono (la misma si ya estaba).
--- Errores: {error: 'codigo'} (no existe; se cuenta), intentos (demasiados códigos equivocados hoy), cerrada, vencida, lleno (ya son 6).
+-- Errores (sin «raise», para que el intento quede contado): {error: codigo | intentos (20 códigos equivocados hoy) | cerrada | vencida | lleno (ya son 6)}.
 create or replace function public.cal_comp_unir(p_id text, p_codigo text, p_nombre text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_cod text := upper(regexp_replace(coalesce(p_codigo, ''), '[^A-Za-z0-9]', '', 'g')); c cal_comp; v_letra text; v_mal int; v_o int;
@@ -169,23 +186,20 @@ declare v_cod text := upper(regexp_replace(coalesce(p_codigo, ''), '[^A-Za-z0-9]
 begin
   if not _cal_sube(p_id) then raise exception 'sin permiso'; end if;
   if length(coalesce(p_nombre, '')) > 60 then raise exception 'datos no validos'; end if;
+  if _cal_comp_cuenta(p_id) then raise exception 'tope'; end if; -- deja tomada la fila del día: los intentos al mismo tiempo esperan
   select comp_mal into v_mal from cal_cuota where dispositivo = p_id and dia = hoy;
-  if coalesce(v_mal, 0) >= 20 then raise exception 'intentos'; end if;
-  if _cal_comp_cuenta(p_id) then raise exception 'tope'; end if;
+  if coalesce(v_mal, 0) >= 20 then return jsonb_build_object('error', 'intentos'); end if;
   select * into c from cal_comp where codigo = v_cod;
-  if not found then -- sin «raise»: así el intento equivocado queda contado
-    update cal_cuota set comp_mal = comp_mal + 1 where dispositivo = p_id and dia = hoy;
-    return jsonb_build_object('error', 'codigo');
-  end if;
+  if not found then return _cal_comp_mal(p_id); end if;
   perform pg_advisory_xact_lock(hashtext('casur_cal_comp:' || c.codigo));
   select * into c from cal_comp where codigo = v_cod;
   select letra into v_letra from cal_comp_miembro where codigo = c.codigo and dispositivo = p_id;
   if v_letra is null then
-    if c.cerrada is not null then raise exception 'cerrada'; end if;
-    if c.expira < now() then raise exception 'vencida'; end if;
+    if c.cerrada is not null then return jsonb_build_object('error', 'cerrada'); end if;
+    if c.expira < now() then return jsonb_build_object('error', 'vencida'); end if;
     select l into v_letra from unnest(array['A', 'B', 'C', 'D', 'E', 'F']) l
       where l not in (select letra from cal_comp_miembro where codigo = c.codigo) order by l limit 1;
-    if v_letra is null then raise exception 'lleno'; end if;
+    if v_letra is null then return jsonb_build_object('error', 'lleno'); end if;
     insert into cal_comp_miembro (codigo, dispositivo, nombre, letra) values (c.codigo, p_id, coalesce(p_nombre, ''), v_letra);
   else
     update cal_comp_miembro set nombre = coalesce(nullif(p_nombre, ''), nombre), ult = now(), listo = false where codigo = c.codigo and dispositivo = p_id;
@@ -199,7 +213,8 @@ end $$;
 
 -- Sincronizar: manda las muestras propias que cambiaron (hasta 50: {sid, rv, fila}, {sid, rv, borrada: true} o, solo el
 -- responsable, {sid, quitar: true}) y trae lo que llegó desde «p_desde». El responsable manda además sus «Datos» (p_cab).
--- Devuelve {ok, rech, est, n, mas, cerrada, descartada, soy_lider, cab, cab_rev, miembros}. Con el tope del día, {tope: true}.
+-- Devuelve {ok, rech, est, n, mas, cerrada, descartada, soy_lider, cab, cab_rev, miembros}. Con el tope del día, {tope: true};
+-- con un código que no existe o de un equipo ajeno, {error: 'codigo'} (contado como código equivocado).
 create or replace function public.cal_comp_sinc(p_id text, p_codigo text, p_est jsonb, p_desde bigint, p_pend integer,
   p_cab jsonb default null, p_cab_rev integer default null, p_listo boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -208,13 +223,13 @@ declare c cal_comp; m cal_comp_miembro; x jsonb; v_sid text; v_rv int; v_f jsonb
 begin
   if not _cal_sube(p_id) then raise exception 'sin permiso'; end if;
   if p_est is null or jsonb_typeof(p_est) <> 'array' or jsonb_array_length(p_est) > 50 then raise exception 'datos no validos'; end if;
-  if _cal_comp_cuenta(p_id) then return jsonb_build_object('tope', true); end if;
+  if _cal_comp_cuenta(p_id, length(p_est::text) + coalesce(length(p_cab::text), 0)) then return jsonb_build_object('tope', true); end if;
   -- Un teléfono a la vez por equipo: así «n» sigue el orden en que quedan escritas y nadie se salta una muestra.
   perform pg_advisory_xact_lock(hashtext('casur_cal_comp:' || upper(coalesce(p_codigo, ''))));
   select * into c from cal_comp where codigo = upper(coalesce(p_codigo, ''));
-  if not found then raise exception 'codigo'; end if;
+  if not found then return _cal_comp_mal(p_id); end if;
   select * into m from cal_comp_miembro where codigo = c.codigo and dispositivo = p_id;
-  if not found then raise exception 'no_miembro'; end if;
+  if not found then return _cal_comp_mal(p_id); end if;
   lider := c.dueno = p_id;
   for x in select * from jsonb_array_elements(p_est) loop
     if jsonb_typeof(x) <> 'object' then continue; end if;
@@ -229,19 +244,29 @@ begin
     end if;
     if hay and e.dispositivo <> p_id then rech := rech || v_sid; continue; end if; -- solo el autor la cambia
     if (x -> 'borrada') = 'true'::jsonb then
-      if hay and not e.borrada then update cal_comp_est set borrada = true, rv = greatest(e.rv, v_rv), n = nextval('cal_comp_n'), t = now() where codigo = c.codigo and sid = v_sid; end if;
+      -- Solo una versión más nueva: un borrado viejo (que llegó tarde) no pisa una muestra que volvió (deshacer).
+      if hay and v_rv > e.rv then
+        if e.borrada then update cal_comp_est set rv = v_rv where codigo = c.codigo and sid = v_sid;
+        else update cal_comp_est set borrada = true, rv = v_rv, n = nextval('cal_comp_n'), t = now() where codigo = c.codigo and sid = v_sid; end if;
+      elsif not hay and (select count(*) < 300 from cal_comp_est where codigo = c.codigo) then
+        -- Se borró una que quizá no llegó: queda la marca, así si la llegada se atrasa no revive.
+        insert into cal_comp_est (codigo, sid, dispositivo, rv, fila, borrada) values (c.codigo, v_sid, p_id, v_rv, '{}'::jsonb, true);
+      end if;
       ok := ok || v_sid; continue;
     end if;
     v_f := _cal_comp_fila(x -> 'fila', m.letra);
     if v_f is null then rech := rech || v_sid; continue; end if;
     if hay then
+      if v_rv > e.rv and e.borrada and not e.quitada -- vuelve una que se había quitado (deshacer): cuenta para el tope de 100
+         and (select count(*) from cal_comp_est where codigo = c.codigo and not borrada) >= 100 then rech := rech || v_sid; continue; end if;
       if v_rv > e.rv then
         update cal_comp_est set fila = v_f, rv = v_rv, borrada = e.quitada, n = nextval('cal_comp_n'), t = now(), tarde = e.tarde or c.cerrada is not null
           where codigo = c.codigo and sid = v_sid;
       end if;
       ok := ok || v_sid; -- la misma versión otra vez (no se supo si llegó): ya está
     else
-      if (select count(*) from cal_comp_est where codigo = c.codigo and not borrada) >= 100 then rech := rech || v_sid; continue; end if;
+      -- Hasta 100 muestras vivas y 300 en total (contando las quitadas): así quitar y volver a mandar no llena la base de datos.
+      if (select count(*) filter (where not borrada) >= 100 or count(*) >= 300 from cal_comp_est where codigo = c.codigo) then rech := rech || v_sid; continue; end if;
       insert into cal_comp_est (codigo, sid, dispositivo, rv, fila, tarde) values (c.codigo, v_sid, p_id, v_rv, v_f, c.cerrada is not null);
       ok := ok || v_sid;
     end if;
@@ -263,7 +288,7 @@ begin
 end $$;
 
 -- El responsable guardó (p_eval_id) o descartó (p_descartar) la evaluación: el equipo se cierra y los demás lo ven.
-create or replace function public.cal_comp_cerrar(p_id text, p_codigo text, p_eval_id text default null, p_descartar boolean default false)
+create or replace function public.cal_comp_cerrar(p_id text, p_codigo text, p_eval_id text default null, p_descartar boolean default false, p_n bigint default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare c cal_comp;
 begin
@@ -272,49 +297,31 @@ begin
   if _cal_comp_cuenta(p_id) then raise exception 'tope'; end if;
   perform pg_advisory_xact_lock(hashtext('casur_cal_comp:' || upper(coalesce(p_codigo, ''))));
   select * into c from cal_comp where codigo = upper(coalesce(p_codigo, ''));
-  if not found then raise exception 'codigo'; end if;
-  if c.dueno <> p_id then raise exception 'sin permiso'; end if;
+  if not found or c.dueno <> p_id then return _cal_comp_mal(p_id); end if; -- solo el responsable
   if c.cerrada is null then
     update cal_comp set cerrada = now(), t = now(), descartada = coalesce(p_descartar, false), eval_final = p_eval_id where codigo = c.codigo;
+    -- Las que llegaron después de lo último que vio el responsable no entraron en la evaluación: quedan «tarde» y su autor se entera.
+    if p_n is not null and not coalesce(p_descartar, false) then
+      update cal_comp_est set tarde = true, n = nextval('cal_comp_n') where codigo = c.codigo and n > p_n and not borrada and not tarde and dispositivo <> p_id;
+    end if;
   end if;
   return jsonb_build_object('ok', true);
 end $$;
 
--- Tomar la evaluación: si el responsable no da señales hace más de 30 minutos, otro del equipo pasa a ser el responsable.
-create or replace function public.cal_comp_tomar(p_id text, p_codigo text, p_eval_id text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare c cal_comp; v_ult timestamptz;
-begin
-  if not _cal_sube(p_id) then raise exception 'sin permiso'; end if;
-  if p_eval_id is null or p_eval_id !~ '^[A-Za-z0-9_-]{4,40}$' then raise exception 'datos no validos'; end if;
-  if _cal_comp_cuenta(p_id) then raise exception 'tope'; end if;
-  perform pg_advisory_xact_lock(hashtext('casur_cal_comp:' || upper(coalesce(p_codigo, ''))));
-  select * into c from cal_comp where codigo = upper(coalesce(p_codigo, ''));
-  if not found then raise exception 'codigo'; end if;
-  if not exists (select 1 from cal_comp_miembro where codigo = c.codigo and dispositivo = p_id) then raise exception 'no_miembro'; end if;
-  if c.cerrada is not null then raise exception 'cerrada'; end if;
-  if c.dueno = p_id then return jsonb_build_object('ok', true); end if;
-  select ult into v_ult from cal_comp_miembro where codigo = c.codigo and dispositivo = c.dueno;
-  if v_ult is not null and v_ult > now() - interval '30 minutes' then raise exception 'lider_activo'; end if;
-  update cal_comp set dueno_ant = dueno, dueno = p_id, eval_id = p_eval_id, t = now() where codigo = c.codigo;
-  return jsonb_build_object('ok', true);
-end $$;
-
-revoke all on function public._cal_comp_cuenta(text) from public, anon, authenticated;
+revoke all on function public._cal_comp_cuenta(text, integer) from public, anon, authenticated;
+revoke all on function public._cal_comp_mal(text) from public, anon, authenticated;
 revoke all on function public._cal_comp_fila(jsonb, text) from public, anon, authenticated;
 revoke all on function public._cal_comp_miembros(text, text) from public, anon, authenticated;
 revoke all on function public.cal_comp_buscar(text, text) from public;
 revoke all on function public.cal_comp_crear(text, text, text, text, text, text, jsonb, text) from public;
 revoke all on function public.cal_comp_unir(text, text, text) from public;
 revoke all on function public.cal_comp_sinc(text, text, jsonb, bigint, integer, jsonb, integer, boolean) from public;
-revoke all on function public.cal_comp_cerrar(text, text, text, boolean) from public;
-revoke all on function public.cal_comp_tomar(text, text, text) from public;
+revoke all on function public.cal_comp_cerrar(text, text, text, boolean, bigint) from public;
 grant execute on function public.cal_comp_buscar(text, text) to anon, authenticated;
 grant execute on function public.cal_comp_crear(text, text, text, text, text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.cal_comp_unir(text, text, text) to anon, authenticated;
 grant execute on function public.cal_comp_sinc(text, text, jsonb, bigint, integer, jsonb, integer, boolean) to anon, authenticated;
-grant execute on function public.cal_comp_cerrar(text, text, text, boolean) to anon, authenticated;
-grant execute on function public.cal_comp_tomar(text, text, text) to anon, authenticated;
+grant execute on function public.cal_comp_cerrar(text, text, text, boolean, bigint) to anon, authenticated;
 
 -- Revisión (solo lectura). «funciones_internas_abiertas» debe salir 0.
 select (select count(*) from public.cal_comp where cerrada is null and expira > now()) as equipos_abiertos,
