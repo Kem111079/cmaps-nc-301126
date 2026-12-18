@@ -9,6 +9,8 @@
 const QC_V15 = 'casur_calidad_v15';               // hora en que se vio que falta el script v15 (se vuelve a probar a las 6 h)
 const QC_CIERRE = 'casur_calidad_comp_cierre';    // cierres que no se pudieron avisar (sin señal): se reintentan
 const QC_LOTE = 50;                               // muestras por llamada
+const QC_TARDE = 'casur_calidad_comp_tarde';     // evaluaciones en equipo ya guardadas: 3 días se revisa si llegaron muestras tarde (v16)
+const QC_TOMAR_S = 2 * 3600;                      // el responsable no se conecta hace 2 h: los demás pueden tomar la evaluación (v16)
 const qcCodTxt = c => c ? `${String(c).slice(0, 3)}-${String(c).slice(3)}` : '';
 const qcCodNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const qcCodOk = c => /^[A-HJ-NP-Z2-9]{6}$/.test(c);
@@ -27,13 +29,14 @@ function qcErr(e) {
   const m = String((e && e.message) || e || '');
   if (/PGRST202|could not find|cal_comp_|404/i.test(m)) { try { localStorage.setItem(QC_V15, String(Date.now())); } catch (_) {} return 'v15'; }
   if (/sin permiso/i.test(m)) return 'permiso';
-  const k = (m.match(/\b(codigo|intentos|cerrada|vencida|lleno|lider_activo|no_miembro|tope|datos no validos)\b/) || [])[1];
+  const k = (m.match(/\b(codigo|intentos|cerrada|vencida|lleno|lider_activo|tomada|no_miembro|tope|datos no validos)\b/) || [])[1];
   return k || 'red';
 }
 const QC_ERR_TXT = {v15: 'Falta correr el script v15 en Supabase para trabajar en equipo.', permiso: 'Este teléfono no tiene permiso de Calidad en internet.',
   tope: 'Se llegó al límite de envíos del día: se sigue mañana.', red: 'Sin señal: se envía solo cuando vuelva.', codigo: 'Ese código no existe: revíselo.',
   intentos: 'Demasiados códigos equivocados hoy: pida el código de nuevo y pruebe mañana.', cerrada: 'Esa evaluación ya se guardó o se descartó.',
-  vencida: 'Ese código venció (dura 3 días).', lleno: 'El equipo ya tiene 6 personas.', no_miembro: 'Este teléfono no está en ese equipo.', 'datos no validos': 'El servidor rechazó los datos.'};
+  vencida: 'Ese código venció (dura 3 días).', lleno: 'El equipo ya tiene 6 personas.', v16: 'Falta correr el script v16 en Supabase para tomar la evaluación.',
+  lider_activo: 'El responsable se conectó hace menos de 2 horas: espere, sus muestras le siguen llegando.', tomada: 'Otro fiscal tomó la evaluación.', no_miembro: 'Este teléfono no está en ese equipo.', 'datos no validos': 'El servidor rechazó los datos.'};
 const qcErrTxt = k => QC_ERR_TXT[k] || 'No se pudo: inténtelo de nuevo.';
 
 /* ── Muestras propias y lo que falta enviar ── */
@@ -90,7 +93,22 @@ function qcTiraHtml(b) {
   if (qcAyuda(b)) { const ctx = qcCtx(b), R = ctx ? fichaRes(ctx) : null, n = ((ctx && ctx.est[sk]) || []).filter(filaCon).length;
     tot = `<p class="qe-tot">Entre todos: <b>${n} muestra${n === 1 ? '' : 's'}</b>${R && R.tot && R.pct !== null ? ` · ${esc(R.res)} ${nf0.format(R.pct)} %` : ''}</p>`; }
   const rn = qcRechN(b), rech = rn ? `<small class="qe-est mal">${ico('alert')} ${rn} muestra${rn === 1 ? '' : 's'} no se aceptaron (valor no válido, o el equipo ya tiene 100): corríjala${rn === 1 ? '' : 's'} o quítela${rn === 1 ? '' : 's'}.</small>` : '';
-  return `<div class="qe-mi">${fila}</div>${tot}<small class="qe-est${C.err ? ' mal' : ''}">${est}</small>${rech}`;
+  return `<div class="qe-mi">${fila}</div>${tot}<small class="qe-est${C.err ? ' mal' : ''}">${est}</small>${rech}${qcTomarHtml(b)}`;
+}
+/* Segundos que el responsable no se conecta, según la última sincronización (null si no toca ofrecer tomar la evaluación). */
+function qcLiderAusente(b) {
+  const C = b.comp; if (!qcAyuda(b) || C.err || C.fin || C.entregar || C.listo || !C.sinc || !navigator.onLine) return null;
+  const desde = (Date.now() - C.sinc) / 1000; if (desde > 600) return null; // lo que se sabe del responsable es de hace poco
+  const m = (C.miembros || []).find(x => x && x.lider && !x.yo); if (!m || typeof m.hace !== 'number') return null;
+  const s = m.hace + desde; return s >= QC_TOMAR_S ? s : null;
+}
+const qcLiderMiembro = b => ((b.comp && b.comp.miembros) || []).find(x => x && x.lider && !x.yo) || {};
+const qcPrimerNom = s => String(s || '').trim().split(/\s+/)[0] || 'el responsable';
+function qcTomarHtml(b) {
+  const s = qcLiderAusente(b); if (s === null) return '';
+  const nom = qcLiderMiembro(b).nombre || qcLiderNom(b), pri = qcPrimerNom(nom);
+  return `<div class="nota est-medio qe-toma">${ico('alert')} <span><b>${esc(nom)} no se conecta ${esc(qcHaceTxt(Math.round(s)))}.</b> Si perdió el teléfono o se quedó sin batería, usted puede seguir como responsable: le llegan las muestras de todos (también las de ${esc(pri)} que ya llegaron).</span>
+    <div class="acciones"><button type="button" class="btn sec" data-qc="tomar">${ico('users')} Tomar la evaluación</button></div></div>`;
 }
 function qcTarjetaHtml(b, sec) {
   if (!(FICHAS[b.fmt] || {}).compartir || b.modo !== 'nueva') return '';
@@ -138,6 +156,7 @@ async function qcClic(t) {
   if (q === 'salir') return qcSalir(b, false);
   if (q === 'quitar') return qcSalir(b, true);
   if (q === 'excluir') return qcExcluir(b, t.dataset.sec);
+  if (q === 'tomar') return qcTomar(b);
 }
 async function qcCrear() {
   const b = calB; if (!qcPuede(b)) return;
@@ -166,8 +185,52 @@ async function qcExcluir(b, sk) {
   const sec = calSec(b, sk), nn = calRapN(b, r, i);
   if (!await preguntar(`¿Excluir la ${sec.uno.toLowerCase()} ${nn}?`, `La anotó ${r.por || 'otro teléfono'}. No entra en la evaluación ni vuelve a llegar, aunque la corrijan.`, 'Excluir', 'Cancelar')) return;
   const j = rows.indexOf(r); if (j < 0) return;
-  rows.splice(j, 1); const C = b.comp; C.quit = (C.quit || []).concat(r.sid); delete b.eRap;
+  rows.splice(j, 1); const C = b.comp; C.quit = (C.quit || []).concat(r.sid); C.quitN = Object.assign({}, C.quitN, {[r.sid]: nn}); delete b.eRap;
   calGuardarBor(); pintarFormCal(); toast(`${sec.uno} ${nn} excluida.`, {tipo: 'bien'}); qcSinc(b);
+}
+
+/* ── Tomar la evaluación (v16): el responsable perdió el teléfono ── */
+async function qcTomar(b) {
+  if (!qcAyuda(b)) return;
+  const nom = qcLiderMiembro(b).nombre || qcLiderNom(b), pri = qcPrimerNom(nom), codigo = b.comp.codigo;
+  if (!await preguntar(`¿Tomar la evaluación de ${nom}?`, `Usted pasa a ser el responsable: anota los datos, las fotos y el cierre, y guarda. Hágalo solo si ${pri} perdió el teléfono o se quedó sin batería: si solo está sin señal, espere. Cuando ${pri} vuelva a tener señal, su teléfono le avisa y sus muestras siguen llegando.`, 'Tomar la evaluación', 'Esperar')) return;
+  if (!navigator.onLine) return toast('Para tomar la evaluación hace falta señal.', {tipo: 'mal'});
+  let r;
+  try { r = await nubeRpc('cal_comp_tomar', {p_id: idDispositivo(), p_codigo: codigo}, 15000); if (!r) throw new Error('sin respuesta'); if (r.error) throw new Error(r.error); }
+  catch (e) {
+    const m = String((e && e.message) || e || ''), k = /PGRST202|could not find|404/i.test(m) ? 'v16' : qcErr(e); // sin la v16 se sigue trabajando en equipo igual
+    if (k === 'lider_activo') { toast(`${pri} se conectó hace menos de 2 horas: siga como ayudante, sus muestras le llegan.`, {ms: 6000}); const v = calBorVivo(b.id); if (v && v.comp) qcSinc(v); return; }
+    return toast(k === 'red' ? 'No se pudo tomar la evaluación: revise la señal e inténtelo de nuevo.' : qcErrTxt(k), {tipo: 'mal'});
+  }
+  const v = calBorVivo(b.id); if (!v || !v.comp || v.comp.codigo !== codigo || !qcAyuda(v)) return;
+  qcHacerLider(v, r); qcGuardar(v);
+  if (calB === v && calFormAbierto()) calIrPaso(0);
+  toast(`Ahora usted es el responsable de la evaluación del lote ${v.cod}: le llegan las muestras de todos. Complete los datos, las fotos y el cierre, y guárdela.`, {tipo: 'bien', ms: 8000});
+  qcSinc(v);
+}
+/* El ayudante pasa a responsable: las muestras de los demás (que tenía aparte) entran en las suyas, como de otro teléfono. */
+function qcHacerLider(b, r) {
+  const C = b.comp, sk = qcSk(b), rows = b.est[sk] || (b.est[sk] = []);
+  (C.ext || []).forEach(f => { if (f && f.sid && !rows.some(x => x && x.sid === f.sid)) rows.push(Object.assign({}, f, {rem: 1})); });
+  rows.sort((a, z) => (Number(a && a.t) || 0) - (Number(z && z.t) || 0) || String((a && a.sid) || '').localeCompare(String((z && z.sid) || '')));
+  delete C.ext; delete C.entregar; delete C.listo; delete b.eRap;
+  C.rol = 'lider'; C.lider = {nombre: qcNombre(b) || String(r.lider || '').slice(0, 60)}; C.quit = []; C.qok = [];
+  if (r.cab && typeof r.cab === 'object') b.cab = Object.assign({}, r.cab);
+  C.cabRev = Number(r.cab_rev) || 0; C.cabH = qcCabH(b);
+  if (Array.isArray(r.miembros)) C.miembros = r.miembros;
+}
+/* Otro tomó la evaluación: el responsable anterior sigue como ayudante. Sus muestras siguen llegando; las de los demás quedan
+   aparte (solo para ver el resultado de todos); sus fotos y observaciones se quedan en su copia. */
+function qcHacerAyuda(b, r) {
+  const C = b.comp, sk = qcSk(b), rows = b.est[sk] || [];
+  C.ext = rows.filter(x => x && x.rem); b.est[sk] = rows.filter(x => !(x && x.rem));
+  if (b.eRap && !b.est[sk].some(x => x && x.sid === b.eRap.sid)) delete b.eRap;
+  const qok = new Set(C.qok || []), QN = C.quitN || {}, sin = (C.quit || []).filter(s => !qok.has(s)).map(s => QN[s] || 'una muestra');
+  // Los datos pasan a ser los del nuevo responsable (si cambió alguno sin señal, no llegó: se le avisa).
+  const cabSinEnviar = typeof C.cabH === 'string' && qcCabH(b) !== C.cabH;
+  C.rol = 'ayuda'; C.quit = []; C.qok = []; delete C.quitN; delete C.cabH; C.cabRev = 0;
+  C.lider = {nombre: String(r.lider || '').slice(0, 60)};
+  return {sin, cab: cabSinEnviar};
 }
 
 /* ── Sincronizar ── */
@@ -185,7 +248,7 @@ function qcSinc(b0) {
 }
 async function qcSincYa(id) {
   let b = calBorVivo(id); if (!b || !b.comp || b.comp.fin) return false;
-  const C0 = b.comp, lider = C0.rol === 'lider';
+  const C0 = b.comp; let lider = C0.rol === 'lider';
   if (C0.alto && Date.now() - C0.alto < 30 * 60000) return false; // tope del día o sin permiso: no insistir
   if (!navigator.onLine) { if (C0.err !== 'red') { C0.err = 'red'; qcRepintar(b, false); } return false; }
   qcMarcar(b);
@@ -207,10 +270,16 @@ async function qcSincYa(id) {
   b = calBorVivo(id); if (!b || !b.comp || b.comp.codigo !== C0.codigo) return false; // se descartó mientras se enviaba
   if (_qcGuarda === id) return false; // el responsable está guardando: lo que llegó no se junta (se vuelve a pedir si no guarda)
   const C = b.comp;
+  if ((C.rol === 'lider') !== lider) { qcGuardar(b); qcLuego(id, 500); return false; } // cambió de papel mientras se enviaba (tomó la evaluación): se repite
   if (r.tope) { C.err = 'tope'; C.alto = Date.now(); qcGuardar(b); qcRepintar(b, false); return false; }
+  let tomo = '', cambioLider = '', sinExcluir = [], cabPerdida = false;
+  const perdio = lider && r.soy_lider === false; // otro tomó la evaluación (v16): sus exclusiones sin enviar ya no valen
+  if (perdio) { const h = qcHacerAyuda(b, r); sinExcluir = h.sin; cabPerdida = h.cab; lider = false; tomo = String(r.lider || 'Otro fiscal'); }
+  else if (!lider && r.soy_lider === true) { qcHacerLider(b, r); lider = true; } // la tomó desde otra ventana de la app
+  else if (!lider && r.lider && C.lider && C.lider.nombre && r.lider !== C.lider.nombre && !r.cerrada) cambioLider = String(r.lider);
   const ok = new Set(r.ok || []), rech = new Set(r.rech || []); C.env = C.env || {}; C.rech = C.rech && typeof C.rech === 'object' ? C.rech : {}; C.try = C.try || {};
   lote.forEach(x => {
-    if (x.quitar) { if (ok.has(x.sid) || rech.has(x.sid)) C.qok = (C.qok || []).concat(x.sid); return; }
+    if (x.quitar) { if (!perdio && (ok.has(x.sid) || rech.has(x.sid))) C.qok = (C.qok || []).concat(x.sid); return; }
     if (ok.has(x.sid) || (rech.has(x.sid) && x.borrada)) { C.env[x.sid] = [x._h, x.rv]; delete C.rech[x.sid]; if ((C.try[x.sid] || 0) <= x.rv) delete C.try[x.sid]; }
     else if (rech.has(x.sid)) C.rech[x.sid] = x._h;
   });
@@ -231,11 +300,13 @@ async function qcSincYa(id) {
   if (!lider && resta === 0 && (r.cerrada || (C.entregar && !qcRechN(b))) && !C.listo) { // entregó todo, o el responsable ya guardó (al salir del equipo, qcSalir la quita)
     const nt = qcTardeN(b), quien = r.lider || qcLiderNom(b);
     qcQuitarBor(b, r.cerrada ? `${quien} guardó la evaluación${nt ? ` (${nt} suya${nt === 1 ? '' : 's'} llegaron tarde)` : ''}` : `Muestras entregadas a ${qcLiderNom(b)}`);
-    toast(r.cerrada ? (nt ? `${quien} guardó la evaluación del lote ${b.cod} antes de que le llegaran ${nt} muestra${nt === 1 ? '' : 's'} suya${nt === 1 ? '' : 's'}: no entraron. Su copia, con todas, quedó en la papelera de Calidad.`
+    toast(r.cerrada ? (nt ? `${quien} guardó la evaluación del lote ${b.cod} antes de que le llegaran ${nt} muestra${nt === 1 ? '' : 's'} suya${nt === 1 ? '' : 's'}: no entraron, pero a ${quien} le llega un aviso para agregarla${nt === 1 ? '' : 's'}. Su copia, con todas, quedó en la papelera de Calidad.`
       : `${quien} guardó la evaluación del lote ${b.cod}. Su copia pasó a la papelera de Calidad.`) : `Sus muestras le llegaron a ${qcLiderNom(b)}. Su copia pasó a la papelera de Calidad.`, {tipo: nt ? 'mal' : 'bien', ms: nt ? 9000 : 6000});
     return true;
   }
-  qcRepintar(b, filas || cabCambio);
+  if (tomo && !r.cerrada) toast(`${tomo} tomó la evaluación del lote ${b.cod}: ahora usted le ayuda. Sus muestras le siguen llegando; sus fotos y observaciones quedan solo en su copia.${sinExcluir.length ? ` Usted había excluido ${qcY(sinExcluir)} sin señal: no se excluy${sinExcluir.length === 1 ? 'ó' : 'eron'}, avísele a ${tomo}.` : ''}${cabPerdida ? ` Lo que cambió en «Datos» sin señal no le llegó: avísele a ${tomo}.` : ''}`, {ms: sinExcluir.length || cabPerdida ? 15000 : 10000});
+  else if (cambioLider) toast(`${cambioLider} tomó la evaluación del lote ${b.cod}: sus muestras ahora le llegan a ${cambioLider}.`, {ms: 7000});
+  qcRepintar(b, filas || cabCambio || !!tomo);
   if (r.mas || resta > 0 && todo.length > lote.length) qcLuego(id, 800); // quedan más por traer o por mandar
   return true;
 }
@@ -279,7 +350,7 @@ function qcCambio(b) { if (b && b.comp && !b.comp.fin && qcHayPend(b)) qcLuego(b
 /* Con el latido de la app (y al volver la señal): todas las evaluaciones en equipo y los cierres pendientes. */
 function qcLatido() {
   if (!nubeLista()) return;
-  qcCierresReintentar();
+  qcCierresReintentar(); qcTardeRevisar();
   try { calBorLista().filter(b => b.comp && !b.comp.fin).forEach(b => { if (!(calB === b && calFormAbierto()) || Date.now() - (b.comp.sinc || 0) > 25000) qcSinc(b); }); } catch (_) {}
 }
 if (!navigator.webdriver) {
@@ -292,19 +363,22 @@ if (!navigator.webdriver) {
 /* ── Guardar (responsable) ── */
 /* Antes de guardar: trae lo último y avisa si alguien tiene muestras sin enviar o sigue midiendo. */
 async function qcAntesDeGuardar(b) {
-  if (!qcLider(b)) return true;
+  if (!qcLider(b)) return !qcAyuda(b); // ya no es el responsable (otro tomó la evaluación): no guarda
   if (navigator.onLine) { toast('Revisando las muestras del equipo…'); await qcSinc(b); }
   if (calB !== b || !b.comp) return calB === b; // se cerró el equipo mientras tanto: guarda con lo que tiene
+  if (!qcLider(b)) return false; // otro tomó la evaluación (ya se avisó): ahora entrega sus muestras
   const otros = (b.comp.miembros || []).filter(m => !m.yo && !m.listo), C = b.comp;
   if (!navigator.onLine || C.err === 'red') {
     if (!otros.length) return true;
-    return await preguntar('Sin señal', `Se guarda con las ${qcRemotas(b)} muestras de su equipo que ya llegaron. Las que falten no entran (se pueden agregar después, corrigiendo la evaluación).`, 'Guardar así', 'Esperar');
+    return qcSigueLider(b, await preguntar('Sin señal', `Se guarda con las ${qcRemotas(b)} muestras de su equipo que ya llegaron. Las que falten no entran (se pueden agregar después, corrigiendo la evaluación).`, 'Guardar así', 'Esperar'));
   }
   const falta = otros.filter(m => m.pend > 0 || (m.hace !== undefined && m.hace < 120 && !m.lider));
   if (!falta.length) return true;
   const txt = falta.map(m => m.pend > 0 ? `${m.nombre || 'Alguien'} tiene ${m.pend} muestra${m.pend === 1 ? '' : 's'} sin enviar` : `${m.nombre || 'Alguien'} envió muestras hace menos de 2 minutos (puede que siga midiendo)`).join('. ');
-  return await preguntar('¿Guardar ya?', `${txt}. Si guarda ahora, lo que llegue después no entra.`, 'Guardar sin ellas', 'Esperar');
+  return qcSigueLider(b, await preguntar('¿Guardar ya?', `${txt}. Si guarda ahora, lo que llegue después no entra.`, 'Guardar sin ellas', 'Esperar'));
 }
+/* Mientras estaba abierta la pregunta otro pudo tomar la evaluación: entonces no se guarda. */
+const qcSigueLider = (b, si) => !!si && calB === b && (!b.comp || qcLider(b));
 const qcRemotas = b => (b.est[qcSk(b)] || []).filter(r => r && r.rem).length;
 /* La evaluación guardada recuerda quiénes midieron y cuántas muestras puso cada uno. */
 function qcSello(b, e) {
@@ -312,32 +386,157 @@ function qcSello(b, e) {
   const sk = qcSk(b), rows = (e.est || {})[sk] || [], C = b.comp, por = {};
   rows.forEach(r => { if (!r || !filaCon(r)) return; const k = r.de || C.letra; por[k] = por[k] || {letra: k, nombre: r.rem ? r.por || '' : qcNombre(b), n: 0}; por[k].n++; delete r.rv; delete r.rem; });
   (C.miembros || []).forEach(m => { if (por[m.letra] && m.nombre) por[m.letra].nombre = m.nombre; });
-  e.comp = {codigo: C.codigo, part: Object.values(por).sort((a, z) => a.letra.localeCompare(z.letra))};
+  e.comp = {codigo: C.codigo, yo: C.letra, part: Object.values(por).sort((a, z) => a.letra.localeCompare(z.letra))}; // yo: la letra del que guardó (no es «A» si tomó la evaluación)
 }
 /* Al corregir una evaluación hecha en equipo: se vuelve a contar cuántas quedaron de cada uno. */
 function qcRecontar(e) {
   const C = e.comp; if (!C || !Array.isArray(C.part)) return;
   const rows = (e.est || {})[qcSk(e)] || [], nom = Object.fromEntries(C.part.map(p => [p.letra, p.nombre])), por = {};
-  rows.forEach(r => { if (!r || !filaCon(r)) return; const k = r.de || 'A'; por[k] = por[k] || {letra: k, nombre: nom[k] || r.por || '', n: 0}; por[k].n++; });
-  e.comp = {codigo: C.codigo, part: Object.values(por).sort((a, z) => a.letra.localeCompare(z.letra))};
+  rows.forEach(r => { if (!r || !filaCon(r)) return; const k = r.de || C.yo || 'A'; por[k] = por[k] || {letra: k, nombre: nom[k] || r.por || '', n: 0}; por[k].n++; });
+  e.comp = Object.assign({codigo: C.codigo}, C.yo ? {yo: C.yo} : {}, {part: Object.values(por).sort((a, z) => a.letra.localeCompare(z.letra))});
 }
 /* «con Juan y Pepe» para el informe (el responsable es el fiscal de la evaluación). */
-const qcConTxt = e => { const xs = e && e.comp && Array.isArray(e.comp.part) ? e.comp.part.filter(p => p.letra !== 'A' && p.nombre).map(p => p.nombre) : []; return xs.length ? ` con ${xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : xs[0]}` : ''; };
+const qcConTxt = e => { const xs = e && e.comp && Array.isArray(e.comp.part) ? e.comp.part.filter(p => p.letra !== (e.comp.yo || 'A') && p.nombre).map(p => p.nombre) : []; return xs.length ? ` con ${xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : xs[0]}` : ''; };
 const qcPartTxt = e => e && e.comp && Array.isArray(e.comp.part) ? e.comp.part.map(p => `${p.nombre || 'Sin nombre'} (${p.letra}) ${p.n}`).join(' · ') : '';
 /* Avisa que el equipo se cerró (guardada o descartada). Sin señal queda en cola y se reintenta con el latido. */
-async function qcCerrar(codigo, evalId, descartar = false, n = null) {
+async function qcCerrar(codigo, evalId, descartar = false, n = null, quit = []) {
   const x = {codigo, eval: evalId || null, desc: !!descartar, n: Number(n) > 0 ? Number(n) : null};
-  try { const r = await nubeRpc('cal_comp_cerrar', {p_id: idDispositivo(), p_codigo: codigo, p_eval_id: x.eval, p_descartar: x.desc, p_n: x.n}, 12000); return !(r && r.error); }
+  if (x.eval && !x.desc) qcTardeVigilar(codigo, x.eval, x.n, quit); // 3 días se revisa si llegan muestras tarde
+  try { const r = await nubeRpc('cal_comp_cerrar', {p_id: idDispositivo(), p_codigo: codigo, p_eval_id: x.eval, p_descartar: x.desc, p_n: x.n}, 12000); qcCerrarResp(r, x); return !(r && r.error); }
   catch (e) { if (qcErr(e) === 'red') qcColaCierre(a => a.filter(y => y.codigo !== codigo).concat(x)); return false; }
+}
+/* Otro tomó la evaluación (v16) antes de que este teléfono la guardara (sin señal): quedan dos evaluaciones del mismo lote. */
+function qcCerrarResp(r, x) {
+  if (!r || r.error !== 'tomada') return;
+  qcTardeEscribir(qcTardeLeer().filter(y => y.codigo !== x.codigo));
+  if (x.desc) return;
+  const e = x.eval ? calTodas().find(y => y.id === x.eval) : null, quien = String(r.lider || 'otro fiscal');
+  toast(`${quien} había tomado la evaluación${e ? ` del lote ${e.cod}` : ''} antes de que usted la guardara: puede que queden dos evaluaciones de ese lote, la suya y la de ${quien}. Pónganse de acuerdo y eliminen la que sobra.`, {tipo: 'mal', ms: 15000});
 }
 function qcColaCierre(fn) { try { const a = JSON.parse(localStorage.getItem(QC_CIERRE) || '[]'); const n = fn(Array.isArray(a) ? a : []).slice(-20); if (n.length) localStorage.setItem(QC_CIERRE, JSON.stringify(n)); else localStorage.removeItem(QC_CIERRE); } catch (_) {} }
 let _qcCierreYa = false;
 async function qcCierresReintentar() {
   if (_qcCierreYa || !navigator.onLine) return; let a = []; try { a = JSON.parse(localStorage.getItem(QC_CIERRE) || '[]'); } catch (_) {} if (!Array.isArray(a) || !a.length) return;
   _qcCierreYa = true;
-  try { for (const x of a) { try { await nubeRpc('cal_comp_cerrar', {p_id: idDispositivo(), p_codigo: x.codigo, p_eval_id: x.eval, p_descartar: !!x.desc, p_n: Number(x.n) > 0 ? Number(x.n) : null}, 12000); qcColaCierre(b => b.filter(y => y.codigo !== x.codigo)); }
+  try { for (const x of a) { try { const r = await nubeRpc('cal_comp_cerrar', {p_id: idDispositivo(), p_codigo: x.codigo, p_eval_id: x.eval, p_descartar: !!x.desc, p_n: Number(x.n) > 0 ? Number(x.n) : null}, 12000); qcColaCierre(b => b.filter(y => y.codigo !== x.codigo)); qcCerrarResp(r, x); }
     catch (e) { if (qcErr(e) !== 'red') qcColaCierre(b => b.filter(y => y.codigo !== x.codigo)); else break; } } } finally { _qcCierreYa = false; }
 }
+
+/* ── Muestras que llegaron después de guardar (v16) ──
+   El responsable guardó con lo que había llegado (hasta «n»). Durante 3 días su teléfono pregunta, cada 10 minutos y con señal,
+   si los demás mandaron muestras después (nuevas, corregidas o quitadas). Si hay, la lista de Calidad lo avisa y con un toque
+   se abre la corrección con ellas agregadas, para revisarlas y guardar. */
+const qcTardeLeer = () => { try { const a = JSON.parse(localStorage.getItem(QC_TARDE) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.codigo && x.ev) : []; } catch (_) { return []; } };
+function qcTardeEscribir(a) { try { if (a.length) localStorage.setItem(QC_TARDE, JSON.stringify(a.slice(-10))); else localStorage.removeItem(QC_TARDE); } catch (_) {} }
+function qcTardeVigilar(codigo, ev, n, quit) { // quit: las que excluyó el responsable (no se vuelven a ofrecer aunque las corrijan)
+  const no = {}; (Array.isArray(quit) ? quit : []).forEach(s => { if (typeof s === 'string') no[s] = 1e9; });
+  qcTardeEscribir(qcTardeLeer().filter(x => x.codigo !== codigo).concat({codigo, ev, n: Number(n) || 0, t: Date.now(), u: 0, lleg: {}, no, av: 0}));
+}
+/* Se guardó la corrección con lo que llegó tarde: eso queda atendido (si después la corrigen o quitan a mano, no vuelve). */
+function qcTardeHecho(tard) {
+  if (!tard || !tard.codigo || !tard.rv) return;
+  const a = qcTardeLeer(), x = a.find(y => y.codigo === tard.codigo); if (!x) return;
+  x.no = x.no || {}; Object.entries(tard.rv).forEach(([sid, rv]) => { x.no[sid] = Math.max(x.no[sid] || 0, Number(rv) || 1); });
+  qcTardeEscribir(a); qcTardeCuenta();
+}
+/* Lo pendiente ya avisado: tras agregar o descartar, el próximo que llegue avisa de nuevo. */
+function qcTardeCuenta() { const ps = qcTardePend(), a = qcTardeLeer(); a.forEach(x => { const p = ps.find(y => y.x.codigo === x.codigo); x.av = p ? p.cs.length : 0; }); qcTardeEscribir(a); }
+let _qcTardeYa = false;
+async function qcTardeRevisar(forzar) {
+  if (_qcTardeYa || !navigator.onLine || !nubeLista() || qcSinV15()) return;
+  const ahora = Date.now(), ids = new Set(calTodas().map(e => e.id)), a = qcTardeLeer(), vivas = a.filter(x => ahora - (Number(x.t) || 0) < 3 * 864e5 && ids.has(x.ev));
+  if (vivas.length !== a.length) qcTardeEscribir(vivas); // pasaron los 3 días o se eliminó la evaluación
+  const xs = vivas.filter(x => forzar || ahora - (Number(x.u) || 0) > 10 * 60000); if (!xs.length) return;
+  _qcTardeYa = true;
+  try {
+    for (const x0 of xs) {
+      let r = null;
+      try { r = await nubeRpc('cal_comp_sinc', {p_id: idDispositivo(), p_codigo: x0.codigo, p_est: [], p_desde: Number(x0.n) || 0, p_pend: 0}, 12000); }
+      catch (e) { const k = qcErr(e); if (k === 'red') break; if (k !== 'tope' && k !== 'permiso') r = {error: k}; }
+      const b = qcTardeLeer(), x = b.find(y => y.codigo === x0.codigo); if (!x) continue;
+      x.u = Date.now();
+      if (r && (r.error || r.soy_lider === false)) { qcTardeEscribir(b.filter(y => y !== x)); continue; } // el equipo ya no existe, o otro lo tomó
+      if (r && Array.isArray(r.est)) {
+        x.lleg = x.lleg && typeof x.lleg === 'object' ? x.lleg : {};
+        r.est.forEach(f => { if (!f || f.mio || typeof f.sid !== 'string') return; const p = x.lleg[f.sid]; if (p && (p.rv || 0) > (f.rv || 0)) return;
+          x.lleg[f.sid] = {rv: Number(f.rv) || 1, b: !!f.borrada, fila: f.borrada || !f.fila || typeof f.fila !== 'object' ? null : f.fila, de: String(f.de || ''), por: String(f.por || '').slice(0, 60)}; });
+        x.n = Math.max(Number(x.n) || 0, Number(r.n) || 0); if (r.mas) x.u = 0; // quedan más: se piden en la próxima vuelta
+      }
+      qcTardeEscribir(b);
+    }
+  } finally { _qcTardeYa = false; }
+  qcTardeAvisar();
+}
+/* Lo que llegó tarde y todavía no está en la evaluación guardada (ni se dijo «No agregarlas»). */
+const qcTardeFila = (sid, l) => Object.assign({}, l.fila, {v: {v: String((l.fila.v || {}).v)}, sid, de: l.de || l.fila.de || '?', por: l.por || ''});
+function qcTardePend() {
+  const todas = calTodas();
+  return qcTardeLeer().map(x => {
+    const e = todas.find(y => y.id === x.ev); if (!e) return null;
+    const rows = (e.est || {})[qcSk(e)] || [], cs = [], no = x.no || {};
+    Object.entries(x.lleg || {}).forEach(([sid, l]) => {
+      if (!l || (no[sid] || 0) >= (l.rv || 0)) return;
+      const r = rows.find(y => y && y.sid === sid);
+      if (l.b) { if (r && filaCon(r)) cs.push({sid, tipo: 'quitada', l, r}); return; }
+      if (!l.fila || typeof l.fila !== 'object') return;
+      const f = qcTardeFila(sid, l); if (!filaCon(f)) return;
+      if (!r || !filaCon(r)) cs.push({sid, tipo: 'nueva', l, f}); else if (qcHuella(r) !== qcHuella(f)) cs.push({sid, tipo: 'cambio', l, f, r});
+    });
+    return cs.length ? {x, e, cs} : null;
+  }).filter(Boolean);
+}
+const qcY = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : xs[0] || '';
+const qcNum = r => r && r.de && r.o ? r.de + r.o : 'sin número';
+function qcTardeResumen(cs) {
+  const n = k => cs.filter(c => c.tipo === k).length, nn = n('nueva'), nc = n('cambio'), nq = n('quitada');
+  return {nn, nc, nq, quien: qcY(Array.from(new Set(cs.map(c => c.l.por).filter(Boolean)))),
+    det: qcY([nn && `${nn} nueva${nn === 1 ? '' : 's'}`, nc && `${nc} corregida${nc === 1 ? '' : 's'}`, nq && `${nq} quitada${nq === 1 ? '' : 's'}`].filter(Boolean))};
+}
+/* Aviso una vez por cada cambio nuevo (con la app abierta en cualquier pestaña). */
+function qcTardeAvisar() {
+  const ps = qcTardePend(), a = qcTardeLeer(); let hay = null;
+  a.forEach(x => { const p = ps.find(y => y.x.codigo === x.codigo), n = p ? p.cs.length : 0;
+    if (n > (Number(x.av) || 0)) hay = hay || p; x.av = n; });
+  qcTardeEscribir(a);
+  if (document.body.dataset.tab === 'calidad' && calVista === 'lista' && typeof pintarListaCal === 'function') pintarListaCal();
+  if (!hay) return;
+  const R = qcTardeResumen(hay.cs), n = hay.cs.length;
+  toast(`${n === 1 ? 'Llegó 1 muestra' : `Llegaron ${n} muestras`}${R.quien ? ` de ${R.quien}` : ''} después de guardar la evaluación del lote ${hay.e.cod}: revíselas en Calidad.`, {ms: 9000, accion: 'Ver', alAccion: () => { calVista = 'lista'; calTabV = 'pend'; mostrarTab('calidad'); }});
+}
+/* Tarjeta arriba de la lista de Calidad. */
+function qcTardeHtml() {
+  return qcTardePend().map(({x, e, cs}) => {
+    const R = qcTardeResumen(cs), n = cs.length, tit = R.nq ? `${n === 1 ? 'Llegó 1 cambio' : `Llegaron ${n} cambios`} después de guardar` : `${n === 1 ? 'Llegó 1 muestra' : `Llegaron ${n} muestras`} después de guardar`;
+    return `<div class="q-equipo invita q-tarde"><div class="qe-cab">${ico('users')}<span><b>${esc(tit)}</b><small>${esc([calNom(e), `lote ${e.cod}`, R.quien ? `de ${R.quien}` : ''].filter(Boolean).join(' · '))} (${esc(R.det)})</small></span></div>
+      <div class="acciones"><button type="button" class="btn pri" data-qct="sumar" data-codigo="${esc(x.codigo)}">Revisar y agregar</button><button type="button" class="enlace" data-qct="no" data-codigo="${esc(x.codigo)}">No agregarlas</button></div></div>`;
+  }).join('');
+}
+async function qcTardeClic(t) {
+  const p = qcTardePend().find(y => y.x.codigo === t.dataset.codigo); if (!p) return pintarListaCal();
+  if (t.dataset.qct === 'no') {
+    const n = p.cs.length;
+    if (!await preguntar(n === 1 ? '¿No agregar este cambio?' : `¿No agregar estos ${n} cambios?`, `La evaluación del lote ${p.e.cod} queda como se guardó. Si después llegan otros, se vuelve a avisar.`, 'No agregarlas', 'Cancelar')) return;
+    const a = qcTardeLeer(), x = a.find(y => y.codigo === p.x.codigo);
+    if (x) { x.no = x.no || {}; p.cs.forEach(c => { x.no[c.sid] = Math.max(x.no[c.sid] || 0, c.l.rv || 1); }); qcTardeEscribir(a); qcTardeCuenta(); }
+    return pintarListaCal();
+  }
+  corregirEvalCal(p.e.id);
+  const b = calB; if (!b || b.modo !== 'edita' || b.id !== p.e.id || b.tard) return; // otra cosa está en curso en ese lote (ya se abrió), o ya se agregaron
+  const sk = qcSk(b), rows = b.est[sk] || (b.est[sk] = []), nuevas = [], cambios = [], quitadas = [];
+  p.cs.forEach(c => {
+    const i = rows.findIndex(y => y && y.sid === c.sid);
+    if (c.tipo === 'quitada') { if (i >= 0) { quitadas.push(qcNum(rows[i])); rows.splice(i, 1); } return; }
+    const f = Object.assign({}, c.f); delete f.rem; delete f.rv;
+    if (i >= 0) { const v0 = (rows[i].v || {}).v, v1 = (f.v || {}).v; cambios.push(String(v0) !== String(v1) ? `${qcNum(f)} cambió de ${v0} a ${v1}` : `${qcNum(f)} cambió`); rows[i] = Object.assign(f, rows[i]._ant ? {_ant: 1} : {}); }
+    else { nuevas.push(qcNum(f)); rows.push(f); }
+  });
+  const R = qcTardeResumen(p.cs), n = p.cs.length, que = quitadas.length ? (n === 1 ? 'el cambio' : `los ${n} cambios`) : n === 1 ? 'la muestra' : `las ${n} muestras`;
+  const txt = [nuevas.length && `${qcY(nuevas)} ${nuevas.length === 1 ? 'es nueva' : 'son nuevas'}`, ...cambios, quitadas.length && `${qcY(quitadas)} se quit${quitadas.length === 1 ? 'ó' : 'aron'}`].filter(Boolean);
+  b.tard = {codigo: p.x.codigo, rv: Object.fromEntries(p.cs.map(c => [c.sid, c.l.rv || 1])), sids: p.cs.filter(c => c.tipo !== 'quitada').map(c => c.sid), nota: `Se agregaron ${que}${R.quien ? ` de ${R.quien}` : ''} que llegaron tarde: ${qcY(txt)}. Revíselas y toque «Terminar y guardar».`};
+  calGuardarBor(); calIrPaso(Math.max(0, calPasos(b).findIndex(x => x.k === sk)));
+}
+/* Nota de la corrección con lo que llegó tarde. */
+const qcTardeNotaHtml = b => b && b.tard && b.modo === 'edita' ? `<p class="nota est-info q-tarde-nota">${ico('users')} <span>${esc(b.tard.nota || '')}</span></p>` : '';
 
 /* ── Entregar o salir (ayudante) ── */
 /* Quita la copia del ayudante: pasa a la papelera sin el equipo (si se restaura, queda como una evaluación suya). */

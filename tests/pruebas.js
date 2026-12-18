@@ -979,6 +979,117 @@ async function suite(nav, disp, extra) {
   ok('En equipo: al guardar avisa lo que falta enviar; la evaluación recuerda quién midió y el equipo se cierra', peq.pregunta && peq.guarda && peq.fila, JSON.stringify(peq));
   ok('En equipo: el ayudante ve los datos del responsable, el resultado de todos y entrega (sin guardar) aun sin señal', peq.ayuda && peq.datos && peq.ayudaSinc && peq.boton && peq.porEntregar && peq.entrega, JSON.stringify(peq));
   ok('En equipo: sin el script v15 no se ofrece (el administrador ve el aviso)', peq.v15 && peq.v15adm, JSON.stringify(peq));
+  // Entrega 3 (v16): tomar la evaluación cuando el responsable no se conecta, y muestras que llegan después de guardar.
+  await p.evaluate(AYU); await gpsCal(true); await espera(200);
+  const pe3 = await p.evaluate(async () => {
+    const r = {}, orig = window.nubeRpc, calp0 = localStorage.getItem(CALP_KEY), a0 = calTodas().slice(), pap0 = localStorage.getItem(CAL_PAPEL), qs0 = localStorage.getItem(QT_SYNC);
+    localStorage.setItem(CALP_KEY, '1'); localStorage.removeItem(QC_V15); localStorage.removeItem(QC_CIERRE); localStorage.removeItem(QC_TARDE);
+    const srv = {est: [], n: 0, cab: {largo: '100', area: '2'}, cabRev: 1, lider: false, liderNom: 'Ana López'}, toastTxt = () => Array.from(document.querySelectorAll('.toast')).map(t => t.textContent).join(' | ');
+    const sis = async k => { for (let i = 0; i < (k || 12); i++) { await __esp(120); const x = document.querySelector('.pregunta [data-r="1"]'); if (x) x.click(); } };
+    window.nubeRpc = async (fn, a) => {
+      if (srv.falla) throw new Error(srv.falla);
+      if (fn === 'cal_comp_unir') return srv.unir;
+      if (fn === 'cal_comp_crear') return {codigo: 'K7MQ2P', letra: 'A'};
+      if (fn === 'cal_comp_tomar') { srv.tomo = a; if (srv.tomarErr) return {error: srv.tomarErr}; srv.lider = true; srv.liderNom = 'Juan'; return {ok: true, codigo: a.p_codigo, cab: srv.cab, cab_rev: srv.cabRev, letra: 'B', lider: 'Juan', miembros: srv.miembros}; }
+      if (fn === 'cal_comp_cerrar') { srv.cerro = a; return srv.cerrarResp || {ok: true}; }
+      if (fn !== 'cal_comp_sinc') return null;
+      srv.ult = a;
+      return {ok: (a.p_est || []).filter(x => !x.quitar).map(x => x.sid), rech: [], est: srv.est.filter(x => x.n > (a.p_desde || 0)), n: srv.n, cerrada: !!srv.cerrada, descartada: false, soy_lider: srv.lider, cab: srv.cab, cab_rev: srv.cabRev, lider: srv.liderNom, miembros: srv.miembros};
+    };
+    try {
+      cerrarHoja(); calB = null; _calBorId = null; document.querySelectorAll('.toast').forEach(t => t.remove());
+      // 1. Ayudante (Juan): Ana no se conecta hace 2 h → «Tomar la evaluación»; pasa a responsable con todas las muestras
+      srv.miembros = [{nombre: 'Ana López', letra: 'A', lider: true, n: 1, hace: 600, pend: 0}, {nombre: 'Juan', letra: 'B', yo: true, n: 0, hace: 0, pend: 0}];
+      srv.unir = {codigo: 'ZZ2345', cod: '1301', fmt: 'despob', fecha: fechaLocalTxt(new Date()), cab: srv.cab, cab_rev: 1, lider: 'Ana López', letra: 'B', o: 0};
+      await qcUnir('1301', 'ZZ2345'); const h = calB; calIrPaso(1);
+      __escribir('#tabCalidad input[data-rap="mue"]', '6'); calRapAdd('mue');
+      srv.est.push({sid: 'anaaaaaa0001', rv: 1, fila: {v: {v: '2'}, t: 1, o: 1, de: 'A'}, n: ++srv.n, de: 'A', por: 'Ana López'});
+      await qcSinc(h); r.noOfrece = !document.querySelector('[data-qc="tomar"]'); // Ana se conectó hace 10 min
+      srv.miembros[0].hace = 7300; await qcSinc(h);
+      r.ofrece = !!document.querySelector('[data-qc="tomar"]') && /Ana López no se conecta hace 2 h/.test($('qcTira').textContent);
+      srv.tomarErr = 'lider_activo'; document.querySelector('[data-qc="tomar"]').click(); await __esp(150);
+      r.preg = ((document.querySelector('.pregunta') || {}).textContent || '').slice(0, 400); await __si(1); await __esp(150);
+      r.activo = qcAyuda(calB) && /se conectó hace menos de 2 horas/.test(toastTxt()); delete srv.tomarErr;
+      r.pregunta = /¿Tomar la evaluación de Ana López\?/.test(r.preg) && /si solo está sin señal, espere/.test(r.preg);
+      await qcSinc(calB); document.querySelector('[data-qc="tomar"]').click(); await __esp(150); await __si(1); await __esp(200);
+      const t1 = calB;
+      r.toma = !!t1 && qcLider(t1) && srv.tomo && srv.tomo.p_codigo === 'ZZ2345' && !t1.comp.ext && t1.est.mue.length === 2 && t1.est.mue.some(x => x.sid === 'anaaaaaa0001' && x.rem)
+        && t1.est.mue.map((x, i) => calRapN(t1, x, i)).join(',') === 'A1,B1' && t1.paso === 0 && /Ahora usted es el responsable/.test(toastTxt()) && t1.comp.lider.nombre === 'Juan';
+      { const ec = {est: {mue: calClon(t1.est.mue)}}; qcSello(t1, ec); r.conTxt = ec.comp.yo === 'B' && qcConTxt(ec) === ' con Ana López'; r.conDet = qcConTxt(ec); }
+      r.tomaDet = [qcLider(t1), JSON.stringify(t1.est.mue.map(x => [x.sid, x.rem])), t1.paso, t1.comp.lider && t1.comp.lider.nombre].join('|');
+      calB = null; delete calBorMapa()[t1.id]; calBorEscribir(); document.querySelectorAll('.toast').forEach(t => t.remove());
+      // 2. Responsable (Ana): vuelve la señal y Juan ya la tomó → sigue como ayudante; sus muestras siguen llegando
+      Object.assign(srv, {est: [], n: 0, lider: true, liderNom: 'Ana', miembros: [{nombre: 'Ana', letra: 'A', yo: true, lider: true, n: 1, hace: 0, pend: 0}, {nombre: 'Juan', letra: 'B', n: 1, hace: 30, pend: 0}]});
+      await iniciarEvalCal('1301', 'despob'); const b = calB; calIrPaso(calPasos(b).findIndex(x => x.k === 'mue'));
+      __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); await qcCrear(); await __esp(50);
+      srv.est.push({sid: 'juanaaaa0001', rv: 1, fila: {v: {v: '5'}, t: 2, o: 1, de: 'B'}, n: ++srv.n, de: 'B', por: 'Juan'}); await qcSinc(b);
+      r.lider0 = b.est.mue.length === 2;
+      { const C = b.comp, i = b.est.mue.findIndex(x => x.sid === 'juanaaaa0001'); b.est.mue.splice(i, 1); C.quit = ['juanaaaa0001']; C.quitN = {juanaaaa0001: 'B1'}; C.cabH = 'otro'; } // la excluyó y cambió «Datos» sin señal
+      Object.assign(srv, {lider: false, liderNom: 'Juan', cab: {largo: '50', area: '2'}, cabRev: 3}); srv.miembros.forEach(m => { m.lider = m.letra === 'B'; });
+      __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await qcSinc(b);
+      r.sinExcluir = /Usted había excluido B1 sin señal: no se excluyó, avísele a Juan\. Lo que cambió en «Datos» sin señal no le llegó/.test(toastTxt()) && !b.comp.quit.length;
+      r.ayuda = qcAyuda(b) && b.est.mue.length === 2 && b.est.mue.every(x => !x.rem) && b.comp.lider.nombre === 'Juan' && b.cab.largo === '50'
+        && /Juan tomó la evaluación del lote 1301: ahora usted le ayuda/.test(toastTxt()) && srv.ult.p_est.some(x => x.fila && x.fila.v.v === '4');
+      r.ayudaDet = [qcAyuda(b), b.est.mue.length, (b.comp.ext || []).length, b.cab.largo, toastTxt().slice(0, 120)].join('|');
+      // Al guardar (ya no es responsable) no guarda: «Entregar mis muestras»
+      calIrPaso(calPasos(b).length - 1); r.boton = $('calFin').textContent.includes('Entregar mis muestras');
+      calB = null; delete calBorMapa()[b.id]; calBorEscribir();
+      // 3. Guardó sin señal después de que otro la tomó: el cierre avisa que pueden quedar dos evaluaciones
+      document.querySelectorAll('.toast').forEach(t => t.remove()); srv.cerrarResp = {error: 'tomada', lider: 'Juan'};
+      const okc = await qcCerrar('K7MQ2P', null, false, 3); r.doble = okc === false && /Juan había tomado la evaluación antes de que usted la guardara: puede que queden dos evaluaciones/.test(toastTxt()); delete srv.cerrarResp;
+      // 4. Muestras que llegaron después de guardar: aviso en la lista, «Revisar y agregar» abre la corrección con ellas
+      const l = LOTES[codKey('1301')], hoy = fechaLocalTxt(new Date());
+      const e = {id: 'calE3' + Date.now().toString(36), cod: l.cod, hac: l.hac, zona: l.zona || '', fecha: hoy, contratista: 'Finca prueba', evaluador: 'Ana', informado: '', obs: '', fotos: [], creado: Date.now(), guardado: Date.now(),
+        fmt: 'despob', cab: {largo: '100', area: '2'}, est: {mue: [{v: {v: '3'}, sid: 'anaaaaaa0011', de: 'A', o: 1, t: 1}, {v: {v: '4'}, sid: 'juanaaaa0013', de: 'B', o: 3, t: 2, por: 'Juan'}, {v: {v: '2'}, sid: 'juanaaaa0014', de: 'B', o: 4, t: 3, por: 'Juan'}]},
+        seg: {}, par: calPar('despob'), parSin: true, comp: {codigo: 'TT2345', part: [{letra: 'A', nombre: 'Ana', n: 1}, {letra: 'B', nombre: 'Juan', n: 2}]}};
+      calCalificar(e); calGuardarTodas(calTodas().concat(e));
+      Object.assign(srv, {est: [], n: 10, lider: true, liderNom: 'Ana', cerrada: true});
+      const fl = (sid, v, o, x) => Object.assign({sid, rv: 1, fila: {v: {v}, t: 10 + o, o, de: 'B'}, n: ++srv.n, de: 'B', por: 'Juan', tarde: true}, x || {});
+      srv.est.push(fl('juanaaaa0015', '7', 5), fl('juanaaaa0013', '6', 3, {rv: 2}), fl('juanaaaa0014', '2', 4, {borrada: true, rv: 2}), fl('anaaaaaa0099', '9', 9, {mio: true}), fl('juanaaaa0016', '1', 6));
+      qcTardeVigilar('TT2345', e.id, 10); document.querySelectorAll('.toast').forEach(t => t.remove());
+      calVista = 'lista'; calTabV = 'pend'; mostrarTab('calidad'); await __esp(100);
+      await qcTardeRevisar(true); await __esp(100);
+      r.pide = srv.ult.p_desde === 10 && srv.ult.p_est.length === 0;
+      const card = document.querySelector('.q-tarde'); r.card = card ? card.textContent.replace(/\s+/g, ' ').trim() : '';
+      r.aviso = /Llegaron 4 cambios después de guardar/.test(r.card) && /lote 1301 · de Juan \(2 nuevas, 1 corregida y 1 quitada\)/.test(r.card) && /Llegaron 4 muestras de Juan después de guardar la evaluación del lote 1301/.test(toastTxt());
+      // «No agregarlas» para una (la 16 llega después): queda solo lo demás
+      await qcTardeRevisar(true); r.unaVez = (toastTxt().match(/Llegaron 4 muestras/g) || []).length === 1; // no repite el aviso
+      document.querySelector('.q-tarde [data-qct="sumar"]').click(); await __esp(250);
+      const c = calB;
+      r.corr = !!c && c.modo === 'edita' && c.id === e.id && c.est.mue.length === 4 && c.est.mue.find(x => x.sid === 'juanaaaa0013').v.v === '6' && !c.est.mue.some(x => x.sid === 'juanaaaa0014')
+        && c.est.mue.some(x => x.sid === 'juanaaaa0015' && x.de === 'B' && x.o === 5 && !x.rem);
+      r.nota = ((document.querySelector('.q-tarde-nota') || {}).textContent || '').trim();
+      r.notaOk = /Se agregaron los 4 cambios de Juan que llegaron tarde: B5 y B6 son nuevas, B3 cambió de 4 a 6 y B4 se quitó\. Revíselas y toque «Terminar y guardar»\./.test(r.nota)
+        && document.querySelectorAll('#tabCalidad .f-raps button.tarde').length === 3;
+      calIrPaso(calPasos(c).length - 1); const pr = terminarEvalCal(); await sis(); await pr; await __esp(150);
+      const e2 = calTodas().find(x => x.id === e.id);
+      r.guarda = !!e2 && e2.est.mue.length === 4 && qcPartTxt(e2) === 'Ana (A) 1 · Juan (B) 3' && !('tard' in e2) && (e2.correcciones || []).length === 1 && !qcTardePend().length;
+      { const x = qcTardeLeer()[0] || {}; r.hecho = (x.no || {}).juanaaaa0015 === 1 && (x.no || {}).juanaaaa0013 === 2 && x.av === 0;
+        const t = calTodas(), j = t.findIndex(y => y.id === e.id), e3 = calClon(t[j]); e3.est.mue = e3.est.mue.filter(y => y.sid !== 'juanaaaa0015'); t[j] = e3; calGuardarTodas(t);
+        r.noVuelve = !qcTardePend().length; }
+      r.guardaDet = e2 ? [e2.est.mue.length, qcPartTxt(e2), (e2.correcciones || []).length, qcTardePend().length, calB && calB.id].join('|') : 'sin';
+      // Otra que llega después: «No agregarlas» la deja fuera y no vuelve a avisar
+      srv.est.push(fl('juanaaaa0017', '3', 7)); await qcTardeRevisar(true); calVista = 'lista'; renderCalidad(); await __esp(50);
+      const no = document.querySelector('.q-tarde [data-qct="no"]'); r.hayOtra = !!no && /Llegó 1 muestra después de guardar/.test(document.querySelector('.q-tarde').textContent) && /Llegó 1 muestra de Juan/.test(toastTxt());
+      if (no) { no.click(); await __si(1); await __esp(150); }
+      r.noAgrega = !document.querySelector('.q-tarde') && !qcTardePend().length && calTodas().find(x => x.id === e.id).est.mue.length === 3;
+      // A los 3 días se deja de revisar
+      const a = qcTardeLeer(); a[0].t = Date.now() - 4 * 864e5; qcTardeEscribir(a); await qcTardeRevisar(true); r.vence = !qcTardeLeer().length;
+    } catch (x) { r.err = String(x && x.stack || x).slice(0, 400); }
+    finally {
+      window.nubeRpc = orig; localStorage.removeItem(QC_V15); localStorage.removeItem(QC_CIERRE); localStorage.removeItem(QC_TARDE); cerrarHoja(); calB = null; _calBorId = null; calVista = 'lista';
+      calBorLista().forEach(x => { delete calBorMapa()[x.id]; }); calBorEscribir();
+      calGuardarTodas(a0); if (pap0 === null) localStorage.removeItem(CAL_PAPEL); else localStorage.setItem(CAL_PAPEL, pap0);
+      if (qs0 === null) localStorage.removeItem(QT_SYNC); else localStorage.setItem(QT_SYNC, qs0); _qtSync = null;
+      if (calp0 === null) localStorage.removeItem(CALP_KEY); else localStorage.setItem(CALP_KEY, calp0); renderCalidad(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    }
+    return r;
+  });
+  await gpsCal(false); await espera(200);
+  ok('Tomar la evaluación: solo si el responsable no se conecta hace 2 h; pregunta, y el ayudante pasa a responsable con todas las muestras', pe3.noOfrece && pe3.ofrece && pe3.pregunta && pe3.activo && pe3.toma && pe3.conTxt && !pe3.err, JSON.stringify(pe3));
+  ok('Tomar la evaluación: el responsable anterior sigue como ayudante (sus muestras siguen llegando) y, si guardó sin señal, se le avisa', pe3.lider0 && pe3.ayuda && pe3.sinExcluir && pe3.boton && pe3.doble, JSON.stringify(pe3));
+  ok('Muestras que llegaron tarde: aviso una vez, «Revisar y agregar» abre la corrección con ellas marcadas y al guardar desaparece', pe3.pide && pe3.aviso && pe3.unaVez && pe3.corr && pe3.notaOk && pe3.guarda && pe3.hecho && pe3.noVuelve, JSON.stringify(pe3));
+  ok('Muestras que llegaron tarde: «No agregarlas» las deja fuera y a los 3 días se deja de revisar', pe3.hayOtra && pe3.noAgrega && pe3.vence, JSON.stringify(pe3));
   // Mapas sin señal: la finca se guarda en su caché (sin volver a bajar lo que ya está); Ajustes la lista; la tarjeta la ofrece; sin señal el aviso la nombra.
   const mf = await p.evaluate(async () => {
     const r = {}, f0 = window.fetch, pedidas = [], esp = ms => new Promise(res => setTimeout(res, ms));

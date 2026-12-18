@@ -414,7 +414,7 @@ function pintarListaCal() {
       ${calDet('Cómo se calcula', 'Bueno, Regular y Malo', `<p>Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>`, 'ruler')}
       ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>${CAL_MANUAL}`;
   $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
-    ${typeof qtModoHtml === 'function' ? qtModoHtml() : ''}${calAquiHtml()}
+    ${typeof qtModoHtml === 'function' ? qtModoHtml() : ''}${calAquiHtml()}${typeof qcTardeHtml === 'function' ? qcTardeHtml() : ''}
     <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}</div>
     <section class="ejec cal">${cuerpo}</section>`;
 }
@@ -573,7 +573,7 @@ function fSecHtml(sec, b, P) {
   const rows = b.est[sec.k] || (b.est[sec.k] = []), base = calBase(sec, b), con = rows.filter(filaCon).length, sug = calSug(sec, b, base), max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase(), bloq = calBloq(b);
   if (base && !base.length) return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3></div><p class="vacio">La evaluación no tiene ${calVarios(sec.uno)} con datos.</p></div>`;
   const tit = sec.medir ? `Muestras de ${nf.format(despLargo(null, b.cab))} m` : sec.t;
-  const equipo = sec.modo === 'rapido' && typeof qcTarjetaHtml === 'function' ? qcTarjetaHtml(b, sec) : '';
+  const equipo = sec.modo === 'rapido' && typeof qcTarjetaHtml === 'function' ? qcTarjetaHtml(b, sec) + qcTardeNotaHtml(b) : ''; // en equipo, o lo que llegó tarde (corrección)
   const cab = `<div class="q-sec-t"><h3>${esc(tit)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}${equipo}`;
   if (sec.modo === 'rapido') { const m = sec.medir && typeof medDe === 'function' ? medDe(b, sec.k) : null, llego = !!m && m.est === 'llego';
     // La muestra que se corrige se busca por su identificador (en equipo llegan muestras de otros y los números cambian).
@@ -589,7 +589,7 @@ function fSecHtml(sec, b, P) {
         ${pend && bloq && !llego ? `<p class="nota est-medio">${ico('alert')} La ${esc(sec.uno.toLowerCase())} ${esc(sig)} (${esc(pend)} ${esc(c.u)}) quedó anotada sin agregar: se agrega dentro del lote, con su ubicación.</p>` : ''}`;
     return `<div class="q-sec">${cab}${caja}
       ${rows.length ? `<div class="f-raps">${rows.map((r, i) => { const lg = sec.medir ? despLargo(r, b.cab) : 0, otro = sec.medir && lg !== lgBase, n = calRapN(b, r, i);
-        return `<button type="button" data-rapsel="${i}" data-sid="${esc(r.sid || '')}" data-sec="${sec.k}" class="${i === ei ? 'activo' : ''}${r.med ? ' gps' : ''}${calRem(b, r) ? ' rem' : ''}" aria-label="${esc(sec.uno)} ${esc(n)}${calRem(b, r) ? `, de ${esc(r.por || 'otro teléfono')}` : ''}: ${esc(String(r.v[c.k]))} ${esc(c.u)}${otro ? ` en ${esc(nf.format(lg))} m` : ''}${r.med ? ', medida con GPS' : ''}. Tocar para ${calRem(b, r) ? 'verla' : 'corregir o quitar'}"><small>${esc(n)}${otro ? ` · ${esc(nf.format(lg))} m` : ''}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`; }).join('')}</div><p class="pie">${rows.some(r => r.med) ? '<i class="gps-pt"></i> = medida con GPS. ' : ''}${rows.some(r => calRem(b, r)) ? 'Con borde = de otro teléfono. ' : ''}Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
+        return `<button type="button" data-rapsel="${i}" data-sid="${esc(r.sid || '')}" data-sec="${sec.k}" class="${i === ei ? 'activo' : ''}${r.med ? ' gps' : ''}${calRem(b, r) ? ' rem' : ''}${b.tard && (b.tard.sids || []).includes(r.sid) ? ' tarde' : ''}" aria-label="${esc(sec.uno)} ${esc(n)}${calRem(b, r) ? `, de ${esc(r.por || 'otro teléfono')}` : ''}: ${esc(String(r.v[c.k]))} ${esc(c.u)}${otro ? ` en ${esc(nf.format(lg))} m` : ''}${r.med ? ', medida con GPS' : ''}. Tocar para ${calRem(b, r) ? 'verla' : 'corregir o quitar'}"><small>${esc(n)}${otro ? ` · ${esc(nf.format(lg))} m` : ''}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`; }).join('')}</div><p class="pie">${rows.some(r => r.med) ? '<i class="gps-pt"></i> = medida con GPS. ' : ''}${rows.some(r => calRem(b, r)) ? 'Con borde = de otro teléfono. ' : ''}Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
   const cur = Math.min(b.cur[sec.k] || 0, max - 1), tot = calTot(sec, b, base), r = rows[cur] || {v: {}}, lk = bloq && !calFilaAbierta(r);
   return `<div class="q-sec">${cab}<div class="f-chips" role="group" aria-label="${esc(sec.t)}">${Array.from({length: tot}, (_, i) => `<button type="button" data-ir="${i}" data-sec="${sec.k}" class="${i === cur ? 'activo' : ''}${filaCon(rows[i]) ? ' con' : ''}" aria-pressed="${i === cur}" aria-label="${esc(sec.uno)} ${i + 1}${filaCon(rows[i]) ? ', con datos' : ''}">${i + 1}</button>`).join('')}${!base && tot < max ? `<button type="button" class="mas" data-ir="${tot}" data-sec="${sec.k}" aria-label="Agregar ${uno}">${ico('plus')}</button>` : ''}</div>
     <div class="f-card${lk ? ' bloq' : ''}" data-sec="${sec.k}"><div class="f-card-t"><b>${esc(sec.uno)} ${cur + 1}</b><span data-gps="${sec.k}">${calGpsTxt(r, lk, bloq)}</span></div>
@@ -890,6 +890,7 @@ async function calTerminar() {
   }
   if (!await calRapPendientes(b)) return;
   if (b.comp && typeof qcAntesDeGuardar === 'function' && !await qcAntesDeGuardar(b)) return; // trae las últimas muestras del equipo
+  if (b.comp && b.comp.rol !== 'lider') return; // otro tomó la evaluación mientras se preguntaba: ahora entrega (no guarda)
   if (b.comp && b.comp.rol === 'lider' && typeof _qcGuarda !== 'undefined') _qcGuarda = b.id; // desde aquí se guarda lo que ya llegó
   if (b.modo === 'seg') {
     const p0 = calPadre(b); if (!p0) return;
@@ -976,9 +977,10 @@ async function calTerminar() {
   if (antes && cambios.length && !prev) return calSinEspacio('la corrección con su versión anterior');
   const todas = calTodas().filter(x => x.id !== e.id); todas.push(e);
   if (!calGuardarTodas(todas)) { calPapelQuitar(prev); return calSinEspacio(antes ? 'la corrección' : 'la evaluación'); }
-  const comp = !antes && b.comp && b.comp.rol === 'lider' ? b.comp.codigo : '', compN = comp ? b.comp.n || 0 : 0;
+  const comp = !antes && b.comp && b.comp.rol === 'lider' ? b.comp.codigo : '', compN = comp ? b.comp.n || 0 : 0, compQ = comp ? (b.comp.quit || []).slice() : [];
+  if (b.tard && typeof qcTardeHecho === 'function') qcTardeHecho(b.tard); // lo que llegó tarde y se agregó queda atendido
   calTrasGuardar(e, antes ? `Corrección guardada · lote ${e.cod}: ${cambios.length ? `${cambios.length} cambio${cambios.length === 1 ? '' : 's'}` : 'sin cambios'} · ${calResCorto(e)}.` : ''); // primero se cierra la evaluación, así una foto que termine tarde ya no se pega a ella
-  if (comp && typeof qcCerrar === 'function') qcCerrar(comp, e.id, false, compN); // el equipo se cierra: a los demás les llega «guardó la evaluación»
+  if (comp && typeof qcCerrar === 'function') qcCerrar(comp, e.id, false, compN, compQ); // el equipo se cierra: a los demás les llega «guardó la evaluación»
   if (antes && !cambios.length) await calFotosSueltas(antes.fotos);
 }
 /* Muestras rápidas escritas sin tocar «Agregar»: antes de guardar se agregan (dentro del lote) o se avisa que quedan fuera. */
@@ -1430,7 +1432,7 @@ function calRapIdx(b, sk) { const e = b && b.eRap, rows = (b && b.est[sk]) || []
 /* Número que se ve: en equipo, la letra del teléfono y su número («B3»); si no, el lugar. */
 /* Muestra de otro teléfono: solo mientras el responsable tiene el equipo abierto (después se corrige como cualquiera). */
 const calRem = (b, r) => !!(r && r.rem && b && b.comp && b.comp.rol === 'lider');
-const calRapN = (b, r, i) => b && b.comp && r && r.de && r.o ? r.de + r.o : String(i + 1);
+const calRapN = (b, r, i) => b && (b.comp || b.tard) && r && r.de && r.o ? r.de + r.o : String(i + 1);
 const calRapSig = (b, rows) => b && b.comp ? b.comp.letra + ((b.comp.o || 0) + 1) : String(rows.length + 1);
 /* Agregar una muestra: solo dentro del lote, con su ubicación. Lo escrito sin agregar queda guardado (rapPend). */
 function calRapAdd(sk, valor) {
@@ -1481,6 +1483,7 @@ function enlazarCal(el) {
     const t = e.target.closest('button'); if (!t) return;
     if (typeof qtClic === 'function' && calVista === 'lista' && qtClic(t)) return;
     if (t.dataset.vista) { calTabV = t.dataset.vista; return pintarListaCal(); }
+    if (t.dataset.qct && typeof qcTardeClic === 'function') return qcTardeClic(t); // muestras del equipo que llegaron tarde (calcomp.js)
     if (t.id === 'calAqui') return abrirCalLote(t.dataset.cod);
     if (t.id === 'calMapa') return mostrarTab('mapa');
     if (t.dataset.borir) return calAbrirBor(t.dataset.borir);
