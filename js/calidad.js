@@ -391,13 +391,15 @@ function pintarListaCal() {
   $('tabCalidad').classList.remove('qt-on');
   const bors = calBorLista(), todasA = calTodas(), todas = todasA.length, es = calFiltradas(todasA), n = es.length, pend = calPendientes(todasA), nPend = pend.length + bors.length, papel = calPapel().length;
   const prom = calProm(es), cuenta = r => es.filter(e => e.res === r).length, sinCal = es.filter(e => !e.res).length;
-  const aviso = todas ? avisoExportarHtml(sinExportar('cal', todasA.map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : '';
+  const adm = calAdminOk(); // las descargas en Excel, KMZ y la copia en ZIP son solo del administrador; el fiscal: PDF y WhatsApp
+  const aviso = todas && adm ? avisoExportarHtml(sinExportar('cal', todasA.map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : '';
   if (!['pend', 'eval', 'res'].includes(calTabV)) calTabV = nPend || !todas ? 'pend' : 'eval';
   const v = calTabV, vista = (k, t, c) => `<button type="button" data-vista="${k}" class="${v === k ? 'activo' : ''}" aria-pressed="${v === k}">${t}${c ? `<i>${c}</i>` : ''}</button>`;
   const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
   const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
     <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
-  const exp = todas ? `<div class="q-exp"><button type="button" class="btn pri" id="calBase">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>` : '';
+  const exp = !todas ? '' : adm ? `<div class="q-exp"><button type="button" class="btn pri" id="calBase">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>`
+    : `<div class="q-exp"><button type="button" class="btn pri" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar PDF por WhatsApp</button></div>`;
   const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
   const cuerpo = v === 'pend' ? `
       ${bors.length ? `<h3>En curso${bors.length > 1 ? ` <small>${bors.length} evaluaciones sin terminar, una por lote</small>` : ''}</h3>${bors.map(calCursoHtml).join('')}` : ''}
@@ -406,9 +408,9 @@ function pintarListaCal() {
       ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>${CAL_MANUAL}`}`
     : v === 'eval' ? `${fil}${n ? `<div class="cos-lista">${es.map(e => calEvalFila(e, true)).join('')}</div>` : sinFiltro}${exp}${papel ? `<button type="button" class="btn ter ancho" id="calPapel">${ico('trash')} Papelera de Calidad (${papel})</button>` : ''}`
     : `${fil}<div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
-      <p class="pie">Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>
       ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, calClaveLabor, calNom).map(barra).join('')}</div>
-      <h3>Por responsable de la labor</h3><div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>` : sinFiltro}
+      ${calDet('Por responsable de la labor', 'contratistas, frentes y cuadrillas', `<div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>`, 'users')}` : sinFiltro}
+      ${calDet('Cómo se calcula', 'Bueno, Regular y Malo', `<p>Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>`, 'ruler')}
       ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>${CAL_MANUAL}`;
   $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
     ${typeof qtModoHtml === 'function' ? qtModoHtml() : ''}${calAquiHtml()}
@@ -569,16 +571,22 @@ function fSecHtml(sec, b, P) {
     ${sec.todo ? `<div class="f-chks">${sec.campos.map(c => fChkHtml(c, b.cab[c.k])).join('')}</div>` : fCamposGrid(sec.campos, sec.cls, (c, sola) => fCampoHtml(c, b.cab[c.k], 'c', b, P, false, sola))}</div>`;
   const rows = b.est[sec.k] || (b.est[sec.k] = []), base = calBase(sec, b), con = rows.filter(filaCon).length, sug = calSug(sec, b, base), max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase(), bloq = calBloq(b);
   if (base && !base.length) return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3></div><p class="vacio">La evaluación no tiene ${calVarios(sec.uno)} con datos.</p></div>`;
-  const cab = `<div class="q-sec-t"><h3>${esc(sec.t)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}`;
-  if (sec.modo === 'rapido') { const c = sec.grupos[0].campos[0], no = rows.length >= max || bloq, ed = b.eRap && b.eRap.sk === sec.k && rows[b.eRap.i] ? b.eRap.i : -1;
-    const pend = ((b.rapPend || {})[sec.k]) || '';
+  const tit = sec.medir ? `Muestras de ${nf.format(despLargo(null, b.cab))} m` : sec.t;
+  const cab = `<div class="q-sec-t"><h3>${esc(tit)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}`;
+  if (sec.modo === 'rapido') { const m = sec.medir && typeof medDe === 'function' ? medDe(b, sec.k) : null, llego = !!m && m.est === 'llego';
+    const c = sec.grupos[0].campos[0], no = rows.length >= max || (bloq && !llego), ed = !m && b.eRap && b.eRap.sk === sec.k && rows[b.eRap.i] ? b.eRap.i : -1;
+    const pend = ((b.rapPend || {})[sec.k]) || '', lgBase = sec.medir ? despLargo(null, b.cab) : 0;
+    // Midiendo con GPS: el medidor ocupa el lugar de la casilla (llegó: queda la casilla de los vacíos, con el aviso de llegada).
+    if (m && !llego) return `<div class="q-sec">${cab}${medHtml(b, sec, m)}</div>`;
     // Corregir una muestra: su valor se cambia en cualquier lugar; la ubicación no cambia.
     const caja = ed >= 0 ? `<div class="f-rap f-edita"><label class="campo f-c"><span class="f-lab">Corregir la ${esc(sec.uno.toLowerCase())} ${ed + 1} <i>(${esc(c.u)})</i></span><input ${NUM_ATTR} enterkeyhint="done" data-rapedit="${sec.k}" value="${esc(String(b.eRap.v !== undefined ? b.eRap.v : rows[ed].v[c.k] ?? ''))}"></label><button type="button" class="btn pri" data-rapsave="${sec.k}">${ico('check')} Guardar</button></div>
+        ${sec.medir ? `<label class="campo f-c f-raplargo"><span class="f-lab">Largo de la ${esc(sec.uno.toLowerCase())} ${ed + 1} <i>m</i></span><input ${NUM_ATTR} enterkeyhint="done" data-raplargo="${sec.k}" value="${esc(String(b.eRap.l !== undefined ? b.eRap.l : despLargo(rows[ed], b.cab)))}"><span class="ayuda">${rows[ed].med ? `Medida con GPS: ${esc(nf.format(rows[ed].med.d))} m en línea recta.` : 'Cámbielo solo si la muestra no midió lo de «Datos» (por ejemplo, un surco corto).'}</span></label>` : ''}
         <div class="acciones f-rap-acc"><button type="button" class="btn ter" data-rapx="${ed}" data-sec="${sec.k}">${ico('trash')} Quitar la ${esc(sec.uno.toLowerCase())} ${ed + 1}</button><button type="button" class="enlace" data-rapcancel="1">Cancelar</button></div>`
-      : `${bloq ? calBloqHtml(b, 'agregar muestras') : ''}<div class="f-rap"><label class="campo f-c"><span class="f-lab">${esc(c.t)} ${rows.length + 1} <i>${esc(c.u)}</i></span><input ${NUM_ATTR} enterkeyhint="done" data-rap="${sec.k}" value="${esc(pend)}" ${no ? 'disabled' : ''}></label><button type="button" class="btn sec" data-rapadd="${sec.k}" ${no ? 'disabled' : ''}>${ico('plus')} Agregar</button></div>
-        ${pend && bloq ? `<p class="nota est-medio">${ico('alert')} La ${esc(sec.uno.toLowerCase())} ${rows.length + 1} (${esc(pend)} ${esc(c.u)}) quedó anotada sin agregar: se agrega dentro del lote, con su ubicación.</p>` : ''}`;
+      : `${llego ? medLlegoHtml(b, sec, m) : `${bloq ? calBloqHtml(b, 'agregar muestras') : ''}${sec.medir && !no ? medBotonHtml(b, sec, rows.length + 1) : ''}`}<div class="f-rap"><label class="campo f-c"><span class="f-lab">${esc(c.t)} ${rows.length + 1} <i>${esc(c.u)}</i></span><input ${NUM_ATTR} enterkeyhint="done" data-rap="${sec.k}" value="${esc(pend)}" ${no ? 'disabled' : ''}></label><button type="button" class="btn sec" data-rapadd="${sec.k}" ${no ? 'disabled' : ''}>${ico('plus')} Agregar</button></div>
+        ${pend && bloq && !llego ? `<p class="nota est-medio">${ico('alert')} La ${esc(sec.uno.toLowerCase())} ${rows.length + 1} (${esc(pend)} ${esc(c.u)}) quedó anotada sin agregar: se agrega dentro del lote, con su ubicación.</p>` : ''}`;
     return `<div class="q-sec">${cab}${caja}
-      ${rows.length ? `<div class="f-raps">${rows.map((r, i) => `<button type="button" data-rapsel="${i}" data-sec="${sec.k}" class="${i === ed ? 'activo' : ''}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}. Tocar para corregir o quitar"><small>${i + 1}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`).join('')}</div><p class="pie">Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
+      ${rows.length ? `<div class="f-raps">${rows.map((r, i) => { const lg = sec.medir ? despLargo(r, b.cab) : 0, otro = sec.medir && lg !== lgBase;
+        return `<button type="button" data-rapsel="${i}" data-sec="${sec.k}" class="${i === ed ? 'activo' : ''}${r.med ? ' gps' : ''}" aria-label="${esc(sec.uno)} ${i + 1}: ${esc(String(r.v[c.k]))} ${esc(c.u)}${otro ? ` en ${esc(nf.format(lg))} m` : ''}${r.med ? ', medida con GPS' : ''}. Tocar para corregir o quitar"><small>${i + 1}${otro ? ` · ${esc(nf.format(lg))} m` : ''}</small><b>${esc(nf.format(calNum(r.v[c.k]) || 0))}</b></button>`; }).join('')}</div><p class="pie">${rows.some(r => r.med) ? '<i class="gps-pt"></i> = medida con GPS. ' : ''}Toque una muestra para corregirla o quitarla.</p>` : ''}</div>`; }
   const cur = Math.min(b.cur[sec.k] || 0, max - 1), tot = calTot(sec, b, base), r = rows[cur] || {v: {}}, lk = bloq && !calFilaAbierta(r);
   return `<div class="q-sec">${cab}<div class="f-chips" role="group" aria-label="${esc(sec.t)}">${Array.from({length: tot}, (_, i) => `<button type="button" data-ir="${i}" data-sec="${sec.k}" class="${i === cur ? 'activo' : ''}${filaCon(rows[i]) ? ' con' : ''}" aria-pressed="${i === cur}" aria-label="${esc(sec.uno)} ${i + 1}${filaCon(rows[i]) ? ', con datos' : ''}">${i + 1}</button>`).join('')}${!base && tot < max ? `<button type="button" class="mas" data-ir="${tot}" data-sec="${sec.k}" aria-label="Agregar ${uno}">${ico('plus')}</button>` : ''}</div>
     <div class="f-card${lk ? ' bloq' : ''}" data-sec="${sec.k}"><div class="f-card-t"><b>${esc(sec.uno)} ${cur + 1}</b><span data-gps="${sec.k}">${calGpsTxt(r, lk, bloq)}</span></div>
@@ -815,7 +823,8 @@ function calDiferencias(a, n, secs, labor) {
     if (sec && sec.modo === 'rapido') { // muestras rápidas: cada una se empareja con la suya, aunque se haya quitado otra
       const c = sec.grupos[0].campos[0], fa = ra.filter(filaCon), fn = rn.filter(filaCon), val = r => calTxtV(r.v[c.k]);
       if (fa.length !== fn.length) dif(`Cantidad de ${calVarios(uno)}`, String(fa.length), String(fn.length));
-      calEmparejar(fa, fn, val).forEach(([i, j]) => dif(`${calNumero(uno, i, j)} · ${c.t}`, i === null ? '(no estaba)' : val(fa[i]), j === null ? '(se quitó)' : val(fn[j])));
+      calEmparejar(fa, fn, val).forEach(([i, j]) => { dif(`${calNumero(uno, i, j)} · ${c.t}`, i === null ? '(no estaba)' : val(fa[i]), j === null ? '(se quitó)' : val(fn[j]));
+        if (sec.medir && i !== null && j !== null) dif(`${calNumero(uno, i, j)} · Largo (m)`, String(despLargo(fa[i], a.cab)), String(despLargo(fn[j], n.cab))); });
       return;
     }
     for (let i = 0; i < Math.max(ra.length, rn.length); i++) {
@@ -960,19 +969,22 @@ async function terminarEvalCal() {
 /* Muestras rápidas escritas sin tocar «Agregar»: antes de guardar se agregan (dentro del lote) o se avisa que quedan fuera. */
 async function calRapPendientes(b) {
   const er = b.eRap, sr = er && calSec(b, er.sk), rr = er && (b.est[er.sk] || [])[er.i];
-  if (sr && rr && er.v !== undefined) { // corrección de una muestra ya agregada (se puede en cualquier lugar)
-    const c = sr.grupos[0].campos[0], v = calNum(er.v), uno = sr.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === er.sk);
-    if (v !== null && String(v) !== String(rr.v[c.k])) {
-      if (!await preguntar(`¿Guardar la corrección de la ${uno} ${er.i + 1}?`, `Escribió ${v} ${c.u} (antes ${rr.v[c.k]}) sin tocar «Guardar».`, 'Guardarla y seguir', 'Revisar')) { calIrPaso(paso); return false; }
-      const err = calRapErr(b, v); if (err) { toast(err, {tipo: 'mal'}); calIrPaso(paso); return false; }
-      rr.v[c.k] = String(v);
+  if (sr && rr && (er.v !== undefined || er.l !== undefined)) { // corrección de una muestra ya agregada (se puede en cualquier lugar)
+    const c = sr.grupos[0].campos[0], v = calNum(er.v !== undefined ? er.v : rr.v[c.k]), uno = sr.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === er.sk);
+    const lg0 = sr.medir ? despLargo(rr, b.cab) : null, lg = sr.medir && er.l !== undefined ? calNum(er.l) : lg0;
+    if ((v !== null && String(v) !== String(rr.v[c.k])) || lg !== lg0) {
+      if (!await preguntar(`¿Guardar la corrección de la ${uno} ${er.i + 1}?`, lg !== lg0 && String(v) === String(rr.v[c.k]) ? `Escribió un largo de ${nf.format(lg)} m (antes ${nf.format(lg0)} m) sin tocar «Guardar».` : `Escribió ${v} ${c.u} (antes ${rr.v[c.k]}) sin tocar «Guardar».`, 'Guardarla y seguir', 'Revisar')) { calIrPaso(paso); return false; }
+      const err = (sr.medir ? calLargoErr(lg) : '') || calRapErr(b, v, sr.medir ? lg : undefined); if (err) { toast(err, {tipo: 'mal'}); calIrPaso(paso); return false; }
+      if (v !== null) rr.v[c.k] = String(v); if (sr.medir && lg !== lg0) rr.largo = lg;
     }
     delete b.eRap; calGuardarBor();
   }
+  if (b.medir && typeof medPendiente === 'function' && !await medPendiente(b)) return false; // una muestra que se está midiendo con GPS
   for (const [sk, v] of Object.entries(b.rapPend || {})) {
     const sec = calSec(b, sk), txt = String(v || '').trim(); if (!sec || !txt) continue;
     const n = (b.est[sk] || []).length + 1, c = sec.grupos[0].campos[0], uno = sec.uno.toLowerCase(), paso = calPasos(b).findIndex(x => x.k === sk);
-    if (!calBloq(b)) {
+    const ml = sec.medir && typeof medDe === 'function' ? medDe(b, sk) : null; // una muestra medida que ya llegó se agrega aunque esté en la orilla
+    if (!calBloq(b) || (ml && ml.est === 'llego')) {
       if (!await preguntar(`¿Agregar la ${uno} ${n}?`, `Tiene ${txt} ${c.u} anotados en la ${uno} ${n} sin tocar «Agregar».`, 'Agregarla y seguir', 'Revisar')) { calIrPaso(paso); return false; }
       if (!calRapAdd(sk, txt)) { calIrPaso(paso); return false; }
     } else if (!await preguntar(`La ${uno} ${n} no se agregó`, `Tiene ${txt} ${c.u} anotados sin agregar. Fuera del lote no se puede agregar (quedaría sin ubicación): si guarda, esa ${uno} no entra.`, 'Guardar sin ella', 'Revisar')) { calIrPaso(paso); return false; }
@@ -1386,20 +1398,28 @@ function abrirParCal() {
 /* ── Toques y escritura en la pestaña ── */
 function calUbicar(b, sk) { calUbicarFila(b, calFila(b, sk)); }
 /* Muestra rápida (metros vacíos): el valor que se agrega o se corrige. Devuelve el aviso, o '' si sirve. */
-function calRapErr(b, v) {
+function calRapErr(b, v, largo = despLargo(null, b.cab)) {
   if (v === null || v < 0) return 'Anote los metros vacíos de la muestra (0 si no hay).';
   if (v > 0 && v < 1) return 'Solo se suman los espacios vacíos de 1 m o más: anote 0 si no hay ninguno.';
-  const largo = calNum(b.cab.largo) || 100; return v > largo ? `Una muestra de ${nf.format(largo)} m no puede tener más de ${nf.format(largo)} m vacíos.` : '';
+  return v > largo ? `Una muestra de ${nf.format(largo)} m no puede tener más de ${nf.format(largo)} m vacíos.` : '';
 }
+/* Largo de una muestra que se corrige a mano: entre 5 y 300 m. */
+const calLargoErr = x => x === null || !(x >= 5 && x <= 300) ? 'El largo de la muestra va de 5 a 300 m.' : '';
+/* Identificador de cada muestra nueva: no cambia aunque se quiten otras (sirve para juntar muestras de varios teléfonos). */
+const calSid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 /* Agregar una muestra: solo dentro del lote, con su ubicación. Lo escrito sin agregar queda guardado (rapPend). */
 function calRapAdd(sk, valor) {
   const b = calB, sec = calSec(b, sk), inp = document.querySelector(`#tabCalidad input[data-rap="${sk}"]`), txt = valor !== undefined ? valor : inp ? inp.value : (b.rapPend || {})[sk];
   const v = calNum(txt), c = sec.grupos[0].campos[0], rows = b.est[sk] || (b.est[sk] = []);
-  if (calBloq(b)) { toast('Las muestras se agregan dentro del lote, con su ubicación. Lo anotado queda guardado sin agregar.', {tipo: 'mal'}); return false; }
-  const err = calRapErr(b, v); if (err) { toast(err, {tipo: v === null ? '' : 'mal'}); if (inp) inp.focus(); return false; }
+  // Una muestra medida con GPS que empezó dentro del lote se agrega aunque su final quede en la orilla (queda en el medio del tramo).
+  const m = sec.medir && typeof medDe === 'function' && medDe(b, sk), med = m && m.est === 'llego' ? m : null;
+  if (calBloq(b) && !med) { toast('Las muestras se agregan dentro del lote, con su ubicación. Lo anotado queda guardado sin agregar.', {tipo: 'mal'}); return false; }
+  const err = calRapErr(b, v, med ? med.largo : undefined); if (err) { toast(err, {tipo: v === null ? '' : 'mal'}); if (inp) inp.focus(); return false; }
   if (rows.length >= (sec.max || 40)) { toast(`Ya tiene ${sec.max || 40} ${calVarios(sec.uno)}.`); return false; }
-  const f = calFix();
-  rows.push(Object.assign({v: {[c.k]: String(v)}, t: Date.now()}, f ? Object.assign(f, {ge: calGeoDe(b).est}) : {}));
+  const f = calFix(), fila = {v: {[c.k]: String(v)}, t: Date.now(), sid: calSid()};
+  if (med) Object.assign(fila, medFila(b, med)); else if (f) Object.assign(fila, f, {ge: calGeoDe(b).est});
+  rows.push(fila);
+  if (med) medTerminar(b);
   if (b.rapPend) delete b.rapPend[sk];
   calGuardarBor(); pintarFormCal();
   const n = document.querySelector(`#tabCalidad input[data-rap="${sk}"]`); if (n && !n.disabled) n.focus({preventScroll: true});
@@ -1408,10 +1428,14 @@ function calRapAdd(sk, valor) {
 /* Corregir una muestra ya agregada: cambia el valor en cualquier lugar; su ubicación no cambia. */
 function calRapGuardar(sk) {
   const b = calB, sec = calSec(b, sk), rows = b.est[sk] || [], i = b.eRap && b.eRap.sk === sk ? b.eRap.i : -1; if (!sec || !rows[i]) return;
-  const c = sec.grupos[0].campos[0], inp = document.querySelector(`#tabCalidad input[data-rapedit="${sk}"]`), v = calNum(inp ? inp.value : b.eRap.v), err = calRapErr(b, v);
+  const c = sec.grupos[0].campos[0], inp = document.querySelector(`#tabCalidad input[data-rapedit="${sk}"]`), v = calNum(inp ? inp.value : b.eRap.v);
+  const il = document.querySelector(`#tabCalidad input[data-raplargo="${sk}"]`), lg0 = sec.medir ? despLargo(rows[i], b.cab) : null, lg = sec.medir ? calNum(il ? il.value : b.eRap.l !== undefined ? b.eRap.l : lg0) : null;
+  if (sec.medir) { const el = calLargoErr(lg); if (el) { toast(el, {tipo: 'mal'}); if (il) il.focus(); return; } }
+  const err = calRapErr(b, v, sec.medir ? lg : undefined);
   if (err) { toast(err, {tipo: v === null ? '' : 'mal'}); if (inp) inp.focus(); return; }
-  const antes = rows[i].v[c.k]; rows[i].v[c.k] = String(v); delete b.eRap; calGuardarBor(); pintarFormCal();
-  toast(String(antes) === String(v) ? `${sec.uno} ${i + 1} sin cambios.` : `${sec.uno} ${i + 1}: ${antes} → ${v} ${c.u}.`, {tipo: 'bien'});
+  const antes = rows[i].v[c.k]; rows[i].v[c.k] = String(v); if (sec.medir && lg !== lg0) rows[i].largo = lg; delete b.eRap; calGuardarBor(); pintarFormCal();
+  const cambios = [String(antes) === String(v) ? '' : `${antes} → ${v} ${c.u}`, sec.medir && lg !== lg0 ? `largo ${nf.format(lg0)} → ${nf.format(lg)} m` : ''].filter(Boolean);
+  toast(cambios.length ? `${sec.uno} ${i + 1}: ${cambios.join(' · ')}.` : `${sec.uno} ${i + 1} sin cambios.`, {tipo: 'bien'});
 }
 /* Deshacer en el formulario: deshace solo esa operación (vuelve el punto, la muestra o el producto a su lugar, o los datos
    de la estación), sin tocar lo que se escribió o las fotos que llegaron después. */
@@ -1437,6 +1461,7 @@ function enlazarCal(el) {
     if (t.dataset.bordesc) return descartarEvalCal(t.dataset.bordesc);
     if (t.id === 'calPapel') return abrirPapelCal();
     if (['calXl', 'calPdf', 'calWa', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (calRepOcupado()) return; }
+    if (['calBase', 'calXl', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (!calAdminOk()) return; }
     if (t.id === 'calBase') return calBaseDialogo(false);
     if (t.id === 'calXl') return excelCalidad();
     if (t.id === 'calPdf') return calConEspera(t, () => pdfCalidad());
@@ -1487,8 +1512,11 @@ function enlazarCal(el) {
       if (con && !await preguntar(`¿Quitar ${(p.n || '').trim() || `el producto ${i + 1}`}?`, '', 'Quitar', 'Cancelar')) return;
       xs.splice(i, 1); b.cab.prods = xs; calGuardarBor(); pintarFormCal(); pintarPasosCal();
       if (con) toast(`${(p.n || '').trim() || 'Producto'} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => { const ps = (Array.isArray(y.cab.prods) ? y.cab.prods : []).slice(); ps.splice(Math.min(i, ps.length), 0, quitado); y.cab.prods = ps; })}); return; }
+    if (t.closest('[data-medacc]') && typeof medClic === 'function') return medClic(t.closest('[data-medacc]'));
     if (t.dataset.rapadd) return calRapAdd(t.dataset.rapadd);
-    if (t.dataset.rapsel !== undefined) { const i = Number(t.dataset.rapsel), sk = t.dataset.sec; b.eRap = b.eRap && b.eRap.sk === sk && b.eRap.i === i ? null : {sk, i}; if (!b.eRap) delete b.eRap; calGuardarBor(); pintarFormCal();
+    if (t.dataset.rapsel !== undefined) { const i = Number(t.dataset.rapsel), sk = t.dataset.sec;
+      if (typeof medDe === 'function' && medDe(b, sk)) return toast('Termine o cancele la medición con GPS para corregir otra muestra.');
+      b.eRap = b.eRap && b.eRap.sk === sk && b.eRap.i === i ? null : {sk, i}; if (!b.eRap) delete b.eRap; calGuardarBor(); pintarFormCal();
       const x = el.querySelector(`input[data-rapedit="${sk}"]`); if (x) { x.focus({preventScroll: true}); x.select(); } return; }
     if (t.dataset.rapsave) return calRapGuardar(t.dataset.rapsave);
     if (t.dataset.rapcancel) { delete b.eRap; calGuardarBor(); return pintarFormCal(); }
@@ -1541,6 +1569,7 @@ function enlazarCal(el) {
     }
     if (t.dataset.rap) { b.rapPend = b.rapPend || {}; if (t.value.trim()) b.rapPend[t.dataset.rap] = t.value.trim(); else delete b.rapPend[t.dataset.rap]; return calGuardarBorLuego(); }
     if (t.dataset.rapedit) { if (b.eRap) b.eRap.v = t.value.trim(); return calGuardarBorLuego(); }
+    if (t.dataset.raplargo) { if (b.eRap) b.eRap.l = t.value.trim(); return calGuardarBorLuego(); }
     if (t.dataset.k && t.dataset.num) {
       const dest = calDestVar(b, t.dataset.s); if (!dest) return; const tv = t.value.trim(); if (tv === '') delete dest[t.dataset.k]; else dest[t.dataset.k] = tv;
       const vd = calSub(b.labor, b.sub).vars.find(x => x.k === t.dataset.k), ok = calOkUi(vd, t.value), cont = t.closest('.cal-v');
@@ -1560,6 +1589,7 @@ function enlazarCal(el) {
     const t = e.target; if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT') return;
     if (t.dataset.rap) { e.preventDefault(); return calRapAdd(t.dataset.rap); }
     if (t.dataset.rapedit) { e.preventDefault(); return calRapGuardar(t.dataset.rapedit); }
+    if (t.dataset.raplargo) { e.preventDefault(); return calRapGuardar(t.dataset.raplargo); }
     if (!t.closest('.q-cuerpo') || t.type === 'file') return;
     e.preventDefault();
     const xs = [...el.querySelectorAll('.q-cuerpo input:not([disabled]):not([type=file]), .q-cuerpo textarea')], n = xs[xs.indexOf(t) + 1];
@@ -1629,17 +1659,31 @@ async function calPintarFotos(e) {
   const box = $('calFotos');
   if (box) for (const f of e.fotos) { try { const r = await fotoGet(f); if (r && r.data_url && $('calFotos') === box) { const img = document.createElement('img'); img.src = r.data_url; img.alt = 'Foto de la evaluación'; box.appendChild(img); } } catch (_) {} }
 }
+/* Arriba, lo que usa el fiscal: el informe PDF, enviarlo por WhatsApp y ver las muestras en el mapa.
+   Excel y KMZ son solo del administrador (principal o de Calidad); al pie quedan Ver lote, Corregir y Eliminar. */
 function calAccionesHtml(e) {
-  if (e._nube) return `<p class="nota est-info">${ico('eye')} Evaluación en línea${e._nombre ? ` del teléfono de ${esc(e._nombre)}` : ''}: aquí solo se consulta. Se corrige en el teléfono que la hizo${e._nFotos ? `, donde están sus ${e._nFotos === 1 ? 'foto' : e._nFotos + ' fotos'}` : ''}.</p>
-    <div class="acciones cal-acc cal-inf"><button type="button" class="btn pri" id="calPdfUna">${ico('download')} Informe PDF</button><button type="button" class="btn sec" id="calXlUna">${ico('download')} Excel</button><button type="button" class="btn sec cal-wa" id="calWaUna">${ico('share')} Enviar por WhatsApp</button>${LOTES[codKey(e.cod)] ? `<button type="button" class="btn sec" id="calVerLote">${ico('map')} Ver lote</button>` : ''}${calFilasGeo(e).length ? `<button type="button" class="btn sec" id="calEstMapa">${ico('map')} Estaciones en el mapa</button><button type="button" class="btn sec" id="calKmzUna">${ico('download')} KMZ (Google Earth)</button>` : ''}</div>`;
-  return `<div class="acciones cal-acc"><button type="button" class="btn sec" id="calVerLote">${ico('map')} Ver lote</button><button type="button" class="btn sec" id="calXlUna">${ico('download')} Excel</button><button type="button" class="btn ter" id="calCorregir">${ico('edit')} Corregir</button><button type="button" class="btn ter" id="calBorrar">${ico('trash')} Eliminar</button></div>`
-  + `<div class="acciones cal-acc cal-inf"><button type="button" class="btn pri" id="calPdfUna">${ico('download')} Informe PDF</button><button type="button" class="btn sec cal-wa" id="calWaUna">${ico('share')} Enviar por WhatsApp</button>${calFilasGeo(e).length ? `<button type="button" class="btn sec" id="calEstMapa">${ico('map')} Estaciones en el mapa</button><button type="button" class="btn sec" id="calKmzUna">${ico('download')} KMZ (Google Earth)</button>` : ''}</div>`; }
+  const adm = calAdminOk(), geo = calFilasGeo(e).length;
+  return `${e._nube ? `<p class="nota est-info">${ico('eye')} Evaluación en línea${e._nombre ? ` del teléfono de ${esc(e._nombre)}` : ''}: aquí solo se consulta. Se corrige en el teléfono que la hizo${e._nFotos ? `, donde están sus ${e._nFotos === 1 ? 'foto' : e._nFotos + ' fotos'}` : ''}.</p>` : ''}
+    <div class="acciones cal-acc cal-inf"><button type="button" class="btn pri" id="calPdfUna">${ico('download')} Informe PDF</button><button type="button" class="btn sec cal-wa" id="calWaUna">${ico('share')} ${adm ? 'Enviar por WhatsApp' : 'Enviar PDF por WhatsApp'}</button>${geo ? `<button type="button" class="btn sec" id="calEstMapa">${ico('map')} Ver en el mapa</button>` : ''}</div>`;
+}
+function calAccionesPieHtml(e) {
+  const adm = calAdminOk(), geo = calFilasGeo(e).length;
+  const xs = (LOTES[codKey(e.cod)] ? `<button type="button" class="btn ter" id="calVerLote">${ico('map')} Ver lote</button>` : '')
+    + (adm ? `<button type="button" class="btn ter" id="calXlUna">${ico('download')} Excel</button>${geo ? `<button type="button" class="btn ter" id="calKmzUna">${ico('download')} KMZ (Google Earth)</button>` : ''}` : '')
+    + (e._nube ? '' : `<button type="button" class="btn ter" id="calCorregir">${ico('edit')} Corregir</button><button type="button" class="btn ter" id="calBorrar">${ico('trash')} Eliminar</button>`);
+  return xs ? `<div class="acciones cal-acc cal-pie">${xs}</div>` : '';
+}
+/* Un grupo plegado de la hoja de la evaluación (lo que ya está en el PDF): se abre con un toque. */
+const calDet = (t, sub, html, ic = 'file') => html ? `<details class="aforo-det cal-det"><summary>${ico(ic)} ${esc(t)}${sub ? ` <small>${esc(sub)}</small>` : ''}</summary>${html}</details>` : '';
+const calSinH4 = h => String(h || '').replace(/^\s*<h4>[\s\S]*?<\/h4>/, '');
 function calAccionesEnlazar(e) {
   if ($('calVerLote')) $('calVerLote').onclick = () => { cerrarHoja(); mostrarTab('mapa'); seleccionarLote(e.cod, {zoom: true}); };
-  $('calXlUna').onclick = () => excelEvalCal(e.id);
+  const soloAdm = f => () => calAdminOk() ? f() : toast('Solo el administrador descarga el Excel y el KMZ.'); // el permiso pudo quitarse con la hoja abierta
+  if ($('calXlUna')) $('calXlUna').onclick = soloAdm(() => excelEvalCal(e.id));
   $('calPdfUna').onclick = () => calConEspera($('calPdfUna'), () => pdfEvalCal(e.id));
   $('calWaUna').onclick = () => calConEspera($('calWaUna'), () => calEnviarWa(e.id));
-  if ($('calEstMapa')) { $('calEstMapa').onclick = () => verEstacionesCal(e.id); $('calKmzUna').onclick = () => calConEspera($('calKmzUna'), () => kmzEvalCal(e.id)); }
+  if ($('calEstMapa')) $('calEstMapa').onclick = () => verEstacionesCal(e.id);
+  if ($('calKmzUna')) $('calKmzUna').onclick = soloAdm(() => calConEspera($('calKmzUna'), () => kmzEvalCal(e.id)));
   if (e._nube) return;
   $('calCorregir').onclick = () => corregirEvalCal(e.id);
   $('calBorrar').onclick = async () => {
@@ -1651,7 +1695,7 @@ function calAccionesEnlazar(e) {
     if (!ya) { cerrarHoja(); renderCalidad(); return toast('Esta evaluación ya no está en el historial: se eliminó en otra ventana de la app.'); }
     const x = calAPapelera('eval', ya, {cod: ya.cod, txt: `${calNom(ya)} del ${fechaCortaDM(ya.fecha)} · lote ${ya.cod}`});
     if (!x) { // la memoria está llena: no cabe en la papelera
-      if (!await preguntar('No cabe en la papelera', 'El teléfono no tiene espacio para dejar la evaluación en la papelera de Calidad. ¿Eliminarla definitivamente, con sus seguimientos y fotos? Si la necesita, descargue antes su Excel.', 'Eliminar definitivamente', 'Cancelar')) return;
+      if (!await preguntar('No cabe en la papelera', `El teléfono no tiene espacio para dejar la evaluación en la papelera de Calidad. ¿Eliminarla definitivamente, con sus seguimientos y fotos? Si la necesita, ${calAdminOk() ? 'descargue antes su Excel' : 'descargue antes su informe PDF o envíelo por WhatsApp'}.`, 'Eliminar definitivamente', 'Cancelar')) return;
       if (!calGuardarTodas(calTodas().filter(y => y.id !== e.id))) return;
       await calFotosSueltas(ya.fotos); cerrarHoja(); renderCalidad(); calRepintarCapa(); if (typeof selCod !== 'undefined' && selCod) renderCard();
       return toast('Evaluación eliminada definitivamente.', {tipo: 'bien'});
@@ -1664,19 +1708,27 @@ function calAccionesEnlazar(e) {
 }
 function abrirFichaCal(e) {
   const F = FICHAS[e.fmt], R = fichaRes(e), P = fichaPar(e), segs = fichaSegs(e), cab = e.cab || {};
+  // Arriba: el resultado, los botones y los seguimientos. Lo demás (ya está en el PDF) queda agrupado y plegado.
+  const datos = `<div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv(F.resp, e.contratista)}${kv('Fiscal de calidad', e.evaluador)}${kv('Zona', e.zona)}${kv('Formato', F.cod)}${kv('Resultados informados a', e.informado)}</div>`
+    + F.secs.filter(s => s.tipo === 'campos').map(s => fCamposHtml(s, cab)).join('');
+  const ests = F.secs.filter(s => s.tipo !== 'campos').map(s => { const n = ((e.est || {})[s.k] || []).filter(filaCon).length;
+    return calDet(s.c || s.t, n ? `${n} ${n === 1 ? s.uno.toLowerCase() : calVarios(s.uno)}` : '', calSinH4(fTablaHtml(s, (e.est || {})[s.k], P, cab, e)), 'chart'); }).join('');
+  const hechos = segs.filter(x => x.hecho).map(x => { const h = x.hecho, pie = [h.evaluador ? 'Fiscal: ' + h.evaluador : '', h.informado ? 'Resultados informados a ' + h.informado : '', h.fueraVentana ? `Anotado fuera de la ventana del instructivo${typeof h.dias === 'number' ? ` (${h.dias} días después)` : ''}` : '', h.fuera ? 'fuera del lote (prueba)' : '', h.obs || ''].filter(Boolean);
+      return x.s.secs.map(s => s.tipo === 'campos' ? fCamposHtml(Object.assign({}, s, {t: `${x.s.t} · ${s.t.toLowerCase()}`}), h.cab || {}) : fTablaHtml(Object.assign({}, s, {t: `${x.s.t} · ${fechaCortaDM(h.fecha)}`}), (h.est || {})[s.k], P, h.cab, e)).join('') + (pie.length ? `<p class="pie">${esc(pie.join(' · '))}</p>` : ''); }).join('');
+  const nF = (e.fotos || []).length, obs = `${e.obs ? `<p>${esc(e.obs)}</p>` : ''}${nF ? `<div class="cal-fotos" id="calFotos"></div>` : ''}`, nC = (e.correcciones || []).length;
   abrirHoja(`${F.t} · lote ${e.cod}`, `
-    <div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${calResTxt(R, true)}</span>` : '<span>Sin calificar: ningún resultado tiene parámetro.</span>'}</div>
-    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv(F.resp, e.contratista)}${kv('Fiscal de calidad', e.evaluador)}${kv('Zona', e.zona)}${kv('Formato', F.cod)}${kv('Resultados informados a', e.informado)}</div>${calFueraHtml(e)}${calParSinHtml(e)}
+    <div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${calResTxt(R, true)}</span>` : '<span>Sin calificar: ningún resultado tiene parámetro.</span>'}<small>${esc([e.hac, fechaCorta(e.fecha), e.evaluador].filter(Boolean).join(' · '))}</small></div>${calFueraHtml(e)}${calParSinHtml(e)}
+    ${calAccionesHtml(e)}
     <h4>Resultados</h4>${fIndsHtml(R.ind) || '<p class="vacio">Sin resultados.</p>'}
     ${e.fmt === 'fert' ? fertSalidasHtml(e) : ''}
     ${segs.length ? `<h4>Seguimientos</h4><div class="cos-lista">${segs.map(x => `<button type="button" class="cos-fila" ${e._nube ? 'disabled' : `data-segk="${x.s.k}"`}><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>${esc(x.s.t)}</b><small>${x.hecho ? `Anotado el ${esc(fechaCorta(x.hecho.fecha))}${x.hecho.fueraVentana ? ' · fuera de la ventana' : ''}${e._nube ? '' : ' · toque para corregir'}` : x.estado === 'espera' ? `Toca el ${esc(fechaCorta(x.toca))} · se anota desde el ${esc(fechaCorta(x.desde))}` : `Toca el ${esc(fechaCorta(x.toca))}${e._nube ? '' : ' · toque para anotarlo'}`}</small></span>${e._nube ? '' : ico('chevRight')}</button>`).join('')}</div>` : ''}
-    ${F.secs.map(s => s.tipo === 'campos' ? fCamposHtml(s, cab) : fTablaHtml(s, (e.est || {})[s.k], P, cab, e)).join('')}
-    ${segs.filter(x => x.hecho).map(x => { const h = x.hecho, pie = [h.evaluador ? 'Fiscal: ' + h.evaluador : '', h.informado ? 'Resultados informados a ' + h.informado : '', h.fueraVentana ? `Anotado fuera de la ventana del instructivo${typeof h.dias === 'number' ? ` (${h.dias} días después)` : ''}` : '', h.fuera ? 'fuera del lote (prueba)' : '', h.obs || ''].filter(Boolean);
-      return x.s.secs.map(s => s.tipo === 'campos' ? fCamposHtml(Object.assign({}, s, {t: `${x.s.t} · ${s.t.toLowerCase()}`}), h.cab || {}) : fTablaHtml(Object.assign({}, s, {t: `${x.s.t} · ${fechaCortaDM(h.fecha)}`}), (h.est || {})[s.k], P, h.cab, e)).join('') + (pie.length ? `<p class="pie">${esc(pie.join(' · '))}</p>` : ''); }).join('')}
-    ${e.obs ? `<h4>Observaciones</h4><p>${esc(e.obs)}</p>` : ''}
-    ${(e.fotos || []).length ? `<div class="cal-fotos" id="calFotos"></div>` : ''}
-    ${calCorrHtml(e)}
-    ${calAccionesHtml(e)}`, 'alta');
+    <h4 class="cal-det-t">Detalle <small>también está en el informe PDF</small></h4>
+    ${calDet('Datos de la evaluación', [F.resp, 'fiscal', 'zona'].join(', ').toLowerCase(), datos)}
+    ${ests}
+    ${calDet('Seguimientos anotados', '', hechos, 'calendar')}
+    ${calDet('Observaciones y fotos', [e.obs ? '1 observación' : '', nF ? (nF === 1 ? '1 foto' : nF + ' fotos') : ''].filter(Boolean).join(' · '), obs, 'camera')}
+    ${calDet('Correcciones', nC ? String(nC) : '', calSinH4(calCorrHtml(e)), 'edit')}
+    ${calAccionesPieHtml(e)}`, 'alta');
   document.querySelectorAll('#hojaBody [data-segk]').forEach(b => { b.onclick = () => seguimientoCal(e.id, b.dataset.segk); });
   calAccionesEnlazar(e);
 }
@@ -1686,15 +1738,16 @@ function abrirEvalCal(id) {
   const s = calSub(e.labor, e.sub), pv = calPorVariable(e), porPunto = s ? s.vars.filter(v => !v.unaVez) : [];
   const celda = (v, x) => { const c = calOkUi(v, x); return c === null ? '<td>—</td>' : `<td class="${c ? 'ok' : 'no'}">${esc(v.tipo === 'num' && calNum(x) !== null ? nf.format(calNum(x)) : String(x))}</td>`; }; // como el formulario: un negativo o un texto en rojo
   abrirHoja(`${calNom(e)} · lote ${e.cod}`, `
-    <div class="nota est-${calCls(e.res)} cal-res">${e.tot ? `<b>${e.res}: ${nf0.format(e.pct)} % de cumplimiento</b><span>${calResTxt(e, false)}</span>` : '<span>Sin calificar.</span>'}</div>
-    <div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv('Contratista, frente o cuadrilla', e.contratista)}${kv('Evaluador', e.evaluador)}${kv('Puntos de muestreo', String((e.puntos || []).length))}${kv('Zona', e.zona)}${kv('Resultados informados a', e.informado)}</div>${calFueraHtml(e)}
+    <div class="nota est-${calCls(e.res)} cal-res">${e.tot ? `<b>${e.res}: ${nf0.format(e.pct)} % de cumplimiento</b><span>${calResTxt(e, false)}</span>` : '<span>Sin calificar.</span>'}<small>${esc([e.hac, fechaCorta(e.fecha), e.evaluador].filter(Boolean).join(' · '))}</small></div>
+    ${calFueraHtml(e)}${calAccionesHtml(e)}
     <h4>Resultado por variable</h4>
     <div class="cal-vars">${pv.map(x => `<div class="${x.n ? (x.ok === x.n ? 'ok' : x.ok / x.n >= .75 ? 'medio' : 'no') : ''}"><span>${esc(x.v.t)}<small>Meta ${esc(metaTxt(x.v))}</small></span><b>${x.n ? esc(x.val) : '—'}<small>${x.n ? `${x.ok} de ${x.n} cumplen` : 'sin dato'}</small></b></div>`).join('')}</div>
-    ${porPunto.length && (e.puntos || []).length ? `<h4>Puntos</h4><div class="tabla-cal"><table><thead><tr><th>Punto</th>${porPunto.map(v => `<th>${esc(v.t)}<small>${esc(v.u)}</small></th>`).join('')}</tr></thead><tbody>${e.puntos.map((p, i) => `<tr><th>${i + 1}${p.lat ? ' ' + ico('pin') : ''}</th>${porPunto.map(v => celda(v, p.v[v.k])).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
-    ${e.obs ? `<h4>Observaciones</h4><p>${esc(e.obs)}</p>` : ''}
-    ${(e.fotos || []).length ? `<div class="cal-fotos" id="calFotos"></div>` : ''}
-    ${calCorrHtml(e)}
-    ${calAccionesHtml(e)}`);
+    <h4 class="cal-det-t">Detalle <small>también está en el informe PDF</small></h4>
+    ${calDet('Datos de la evaluación', 'contratista, evaluador, zona', `<div class="kvs">${kv('Fecha', fechaCorta(e.fecha))}${kv('Lote', e.cod + ' · ' + (e.hac || ''))}${kv('Contratista, frente o cuadrilla', e.contratista)}${kv('Evaluador', e.evaluador)}${kv('Puntos de muestreo', String((e.puntos || []).length))}${kv('Zona', e.zona)}${kv('Resultados informados a', e.informado)}</div>`)}
+    ${calDet('Puntos', `${(e.puntos || []).length} puntos`, porPunto.length && (e.puntos || []).length ? calSinH4(`<h4>Puntos</h4><div class="tabla-cal"><table><thead><tr><th>Punto</th>${porPunto.map(v => `<th>${esc(v.t)}<small>${esc(v.u)}</small></th>`).join('')}</tr></thead><tbody>${e.puntos.map((p, i) => `<tr><th>${i + 1}${p.lat ? ' ' + ico('pin') : ''}</th>${porPunto.map(v => celda(v, p.v[v.k])).join('')}</tr>`).join('')}</tbody></table></div>`) : '', 'chart')}
+    ${calDet('Observaciones y fotos', [e.obs ? '1 observación' : '', (e.fotos || []).length ? ((e.fotos || []).length === 1 ? '1 foto' : (e.fotos || []).length + ' fotos') : ''].filter(Boolean).join(' · '), `${e.obs ? `<p>${esc(e.obs)}</p>` : ''}${(e.fotos || []).length ? `<div class="cal-fotos" id="calFotos"></div>` : ''}`, 'camera')}
+    ${calDet('Correcciones', (e.correcciones || []).length ? String((e.correcciones || []).length) : '', calSinH4(calCorrHtml(e)), 'edit')}
+    ${calAccionesPieHtml(e)}`);
   calAccionesEnlazar(e);
 }
 /* ── Calidad en la tarjeta del lote ──

@@ -202,6 +202,7 @@ function alPosicion(pos) {
   if (h !== null) { const d = Number.isFinite(GPS.rumbo) ? ((h - GPS.rumbo + 540) % 360) - 180 : 0; GPS.rumbo = Number.isFinite(GPS.rumbo) ? (Math.abs(d) < 3 ? GPS.rumbo : (GPS.rumbo + d * .3 + 360) % 360) : h; }
   const primera = !GPS.fix, G = giroCfg(), aqui = {lat, lng};
   GPS.fix = {lat, lng, acc, v, t, reloj: Date.now()};
+  if (typeof medTick === 'function') medTick(); // Calidad: medir la muestra con GPS
   // Rumbo estable para el mapa: se recalcula cada vez que se avanza la distancia base con buena precisión.
   GPS.movN = v !== null && v >= G.vMin ? (GPS.movN || 0) + 1 : 0;
   if (acc <= G.accMax) {
@@ -541,7 +542,7 @@ function pintarLista() {
 
 /* ── Pantalla encendida durante la visita ── */
 let _wake = null;
-async function pedirPantalla() { if (!S.pantalla || !(VISITA || VUELO.on) || !('wakeLock' in navigator) || _wake) return; try { _wake = await navigator.wakeLock.request('screen'); _wake.addEventListener('release', () => { _wake = null; }); } catch (_) {} }
+async function pedirPantalla() { if (!S.pantalla || !(VISITA || VUELO.on || (typeof medActivo === 'function' && medActivo())) || !('wakeLock' in navigator) || _wake) return; try { _wake = await navigator.wakeLock.request('screen'); _wake.addEventListener('release', () => { _wake = null; }); } catch (_) {} }
 function soltarPantalla() { if (_wake) { _wake.release().catch(() => {}); _wake = null; } }
 // Al volver a primer plano el GPS tarda unos segundos en dar lecturas: se da ese margen antes de avisar «sin señal».
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (GPS.watch !== null) GPS.inicioT = Date.now(); pedirPantalla(); } else if (VISITA) kvSet('visita_activa', VISITA); });

@@ -1,5 +1,17 @@
 # Cambios
 
+## V181226A · 18-dic-2026 · Calidad: medir la muestra con GPS, línea de 100 m, PDF de una hoja y pantallas más simples
+- En **Despoblación**, botón **«Medir la muestra N con GPS»**: el fiscal se para al inicio del surco, la app fija el punto y le dice cuánto le falta mientras camina contando los vacíos. Al llegar a los **100 m** (o los metros que se elijan) avisa con **sonido, vibración y destello**.
+- **Largo de cada muestra** en los datos de la evaluación: 100 m por defecto, o 50 m u otro valor.
+- Si el surco se acaba antes, **«Llegué aquí»** guarda la muestra con los metros reales; el % de despoblación se calcula sobre los metros medidos de verdad.
+- Las muestras medidas con GPS llevan un punto en la lista, se ven como una línea en el mapa del informe y en el KML. Se puede seguir anotando con cinta como antes.
+- La distancia es en línea recta y el GPS del teléfono tiene un margen de 3 a 10 m (más bajo caña alta o árboles).
+- **La muestra medida con GPS es una línea** (del inicio al final del surco), del color de su resultado, en el mapa de la app, en el PDF y en Google Earth. La interpolación usa toda la línea (la distancia se mide al surco medido), no solo el centro; cada muestra pesa lo mismo. Las anotadas con cinta siguen siendo un punto.
+- **Descargas del fiscal**: solo **Informe PDF** y **Enviar PDF por WhatsApp** (solo el PDF). Excel, KMZ, la base de datos y tableros y la copia en ZIP quedan para el administrador (principal o de Calidad).
+- **Hoja de la evaluación más simple**: arriba el resultado, los botones (PDF, WhatsApp, Ver en el mapa) y los seguimientos; los datos, las muestras, las observaciones, las fotos y las correcciones quedan agrupados y plegados (también están en el PDF).
+- **Todos los informes PDF de Calidad son de una sola hoja ejecutiva**, en todas las labores. El de cada evaluación: datos generales, resultados y el mapa (con las líneas de las muestras). El del período: cifras, resumen por labor, los lotes que requieren atención, por responsable y por finca (lo que no cabe se resume en una línea). Sin la tabla de coordenadas, las correcciones, las fotos ni el método; eso queda en la app y en el Excel y el KMZ del administrador.
+- **Resumen de Calidad más corto**: «Por responsable de la labor» y «Cómo se calcula» quedan plegados.
+
 ## V171226C · 17-dic-2026 · Lote cosechado: Montelimar y desde el mapa
 - **Montelimar**: los lotes que cosecha Montelimar (fuera del plan de CASUR) también se marcan **«Lote cosechado»**, con fecha, área y toneladas, comparadas con las del aforo. En Cosecha › Montelimar, el coordinador o el administrador toca el lote y se abre su hoja.
 - **Desde el mapa**: en la tarjeta del lote, el coordinador o el administrador tiene el botón **«Lote cosechado»** (plan de CASUR o Montelimar).

@@ -174,13 +174,14 @@ function calInformeGeneral(es) {
 /* ── Reporte de una evaluación: la ficha, lista para imprimir y firmar ── */
 /* Cálculos por estación o muestra que van debajo de lo anotado (como en el formato de papel). */
 const RP_DERIV = {
+  'despob|mue': (r, cab) => { const v = calNum(r.v.v), l = despLargo(r, cab); return [['Largo de la muestra', 'm', l], ['Despoblación', '%', v === null ? null : v / l * 100]]; },
   'riego|mue': r => [['Lámina aplicada', 'mm', riegoLamina(r)], ['Agua que llega al lote', '%', riegoEf(r)]],
   'fert|estat': (r, cab) => { const m = fertMuestra(r, cab || {}); return [[`Total neto de la muestra`, (cab || {}).unidad || 'kg', m ? m.total : null], ['Dosis calculada', 'qq/ha', m ? m.qq : null]]; }
 };
 function rpEstaciones(filas, sec, rows, P, titulo, cab, fmt, e) {
   const cs = sec.grupos.flatMap(g => g.campos.map(c => ({c, g: g.pre || ''}))), idx = (rows || []).map((r, i) => i).filter(i => filaCon(rows[i])); if (!idx.length) return;
   const der = RP_DERIV[fmt + '|' + sec.k], f2 = {fmt: '0.00', b: 1, col: XC.azul};
-  rpSeccion(filas, titulo || sec.t, `${idx.length} ${idx.length === 1 ? sec.uno.toLowerCase() : calVarios(sec.uno)}`);
+  rpSeccion(filas, titulo || (sec.medir ? `Muestras (largo de «Datos»: ${nf.format(despLargo(null, cab))} m)` : sec.t), `${idx.length} ${idx.length === 1 ? sec.uno.toLowerCase() : calVarios(sec.uno)}`);
   for (let a = 0; a < idx.length; a += 10) {
     const tramo = idx.slice(a, a + 10), relleno = Array.from({length: 10 - tramo.length}, () => ({v: ''}));
     rpTabla(filas, [{t: sec.uno, h: 'l'}].concat(Array.from({length: 10}, (_, k) => ({t: tramo[k] === undefined ? '' : String(tramo[k] + 1)}))),
@@ -339,6 +340,7 @@ function calActFilas(es) {
           if (calHay(x)) gen[col(`g:${pre}${c.k}`, pre + fTit(c, e), fU(c, cab) || c.um, true)] = val(c, x, cab); });
         else ((est || {})[s.k] || []).forEach((r, i) => { if (!filaCon(r)) return; const v = {};
           s.grupos.forEach(g => g.campos.forEach(c => { if (calHay(r.v[c.k])) v[col(`m:${s.k}:${c.k}`, (g.t && s.grupos.length > 1 ? g.pre || g.t : '') ? `${g.pre || g.t} · ${fTit(c, e)}`.replace(/^(.+) · \1 · /, '$1 · ') : fTit(c, e), fU(c, cab) || c.um, false)] = val(c, r.v[c.k], cab); }));
+          if (s.medir) v[col(`m:${s.k}:largo`, 'Largo de la muestra', 'm', false)] = despLargo(r, cab);
           muestras.push({sec: s.c || s.t, n: i + 1, v, r}); });
       });
       if (!muestras.length) muestras.push({sec: '', n: '', v: {}, r: null});

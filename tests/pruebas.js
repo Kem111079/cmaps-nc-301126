@@ -656,7 +656,7 @@ async function suite(nav, disp, extra) {
       okx = /^calidad_siembra_1301_.*\.xlsx$/.test(dl.suggestedFilename()) && /name="Reporte"/.test(wb) && /name="Datos base"/.test(wb) && /<autoFilter /.test(h2) && !!z['xl/media/image1.png'] && b.length < sinComp * .7; det += ` · ${b.length} bytes de ${sinComp} sin comprimir`; }
     ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
   { // Base de datos y tableros: ventana con rango de fechas y labor; un solo Excel con tableros, resumen y datos por labor
-    await p.evaluate(() => { mostrarTab('calidad'); calVista = 'lista'; pintarListaCal(); }); await espera(400);
+    await p.evaluate(() => { localStorage.setItem(CALADM_KEY, '1'); mostrarTab('calidad'); calVista = 'lista'; calTabV = 'eval'; pintarListaCal(); }); await espera(400); // la base de datos es del administrador
     await p.click('#calBase'); await espera(300);
     const v = await p.evaluate(() => { const r = {chips: document.querySelectorAll('#cbRangos [data-cbr]').length, cuenta: $('cbCuenta').textContent};
       $('cbDesde').value = '2030-01-01'; $('cbDesde').dispatchEvent(new Event('input')); r.vacio = $('cbBajar').disabled && /posterior|No hay/.test($('cbCuenta').textContent);
@@ -674,6 +674,21 @@ async function suite(nav, disp, extra) {
     ok('Base de datos en Excel: rango de fechas, tablero general, un tablero por labor con listas para elegir, resumen y datos', v.chips === 5 && v.vacio && v.todo && desb <= 0 && okb, JSON.stringify(v) + ' · ' + det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
+  { // El fiscal (sin modo administrador): solo PDF y WhatsApp (solo el PDF); el detalle queda plegado
+    const fz = await p.evaluate(async id => {
+      localStorage.removeItem(CALADM_KEY); const r = {}; abrirEvalCal(id); await new Promise(res => setTimeout(res, 300)); const hb = $('hojaBody');
+      r.hoja = !!$('calPdfUna') && !!$('calWaUna') && !$('calXlUna') && !$('calKmzUna') && /PDF por WhatsApp/.test($('calWaUna').textContent) && !!$('calCorregir');
+      r.arriba = hb.innerHTML.indexOf('calPdfUna') < hb.innerHTML.indexOf('cal-det"') && hb.querySelectorAll('details.cal-det').length >= 2 && ![...hb.querySelectorAll('details.cal-det')].some(d => d.open) && /Datos de la evaluación/.test(hb.textContent);
+      cerrarHoja(); mostrarTab('calidad'); calVista = 'lista'; calTabV = 'res'; pintarListaCal(); const t = $('tabCalidad');
+      r.lista = !!t.querySelector('#calPdf') && !!t.querySelector('#calWa') && !t.querySelector('#calBase') && !t.querySelector('#calXl') && !t.querySelector('#calKmz') && !t.querySelector('#calZip') && !t.querySelector('[data-calexp]');
+      r.resumen = !!t.querySelector('details.cal-det') && /Por responsable de la labor/.test(t.querySelector('details.cal-det').textContent) && !t.querySelector('details.cal-det').open;
+      // WhatsApp del fiscal: solo el PDF
+      const o = window.compartirArchivos; let fs = null; window.compartirArchivos = async x => { fs = x.map(f => f.nombre); return true; };
+      try { await calEnviarWa(id); } finally { window.compartirArchivos = o; } r.wa = !!fs && fs.length === 1 && /\.pdf$/.test(fs[0]);
+      localStorage.setItem(CALADM_KEY, '1'); abrirEvalCal(id); await new Promise(res => setTimeout(res, 300)); r.adm = !!$('calXlUna'); cerrarHoja(); localStorage.removeItem(CALADM_KEY); calTabV = 'eval'; pintarListaCal();
+      return r; }, fs1.id);
+    ok('Fiscal: solo Informe PDF y Enviar PDF por WhatsApp (solo el PDF); Excel, KMZ y la base de datos solo el administrador', fz.hoja && fz.lista && fz.wa && fz.adm, JSON.stringify(fz));
+    ok('Hoja de la evaluación y Resumen: resultado y botones arriba, el detalle agrupado y plegado', fz.arriba && fz.resumen, JSON.stringify(fz)); }
   // Protección de lo anotado: varias evaluaciones en curso (una por lote), copia de seguridad, muestras sin agregar,
   // papelera de 30 días con Deshacer, y corrección fuera del lote (los valores sí; las coordenadas no) con registro.
   const AYU = `window.__esp = ms => new Promise(res => setTimeout(res, ms));
@@ -745,7 +760,7 @@ async function suite(nav, disp, extra) {
     r.corr = {n: (e.correcciones || []).length, geo: c.geo, d: c.d > 0, por: !!c.por, cambios: (c.cambios || []).map(x => `${x.q}: ${x.de} > ${x.a}`).join('; ')};
     r.coords = e.est.mue.every((x, i) => x.lat === e0.est.mue[i].lat && x.lng === e0.est.mue[i].lng);
     r.papel = calPapel().filter(x => x.tipo === 'version' && x.obj.id === id).length;
-    abrirEvalCal(id); r.det = /Registro de correcciones/.test($('hojaBody').textContent) && /fuera del lote/.test($('hojaBody').textContent) && /Muestra 1 · Metros vacíos en la muestra: 3 → 2/.test($('hojaBody').textContent); cerrarHoja();
+    abrirEvalCal(id); r.det = /Correcciones/.test($('hojaBody').textContent) && /fuera del lote/.test($('hojaBody').textContent) && /Muestra 1 · Metros vacíos en la muestra: 3 → 2/.test($('hojaBody').textContent); cerrarHoja();
     // Volver a la versión anterior: regresa el valor de antes y la corregida queda en la papelera
     calPapelRestaurar(calPapel().find(x => x.tipo === 'version' && x.obj.id === id).pid);
     // El registro se conserva y la vuelta queda anotada
@@ -767,6 +782,123 @@ async function suite(nav, disp, extra) {
   ok('Corrección fuera del lote: queda el registro (quién, cuándo, dónde, antes → después) y las coordenadas no cambian', pb2.corr.n === 1 && pb2.corr.geo === 'fuera' && pb2.corr.d && pb2.corr.por && /Muestra 1 · Metros vacíos en la muestra: 3 > 2/.test(pb2.corr.cambios) && /Observaciones/.test(pb2.corr.cambios) && pb2.coords && pb2.papel === 1 && pb2.det, JSON.stringify(pb2.corr));
   ok('Papelera: versión anterior, evaluación eliminada y evaluación en curso descartada se restauran; lo de más de 30 días se borra', pb2.restaura && pb2.elim && pb2.elimDes && pb2.elimVuelve && pb2.desc && pb2.descVuelve && pb2.boton && pb2.hoja && pb2.purga, JSON.stringify(pb2));
   ok('Papelera: hoja sin desborde lateral', await desborde('#hojaBody') <= 0);
+  // Medir la muestra con GPS (despoblación): se fija el inicio, se camina por un surco simulado y la app avisa al llegar.
+  // GPS simulado: inicio dentro del lote 1301 y un rumbo con los dos extremos de 100 m dentro; lecturas con un poco de ruido.
+  await p.evaluate(() => { window.__med = {beeps: 0, vib: []}; const A = function () { return {state: 'running', currentTime: 0, destination: {}, resume: () => Promise.resolve(),
+      createOscillator: () => ({type: '', frequency: {value: 0}, connect: x => x, start: () => { __med.beeps++; }, stop: () => {}}), createGain: () => ({gain: {setValueAtTime() {}, exponentialRampToValueAtTime() {}}, connect: x => x})}; };
+    window.AudioContext = A; window.webkitAudioContext = A; try { navigator.vibrate = x => { __med.vib.push(x); return true; }; } catch (_) {}
+    const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), pt = (o, d, rb) => [o[0] + d * Math.cos(rb) / 110574, o[1] + d * Math.sin(rb) / (111320 * k)];
+    const dentro = q => l.feats.some(f => contiene(f, q[1], q[0]));
+    let best = null; for (let a = 0; a < 16 && !best; a++) for (const s0 of [0, 20, 40, 60]) { const rb = a * Math.PI / 8, o = pt(c, s0, rb + Math.PI);
+      if ([0, 25, 50, 75, 100, 110].every(d => dentro(pt(o, d, rb)))) { best = {o, rb}; break; } }
+    // Las lecturas las da la prueba: se apaga la consulta real (el GPS emulado del navegador está en otro lugar).
+    try { const g = navigator.geolocation; window.__gcp = g.getCurrentPosition; g.getCurrentPosition = () => {}; } catch (_) {}
+    window.__surco = best; let semilla = 7; const rnd = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 - .5; };
+    window.__gpsEn = (d, acc = 5, ruido = 2) => { clearInterval(window.__gt); const q = pt(__surco.o, d, __surco.rb);
+      alPosicion({coords: {latitude: q[0] + rnd() * ruido * 2 / 110574, longitude: q[1] + rnd() * ruido * 2 / (111320 * k), accuracy: acc, speed: 0.8, heading: null}, timestamp: Date.now()}); };
+  });
+  const pm1 = await p.evaluate(async () => {
+    const r = {surco: !!window.__surco}; if (!__surco) return r;
+    cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    { const d = calBorDe('1301'); if (d) { calB = null; delete calBorMapa()[d.id]; calBorEscribir(); } } calB = null; _calBorId = null;
+    __gpsEn(0); await iniciarEvalCal('1301', 'despob'); const b = calB; r.largoDef = b && b.cab.largo === '100';
+    calIrPaso(calPasos(b).findIndex(x => x.k === 'mue')); await __esp(100);
+    r.boton = !!document.querySelector('#tabCalidad [data-medacc="abrir"]') && /Muestras de 100 m/.test(document.querySelector('#tabCalidad .q-sec-t h3').textContent);
+    // Señal mala: no fija el inicio
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(80);
+    r.fijando = b.medir && b.medir.est === 'fijando' && /Fijando el inicio/.test(document.querySelector('#tabCalidad .med-num').textContent);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 40, 3); await __esp(60); }
+    r.noFijaMala = b.medir.est === 'fijando';
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 2); await __esp(60); }
+    r.fija = b.medir.est === 'midiendo' && !!b.medir.ini && haversineM(b.medir.ini.lng, b.medir.ini.lat, __surco.o[1], __surco.o[0]) < 4;
+    // Camina 0 → 100 m: avisa a los 10 m del final (una vez) y al llegar; el número no baila quieto.
+    const vistos = []; let quieto = [];
+    for (let d = 5; d <= 85; d += 10) { for (let i = 0; i < 3; i++) { __gpsEn(d); await __esp(25); } vistos.push(document.querySelector('#tabCalidad [data-med="num"]').textContent); }
+    for (let i = 0; i < 6; i++) { __gpsEn(85, 6, 3); await __esp(30); quieto.push(MED.dS); }
+    r.baja = /Faltan 1\d m/.test(vistos[8]) && /Faltan 9\d m/.test(vistos[0]); r.quieto = Math.max(...quieto) - Math.min(...quieto) <= 4;
+    const b0 = __med.beeps; for (let i = 0; i < 3; i++) { __gpsEn(92); await __esp(30); } r.av10 = b.medir.av10 === true && __med.beeps === b0 + 1 && /Ya casi/.test(document.querySelector('#tabCalidad [data-med="num"]').textContent);
+    __gpsEn(130); await __esp(40); r.unaLectura = b.medir.est === 'midiendo'; // una lectura que salta no cuenta
+    __gpsEn(101); await __esp(40); __gpsEn(102); await __esp(150);
+    r.llego = b.medir.est === 'llego' && !!b.medir.fin && b.medir.d >= 95 && b.medir.d <= 108 && __med.vib.some(x => Array.isArray(x)) && document.body.classList.contains('med-llego')
+      && /Llegó a los 100 m/.test($('tabCalidad').textContent) && document.activeElement && document.activeElement.dataset.rap === 'mue';
+    if (!r.llego) { r.dbg = {m: calClon(b.medir || null), dS: MED.dS, okN: MED.okN, lect: MED.lect.slice(-3), vistos, act: (document.activeElement || {}).outerHTML ? document.activeElement.outerHTML.slice(0, 80) : '', tab: document.body.dataset.tab, vista: calVista}; return r; }
+    __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await __esp(60);
+    const f = b.est.mue[0] || {}; r.fila = f.v && f.v.v === '4' && f.largo === 100 && f.med && f.med.ini && f.med.fin && f.med.d >= 95 && !!f.sid && !!f.lat && !b.medir
+      && Math.abs(f.lat - (f.med.ini.lat + f.med.fin.lat) / 2) < 1e-6 && document.querySelector('#tabCalidad .f-raps button.gps') !== null;
+    // Surco que termina antes: «Llegué aquí» a los 60 m → muestra de 60 m y el % con esos metros
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 1); await __esp(40); }
+    for (let d = 10; d <= 60; d += 10) for (let i = 0; i < 3; i++) { __gpsEn(d, 5, 1); await __esp(20); }
+    document.querySelector('#tabCalidad [data-medacc="llegue"]').click(); await __esp(150);
+    r.pregCorto = /El GPS marca 6\d m/.test((document.querySelector('.pregunta') || {}).textContent || ''); await __si(1); await __esp(80);
+    r.corto = b.medir && b.medir.est === 'llego' && b.medir.corto === true && b.medir.largo >= 58 && b.medir.largo <= 62;
+    const lg = b.medir.largo; __escribir('#tabCalidad input[data-rap="mue"]', String(lg + 5)); r.errLargo = calRapAdd('mue') === false; // más vacíos que el largo: no
+    __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); await __esp(40);
+    const R = fichaRes(b), ind = R.ind.find(x => x.t === 'Despoblación del lote');
+    r.pct = b.est.mue.length === 2 && b.est.mue[1].largo === lg && Math.abs(ind.val - 7 / (100 + lg) * 100) < 1e-9 && R.ind.find(x => x.t === 'Espacios vacíos por muestra').u === 'm por muestra';
+    r.chipLargo = new RegExp(`2 · ${lg} m`).test(document.querySelector('#tabCalidad .f-raps').textContent);
+    // Manual con cinta: toma el largo de «Datos»
+    __gpsEn(30, 5, 1); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); await __esp(40); r.manual = !b.est.mue[2].largo && despLargo(b.est.mue[2], b.cab) === 100 && !b.est.mue[2].med;
+    // Corregir el largo de una muestra queda en el registro
+    const ant = calClon(b); ant.est = calClon(b.est); b.est.mue[2].largo = 80; r.dif = calDiferencias(ant, b, FICHAS.despob.secs, false).some(x => /Muestra 3 · Largo/.test(x.q) && x.de === '100' && x.a === '80'); delete b.est.mue[2].largo;
+    // Midiendo y se recarga: queda guardado el inicio
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 1); await __esp(40); } for (let i = 0; i < 3; i++) { __gpsEn(30, 5, 1); await __esp(30); }
+    r.guardaIni = b.medir.est === 'midiendo' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b.id].medir.ini.lat === b.medir.ini.lat;
+    r.ini = calClon(b.medir.ini); r.id = b.id; calGuardarBor(); return r;
+  });
+  ok('Medir con GPS: el botón aparece en las muestras y el largo de «Datos» es 100 m', pm1.surco && pm1.largoDef && pm1.boton, JSON.stringify(pm1));
+  ok('Medir con GPS: con señal mala no fija el inicio; con buena, lo fija donde está', pm1.fijando && pm1.noFijaMala && pm1.fija, JSON.stringify(pm1));
+  ok('Medir con GPS: la distancia baja al caminar, no baila quieto y avisa una vez a los 10 m del final', pm1.baja && pm1.quieto && pm1.av10, JSON.stringify(pm1));
+  ok('Medir con GPS: avisa al llegar (dos lecturas), la muestra guarda su tramo, su largo y su punto en el medio', pm1.unaLectura && pm1.llego && pm1.fila, JSON.stringify(pm1));
+  ok('Medir con GPS: surco corto con «Llegué aquí»: la muestra queda con sus metros y el % los usa', pm1.pregCorto && pm1.corto && pm1.errLargo && pm1.pct && pm1.chipLargo, JSON.stringify(pm1));
+  ok('Medir con GPS: lo anotado con cinta toma el largo de «Datos» y corregir el largo queda en el registro', pm1.manual && pm1.dif, JSON.stringify(pm1));
+  { const o = await p.evaluate(() => __surco.o); await p.context().setGeolocation({latitude: o[0], longitude: o[1], accuracy: 5}); }
+  await p.reload(); await p.waitForFunction(() => typeof COSECHA !== 'undefined' && COSECHA && typeof calB !== 'undefined', null, {timeout: 60000}); await espera(900);
+  await p.evaluate(AYU);
+  const pm2 = await p.evaluate(async ini => {
+    try { navigator.geolocation.getCurrentPosition = () => {}; } catch (_) {}
+    const r = {}; for (let k = 0; k < 20 && !(calB && calB.medir); k++) await __esp(150);
+    const b = calB; r.reabre = !!b && !!b.medir && b.medir.est === 'midiendo' && b.medir.ini.lat === ini.lat && !!document.querySelector('#tabCalidad .med-num');
+    if (!r.reabre) return r;
+    document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __si(1); await __esp(60);
+    r.cancela = !b.medir && !!document.querySelector('#tabCalidad [data-medacc="abrir"]');
+    // Terminar con una medición a medias: pregunta
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    r.pend = await (async () => { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="0"]'); if (c) c.click(); await pr; return /Está midiendo la muestra 4/.test(t); })();
+    r.sigue = !!b.medir; document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __esp(60);
+    // Lo anotado con cinta antes de medir no se mezcla con la muestra medida y vuelve al cancelar
+    b.rapPend = Object.assign(b.rapPend || {}, {mue: '4'}); calGuardarBor(); pintarFormCal();
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    const sinPend = !(b.rapPend || {}).mue && b.medir && b.medir.pend0 === '4';
+    document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __esp(60);
+    r.pend0 = sinPend && !b.medir && (b.rapPend || {}).mue === '4'; delete b.rapPend.mue;
+    // Al terminar en la orilla (fuera del lote), una muestra que ya llegó con sus vacíos escritos sí se agrega
+    const n0 = b.est.mue.length, fin = {lat: ini.lat + 0.0009, lng: ini.lng, acc: 4};
+    b.medir = {sk: 'mue', largo: 100, est: 'llego', ini: Object.assign({}, ini), fin, d: 100}; b.rapPend.mue = '2';
+    alPosicion({coords: {latitude: 11.479563, longitude: -85.841067, accuracy: 5, speed: 0, heading: null}, timestamp: Date.now()}); await __esp(40); r.fuera = calBloq(b);
+    { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="1"]'); if (c) c.click(); const ok = await pr;
+      const f = b.est.mue[n0] || {}; r.orilla = ok && /Agregar la muestra/.test(t) && b.est.mue.length === n0 + 1 && f.v.v === '2' && !!f.med && !b.medir; }
+    if (b.est.mue.length > n0) b.est.mue.splice(n0, 1);
+    // La evaluación guardada no lleva el estado del medidor
+    const e = calClon(b); r.vieja = (() => { const v = {fmt: 'despob', fecha: e.fecha, cab: {area: '1', largo: '100'}, est: {mue: [{v: {v: '3'}}, {v: {v: '5'}}]}}; const x = fichaRes(v).ind[0].val; return Math.abs(x - 4) < 1e-9; })();
+    calB = null; delete calBorMapa()[b.id]; calBorEscribir(); calVista = 'lista'; renderCalidad(); return r;
+  }, pm1.ini);
+  await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
+  ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
+  ok('Medir con GPS: lo anotado con cinta vuelve al cancelar y la muestra que llegó en la orilla se agrega al terminar', pm2.pend0 && pm2.fuera && pm2.orilla, JSON.stringify(pm2));
+  ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
+  const pmL = await p.evaluate(() => { // la muestra medida con GPS es una línea: en el mapa, la interpolación y el KML
+    const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), q = (dy, dx) => ({lat: c[0] + dy / 110574, lng: c[1] + dx / (111320 * k), acc: 4});
+    const fila = (y, v) => { const ini = q(y, -50), fin = q(y, 50); return {v: {v: String(v)}, lat: (ini.lat + fin.lat) / 2, lng: (ini.lng + fin.lng) / 2, acc: 4, largo: 100, med: {ini, fin, d: 100}}; };
+    const e = {id: 'pml', fmt: 'despob', cod: '1301', fecha: '2026-12-18', cab: {largo: '100', area: '4'}, est: {mue: [fila(-60, 2), fila(0, 20), fila(60, 4), {v: {v: '1'}, lat: q(30, 0).lat, lng: q(30, 0).lng, acc: 5}]}};
+    const v = calMapaVars(e)[0], r = {};
+    r.lin = v.filas.filter(f => f.lin).length === 3 && v.filas[3].lin === null && rgSeg2(0, 5, 0, 0, 10, 0) === 25 && rgSeg2(13, 4, 0, 0, 10, 0) === 25;
+    const cv = rgMapaCanvas(e, v, 800, 600); r.canvas = cv.width === 800 && cv.radio >= 30;
+    // Sobre la línea de la muestra 2 (20 %: no cumple) el mapa es rojo; el centro de la muestra 1 (2 %) es verde
+    const kml = kmlDoc('x', kmlEval(e)); r.kml = (kml.match(/<LineString>/g) || []).length === 3 && /<LineStyle><color>/.test(kml);
+    return r; });
+  ok('Muestra medida con GPS: es una línea en el mapa, la interpolación usa toda la línea y el KML la dibuja', pmL.lin && pmL.canvas && pmL.kml, JSON.stringify(pmL));
   const pb3 = await p.evaluate(async () => {
     const r = {}; cerrarHoja();
     // Lista (cosecha): corregir un punto ya guardado fuera del lote; uno nuevo no se puede
@@ -1128,12 +1260,17 @@ async function suite(nav, disp, extra) {
     const pS = valido(await pdfEvalCal('pb8-sie', true)), pC = valido(await pdfEvalCal('pb8-cos', true)), pN = valido(await pdfEvalCal('pb8-sin', true)), pF = valido(await pdfEvalCal('pb8-fer', true));
     r.pdf = [pS, pC, pN, pF].map(x => typeof x === 'string' ? x : x.nP + 'p/' + x.img + 'i').join(',');
     r.pdfOk = [pS, pC, pN, pF].every(x => typeof x === 'object');
-    r.pdfTxt = r.pdfOk && pS.t.includes('(Informe t\xe9cnico de control de calidad)') && pS.t.includes('(Estaci\xf3n 6)') && pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
-      && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img >= 1 + vS.length && /\(P\xe1gina 1 de \d+\)/.test(pS.t)
+    // Informe ejecutivo: una sola hoja con los generales, los resultados y un mapa; sin coordenadas
+    r.pdfTxt = r.pdfOk && [pS, pC, pN, pF].every(x => x.nP === 1 && x.t.includes('(P\xe1gina 1 de 1)')) && pS.t.includes('(Informe ejecutivo de control de calidad)') && !pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
+      && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img === 2 && pS.t.includes('(Resultados de la evaluaci\xf3n)') && pS.t.includes('(Datos generales)')
       && pC.t.includes('(Mapa \xb7 Cumplimiento del punto)') && pN.t.includes('no tienen ubicaci\xf3n GPS') && pN.img === 1;
     // Informe del período (lo filtrado)
     const filAntes = Object.assign({}, calFil); calFil.labor = ''; calFil.dias = 0;
-    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Evaluaciones del per\xedodo)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.nP === 1 && pP.t.includes('(Informe ejecutivo de control de calidad)') && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Lotes que requieren atenci\xf3n)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    // Con muchas evaluaciones, labores y responsables sigue siendo una hoja (las tablas se acortan y avisan cuántas faltan)
+    const muchas = Array.from({length: 45}, (_, i) => Object.assign({}, sie, {id: 'pb8-m' + i, cod: String(1000 + i), hac: 'Hacienda con un nombre bastante largo ' + i, contratista: 'Contratista de prueba número ' + (i % 14), res: i % 3 ? 'Malo' : 'Bueno', pct: i % 3 ? 40 + i : 95}));
+    const pM = valido(await calConFuente({es: muchas, todas: muchas, desde: '', labor: '', linea: false}, () => pdfCalidad(true))), yM = typeof pM === 'object' ? [...pM.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
+    r.periodoMuchas = typeof pM === 'object' && pM.nP === 1 && yM.every(y => y === 22 || (y > 36 && y < 792)) && /\(Y \d+ (responsables|evaluaciones) m\xe1s/.test(pM.t);
     // KML: XML válido, una marca por estación más el lote, color según el parámetro
     const kml = await kmzEvalCal('pb8-sie', true), doc = new DOMParser().parseFromString(kml, 'application/xml'), pm = [...doc.getElementsByTagName('Placemark')];
     r.kml = !doc.getElementsByTagName('parsererror').length && pm.length === 7 && pm[0].getElementsByTagName('Polygon').length >= 1
@@ -1147,6 +1284,7 @@ async function suite(nav, disp, extra) {
     // Botones: en el detalle (KMZ y mapa solo con estaciones ubicadas) y en la lista; descargan con su nombre
     const bajados = [], dOrig = descargarBlob; window.descargarBlob = (n, b) => bajados.push([n, b.type, b.size]);
     try {
+      localStorage.setItem(CALADM_KEY, '1'); // Excel y KMZ: solo el administrador
       mostrarTab('calidad'); abrirEvalCal('pb8-sie'); await new Promise(x => setTimeout(x, 200));
       r.botones = !!$('calPdfUna') && !!$('calWaUna') && !!$('calEstMapa') && !!$('calKmzUna');
       $('calPdfUna').click(); await new Promise(x => setTimeout(x, 20)); r.espera = $('calPdfUna').disabled && /Generando/.test($('calPdfUna').textContent);
@@ -1159,7 +1297,7 @@ async function suite(nav, disp, extra) {
       r.sinGps = !!$('calPdfUna') && !!$('calWaUna') && !$('calEstMapa') && !$('calKmzUna'); cerrarHoja();
       calVista = 'lista'; calTabV = 'eval'; renderCalidad(); await new Promise(x => setTimeout(x, 100));
       r.lista = !!$('calPdf') && !!$('calWa') && !!$('calKmz');
-    } finally { window.descargarBlob = dOrig; }
+    } finally { window.descargarBlob = dOrig; localStorage.removeItem(CALADM_KEY); }
     // Estaciones en el mapa de la app: un círculo numerado por estación y la barra con «Cerrar»
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 400));
     const capa = _rgCapa.getLayers(); r.mapa = capa.length === 6 && !$('estBar').hidden && /Siembra · lote 1301/.test($('estBar').textContent) && document.querySelectorAll('.leaflet-tooltip.est-num').length === 6
@@ -1178,10 +1316,14 @@ async function suite(nav, disp, extra) {
     const f3 = pts.slice(0, 3).map(q => ({lat: q.lat, lng: q.lng, val: 1}));
     r.dup = Math.abs(rgRadio({filas: f3.flatMap(q => [q, Object.assign({}, q)])}) - rgRadio({filas: f3})) < 1e-9;
     r.palabra = pdfLineas('a ' + 'x'.repeat(100), 100, 10).every(x => pdfAncho(x, 10) <= 100) && pdfLineas('Hacienda SanJerónimoDeLasMontañasAltasDelNorte', 80, 8.5, true).every(x => pdfAncho(x, 8.5, true) <= 80) && pdfAncho('í', 1000) === 278;
-    const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
-    calGuardarTodas(calTodas().concat([lar]));
+    const largo = 'Texto largo de observaciones. '.repeat(110), lar = Object.assign({}, sie, {id: 'pb8-larga', contratista: 'Juan\u000bPérez', obs: largo + ' fin', correcciones: [{t: Date.now(), por: 'X', geo: 'dentro', n: 1, cambios: [{q: 'Observaciones', de: largo, a: largo + ' fin'}]}]});
+    // Siembra con el seguimiento de 30 días anotado, el de 45–60 por hacer y una observación larga: muchos indicadores en una hoja
+    const llena = Object.assign({}, sie, {id: 'pb8-llena', obs: 'Semilla mal tapada en la parte baja del lote; se pidió repasar el tapado. '.repeat(4), seg: {g30: {fecha: sie.fecha, evaluador: 'Fiscal', est: {est: sie.est.est.map(() => ({v: {germ: '120'}}))}}}});
+    calGuardarTodas(calTodas().concat([lar, llena]));
+    const pLl = valido(await pdfEvalCal('pb8-llena', true)), yLl = typeof pLl === 'object' ? [...pLl.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
+    r.llena = typeof pLl === 'object' && pLl.nP === 1 && yLl.every(y => y === 22 || (y > 36 && y < 792)) && pLl.t.includes('(Fiscal de calidad)') && fichaRes(llena).ind.length >= 9;
     const pL = valido(await pdfEvalCal('pb8-larga', true)), ys = typeof pL === 'object' ? [...pL.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];
-    r.alta = typeof pL === 'object' && ys.length > 100 && ys.every(y => y > 15 && y < 792) && pL.t.includes('( fin)') === false && /fin\)/.test(pL.t) && pL.t.includes('/Title <FEFF');
+    r.alta = typeof pL === 'object' && pL.nP === 1 && ys.length > 20 && ys.every(y => y === 22 || (y > 36 && y < 792)) // nada sobre el pie de la hoja && !/fin\)/.test(pL.t) && /\x85\)/.test(pL.t) && pL.t.includes('/Title <FEFF'); // una observación larguísima se corta (…) y la hoja sigue siendo una
     const kL = await kmzEvalCal('pb8-larga', true); r.control = !/[\u000b]/.test(kL) && !new DOMParser().parseFromString(kL, 'application/xml').getElementsByTagName('parsererror').length && kmlEsc('a\u000bb') === 'ab'
       && /<\/description><styleUrl>/.test(kL);
     // Fotos: van en el PDF de la evaluación (con fecha y ubicación), en el anexo del período y citadas en el Excel
@@ -1191,16 +1333,16 @@ async function suite(nav, disp, extra) {
     calGuardarTodas(calTodas().concat([fot, fotNo]));
     const pFo = valido(await pdfEvalCal('pb8-fot', true)), pFn = valido(await pdfEvalCal('pb8-fotno', true)), pPf = valido(await pdfCalidad(true));
     const xF = JSON.stringify(calInformeEval(fot, {'pb8-foto1': await fotoGet('pb8-foto1')}));
-    r.fotos = typeof pFo === 'object' && pFo.img === pS.img + 1 && pFo.t.includes('(Registro fotogr\xe1fico)') && pFo.t.includes('(Foto 1)') && pFo.t.includes('11.500000, -85.900000')
-      && typeof pFn === 'object' && pFn.img === pS.img && pFn.t.includes('no est\xe1n en este tel\xe9fono')
-      && typeof pPf === 'object' && pPf.t.includes('(Anexo: registro fotogr\xe1fico)') && pPf.img >= 1
+    r.fotos = typeof pFo === 'object' && pFo.img === pS.img && pFo.nP === 1 && !pFo.t.includes('(Registro fotogr\xe1fico)') // el informe ejecutivo no lleva las fotos
+      && typeof pFn === 'object' && pFn.img === pS.img
+      && typeof pPf === 'object' && pPf.nP === 1 && !pPf.t.includes('(Anexo: registro fotogr\xe1fico)')
       && xF.includes('Registro fotográfico') && xF.includes(calFotoArchivo(fot, 0).slice(6)) && !JSON.stringify(calInformeEval(sie)).includes('Registro fotográfico');
     await fotoDel('pb8-foto1');
     // Enviar por WhatsApp: el PDF por la hoja de compartir. Chrome rechaza el Excel aunque canShare diga que sí: queda en Descargas
     const comp = [], bajadas = [], dB0 = window.descargarBlob, pausa = ms => new Promise(x => setTimeout(x, ms)), toque = {isActive: true};
     let falla = 0; window.descargarBlob = n => bajadas.push(n); Object.defineProperty(navigator, 'userActivation', {value: toque, configurable: true});
     navigator.share = async d => { if (falla) { falla--; throw new DOMException('x', 'NotAllowedError'); } comp.push(d.files.map(f => f.name).concat([d.text])); };
-    navigator.canShare = () => true;
+    navigator.canShare = () => true; localStorage.setItem(CALADM_KEY, '1'); // el administrador manda PDF y Excel (el fiscal, solo el PDF: prueba aparte)
     const w1 = await calEnviarWa('pb8-sie'); await pausa(100);
     r.wa1 = w1 === 'ok' && comp.length === 1 && comp[0][0] === rgArchivo(sie, 'pdf') && comp[0].length === 2 && comp[0][1].includes('lote ' + sie.cod) && bajadas.join() === rgArchivo(sie, 'xlsx')
       && /Excel quedó en Descargas/.test((document.querySelector('#toasts .toast') || {}).textContent || '');
@@ -1222,7 +1364,7 @@ async function suite(nav, disp, extra) {
     // Sin hoja de compartir: los dos quedan en Descargas
     delete navigator.share; delete navigator.canShare; bajadas.length = 0;
     const w4 = await calEnviarWa('pb8-sie'); await pausa(800); r.wa4 = w4 === 'descarga' && bajadas.length === 2;
-    delete navigator.userActivation;
+    delete navigator.userActivation; localStorage.removeItem(CALADM_KEY);
     delete navigator.share; delete navigator.canShare; window.descargarBlob = dB0; Object.assign(calFil, filAntes); document.querySelectorAll('.toast').forEach(t => t.remove());
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 300)); const capas0 = capasAbiertas();
     atrasUnaCapa(); r.atras = capas0 >= 1 && $('estBar').hidden && !_rgCapa.getLayers().length;
@@ -1234,19 +1376,19 @@ async function suite(nav, disp, extra) {
   ok('Despoblación: el mapa interpola el % de cada muestra, rojo donde más falta y nombra las más afectadas', pb8.despInt, pb8.despDet);
   ok('PDF: texto WinAnsi con acentos, paréntesis y símbolos; las líneas caben en su ancho', pb8.cad, JSON.stringify(pb8));
   ok('PDF: estructura válida (xref, páginas, largos) en siembra, cosecha, sin GPS y fertilización', pb8.pdfOk, pb8.pdf);
-  ok('PDF: trae encabezado, estaciones con coordenadas, un mapa por variable y número de página', pb8.pdfTxt, JSON.stringify(pb8));
-  ok('PDF del período: resúmenes y lista de evaluaciones', pb8.periodo, JSON.stringify(pb8));
+  ok('PDF ejecutivo: una sola hoja con encabezado, datos generales, resultados y el mapa; sin coordenadas', pb8.pdfTxt, JSON.stringify(pb8));
+  ok('PDF del período: una sola hoja ejecutiva con resumen por labor, por responsable y los lotes que requieren atención', pb8.periodo && pb8.periodoMuchas, JSON.stringify(pb8));
   ok('KML: válido, el lote y una marca por estación con su color y coordenadas; KMZ es un ZIP con doc.kml', pb8.kml && pb8.kmlP && pb8.kmz, JSON.stringify(pb8));
   ok('Botones: Informe PDF, Estaciones en el mapa y KMZ (solo con GPS) en el detalle; PDF y KMZ en la lista', pb8.botones && pb8.sinGps && pb8.lista, JSON.stringify(pb8));
   ok('Botones: muestran «Generando…» y descargan el PDF y el KMZ con su nombre', pb8.espera && pb8.boton && pb8.nombres, JSON.stringify(pb8));
   ok('Estaciones en el mapa: un círculo numerado por estación, en rojo la que no cumple; «Cerrar» las quita', pb8.mapa && pb8.cerrar, JSON.stringify(pb8));
   ok('Mapa: germinación y efectividad de herbicida (seguimientos) por estación; fertilización con el cincel más alejado', pb8.segs && pb8.peor, JSON.stringify(pb8));
   ok('Radio de influencia: dos estaciones con la misma lectura del GPS no lo achican', pb8.dup, JSON.stringify(pb8));
-  ok('PDF: una palabra larga se parte; una fila más alta que la página sigue en la siguiente; título en UTF-16', pb8.palabra && pb8.alta, JSON.stringify(pb8));
+  ok('PDF: una palabra larga se parte; una observación larguísima se corta y el informe sigue en una hoja; título en UTF-16', pb8.palabra && pb8.alta && pb8.llena, JSON.stringify(pb8));
   ok('KML: un carácter de control pegado en un nombre no lo invalida; orden del esquema KML 2.2', pb8.control, JSON.stringify(pb8));
   ok('Estaciones en el mapa: Atrás las cierra y empezar a medir también', pb8.atras && pb8.medir, JSON.stringify(pb8));
   ok('WhatsApp: en Chrome el PDF por la hoja y el Excel a Descargas; en iPhone juntos; «Enviar» si tardó; nunca falla en silencio', pb8.wa1 && pb8.wa2 && pb8.wa3 && pb8.wa4 && pb8.wa5 && pb8.wa6 && pb8.wa7, JSON.stringify(pb8));
-  ok('Fotos: en el PDF de la evaluación con fecha y ubicación, aviso si no están, anexo del período y citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
+  ok('Fotos: fuera de los PDF ejecutivos (evaluación y período); citadas en el Excel', pb8.fotos, JSON.stringify(pb8));
   await p.evaluate(() => { clearInterval(window.__gt); cerrarHoja(); mostrarTab('mapa'); detenerGps(); cerrarCard(); }); await espera(200);
 
   // Resumen: 5 pestañas completas, sin desborde
