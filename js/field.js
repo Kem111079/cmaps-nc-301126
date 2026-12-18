@@ -1349,6 +1349,7 @@ function renderAjustes() {
   const fila = (k, ic, tit, sub, extra = '') => `<button type="button" class="aj-mod${extra}" data-sec="${k}"><i>${ico(ic)}</i><span><b>${tit}</b><small>${sub}</small></span>${ico('chevRight')}</button>`;
   const v = VISITA, admNube = nubeLista() && adminOk();
   const SEC = {
+    mapas: ['map', 'Mapas sin señal', typeof mfSecHtml === 'function' ? mfSecHtml() : ''],
     estado: ['check', 'Estado de la app', `<div class="aj-filas">
         <div><span>Datos del aforo</span><b>al ${fDatos}</b></div>
         <div><span>Fechas de corte</span><b>${vencidos ? `<em class="mal">${vencidos} vencida${vencidos === 1 ? '' : 's'}</em>` : 'al día'}</b></div>
@@ -1383,7 +1384,7 @@ function renderAjustes() {
         <div><span>Espacio usado en el teléfono</span><b id="espacio">…</b></div>
       </div>
       ${meta.cortes_al ? '' : '<p class="pie">Mientras no se carguen cortes de la zafra en curso, la edad y el TCH de la zafra anterior vienen de la zafra 25/26.</p>'}
-      <div class="acciones"><button type="button" class="btn sec" onclick="revisarDatos()">${ico('rotate')} Volver a descargar los datos</button><button type="button" class="btn ter" onclick="borrarMapas()">Borrar mapas guardados</button></div>
+      <div class="acciones"><button type="button" class="btn sec" onclick="revisarDatos()">${ico('rotate')} Volver a descargar los datos</button><button type="button" class="btn ter" onclick="borrarMapas()">Borrar mapas de paso</button></div>
       ${admNube ? `<div class="acciones"><button type="button" class="btn pri" onclick="abrirPanelUsuarios()">${ico('users')} Usuarios de la app</button></div>` : ''}
       <div class="acciones"><button type="button" class="btn ter" onclick="bloquearAdmin()">${ico('lock')} Bloquear administración</button></div>`]
   };
@@ -1397,7 +1398,7 @@ function renderAjustes() {
     $('tabAjustes').innerHTML = `<header><h2>Ajustes</h2></header>
       <div class="aj-resumen"><span>${APP_VERSION} · datos al ${fDatos}${vencidos ? ` · <em class="mal">${vencidos} corte${vencidos === 1 ? '' : 's'} vencido${vencidos === 1 ? '' : 's'}</em>` : ''}</span><button type="button" class="btn-texto" onclick="actualizarApp()">${ico('download')} Actualizar</button></div>
       <h3 class="aj-grupo">Trabajo de campo</h3>
-      <div class="aj-menu">${fila('visita', 'flag', 'Visita de campo', visSub, v ? ' activa' : '')}</div>
+      <div class="aj-menu">${fila('visita', 'flag', 'Visita de campo', visSub, v ? ' activa' : '')}${typeof mfSub === 'function' ? fila('mapas', 'map', 'Mapas sin señal', esc(mfSub())) : ''}</div>
       <h3 class="aj-grupo">Esta app</h3>
       <div class="aj-menu">
         ${fila('pref', 'edit', 'Mis preferencias', `${esc(S.tecnico || 'Sin nombre')} · ${esOpt() ? 'Optimista' : 'Estimado'} · letra ${({normal: 'normal', grande: 'grande', muygrande: 'muy grande'})[S.letra || 'normal']}`)}
@@ -1411,6 +1412,7 @@ function renderAjustes() {
       </div>`;
   }
   $('tabAjustes').querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => abrirSecAjustes(b.dataset.sec)));
+  if (ajSec === 'mapas' && typeof mfEspacio === 'function') mfEspacio();
   const on = (id, fn) => { const e = $(id); if (e) e.addEventListener('change', fn); };
   on('ajTec', e => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v.length < 5) { e.target.value = S.tecnico; toast('El nombre es obligatorio.'); return; } S.tecnico = v.slice(0, 60); guardarAjustes(); latido(false); });
   on('ajEsc', e => cambiarEscenario(e.target.value));
@@ -1506,7 +1508,7 @@ function buscarAforo(q) {
     '<p class="vacio">Sin coincidencias. Pruebe con el código del lote o parte del nombre.</p>';
 }
 async function revisarDatos() { buscarActualizacion(await dataCache(), META, true); }
-async function borrarMapas() { try { await caches.delete('casur-tiles-v1'); toast('Mapas base guardados borrados.'); renderAjustes(); } catch (_) {} }
+async function borrarMapas() { try { await caches.delete('casur-tiles-v1'); toast('Mapas de paso borrados. Los de las fincas guardadas siguen: se borran en Ajustes › Mapas sin señal.', {ms: 6000}); renderAjustes(); } catch (_) {} }
 async function instalarApp() { if (!instalarEvt) return; instalarEvt.prompt(); await instalarEvt.userChoice.catch(() => null); instalarEvt = null; if (document.body.dataset.tab === 'ajustes') renderAjustes(); }
 const appInstalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let _avisoInst = false;
@@ -1524,10 +1526,10 @@ function avisarInstalacion() {
 /* ── Tablero del día: lo que hay que atender hoy, en una sola pantalla ── */
 function abrirTablero(forzar) {
   const pend = obsTodas().filter(esPendiente), altas = pend.filter(o => o.severidad === 'Alta');
-  const porVisitar = LISTA.filter(x => !x.hecho), venc = Object.values(LOTES).filter(corteVencido);
+  const porVisitar = LISTA.filter(x => !x.hecho);
   const w = SEMANAS_PROX[0], sem = w ? Object.values(LOTES).filter(l => claseCorte(l) === 1) : [];
   const hoyCorte = Object.values(LOTES).filter(l => l.fProg && !l.cosechado && diasPara(l.fProg) === 0);
-  if (!forzar && (!pend.length && !porVisitar.length && !venc.length && !sem.length && !VISITA)) return;
+  if (!forzar && (!pend.length && !porVisitar.length && !sem.length && !VISITA)) return;
   if (!forzar && $('hoja').classList.contains('abierta')) return;
   const tarj = (icono, n, rot, cls, accion) => `<button type="button" class="tb ${cls}" onclick="${accion}">${ico(icono)}<b>${n}</b><span>${rot}</span></button>`;
   abrirHoja(new Date().toLocaleDateString('es-NI', {weekday: 'long', day: 'numeric', month: 'long'}).replace(/^./, c => c.toUpperCase()), `
@@ -1535,11 +1537,9 @@ function abrirTablero(forzar) {
       ${tarj('alert', pend.length, pend.length === 1 ? 'hallazgo pendiente' : 'hallazgos pendientes', altas.length ? 'mal' : pend.length ? 'medio' : '', "cerrarHoja();bitFiltro='pendientes';mostrarTab('bitacora')")}
       ${tarj('listPlus', porVisitar.length, 'lotes por visitar', porVisitar.length ? 'info' : '', "cerrarHoja();mostrarTab('visita')")}
       ${tarj('calendar', sem.length, w ? `cortes sem. ${w.sem} (${rangoSemana(w)})` : 'cortes próximos', sem.length ? 'info' : '', "cerrarHoja();mostrarTab('mapa');setColorear('semana')")}
-      ${tarj('clock', venc.length, 'fechas de corte vencidas', venc.length ? 'mal' : '', "cerrarHoja();mostrarTab('mapa');setColorear('semana')")}
     </div>
     ${altas.length ? `<h4>Severidad alta</h4>${altas.slice(0, 3).map(o => `<div class="hist-fila"><b>Lote ${esc(o.codlote)}</b><span>${esc(o.categoria)}${o.nota ? ' · ' + esc(o.nota.slice(0, 50)) : ''}</span></div>`).join('')}` : ''}
     ${hoyCorte.length ? `<div class="nota est-medio">${ico('calendar')} Hoy se cortan ${hoyCorte.length} lote(s): ${hoyCorte.slice(0, 8).map(l => esc(l.cod)).join(' · ')}</div>` : ''}
-    ${venc.length ? `<div class="nota est-mal">${ico('alert')} ${venc.length} lote(s) con fecha de corte vencida. Actualice el programa o cargue los cortes.</div>` : ''}
     <div class="acciones">${VISITA ? `<button type="button" class="btn sec" onclick="cerrarHoja();mostrarTab('visita')">${ico('route')} Visita en curso</button>` : `<button type="button" class="btn pri" onclick="cerrarHoja();iniciarVisita()">${ico('play')} Iniciar visita</button>`}<button type="button" class="btn ter" onclick="cerrarHoja()">Ir al mapa</button></div>`);
 }
 
@@ -1585,7 +1585,6 @@ async function iniciar() {
     setTimeout(avisarInstalacion, 1500);
     // El tablero ya no se abre solo (salvo que se active en Ajustes); queda en Resumen > Tablero de hoy.
     if (S.tableroAbrir && !conEnlace && !tras) setTimeout(() => abrirTablero(false), 700);
-    else if (!tras) { const venc = Object.values(LOTES).filter(corteVencido).length; if (venc) toast(`${venc} lote(s) con fecha de corte vencida. Actualice el programa o cargue los cortes.`, {tipo: 'mal', accion: 'Ver', ms: 12000, alAccion: () => { mostrarTab('mapa'); setColorear('semana'); }}); }
     // Histórico: desde la copia local (o la red la primera vez) completa los lotes a los que les falta el TCH de la
     // zafra anterior o el promedio histórico, y vuelve a pintar lo que esté a la vista con los estados ya corregidos.
     setTimeout(() => cargarHistorico().then(refrescarTrasHistorico).catch(() => {}), 1500);
@@ -1608,7 +1607,7 @@ let _swReg = null, _swRevisado = 0;
 let _interactuo = false;
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _interactuo = true; }, {once: true, capture: true, passive: true}));
 function ocupado() {
-  return _interactuo || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
+  return _interactuo || (typeof _mfBaja !== 'undefined' && !!_mfBaja) || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
     !$('card').classList.contains('oculta') || !!$('q').value.trim();
 }
 function recargaSegura() { // evita ciclos: como mucho una recarga automática por minuto
@@ -1642,7 +1641,7 @@ let _actLista = false, _visibleEn = Date.now(), _ultToque = 0;
 function libreParaActualizar() {
   const a = document.activeElement;
   return document.visibilityState === 'visible' && !$('hoja').classList.contains('abierta') && !(typeof calFormAbierto === 'function' && calFormAbierto())
-    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta')
+    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta') && !(typeof _mfBaja !== 'undefined' && _mfBaja) // no se recarga mientras se guarda un mapa
     && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 function actualizacionLista() {
@@ -1687,6 +1686,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Mapas sin señal', 'Antes de ir a una finca sin señal, guarde su imagen satelital: Ajustes › Mapas sin señal (o «Guardar» en la tarjeta del lote). En el campo el mapa se ve aunque no haya señal. Las fechas de corte vencidas ya no salen en las pantallas: se ven en Ajustes › Estado de la app.'],
   ['Calidad: despoblación en equipo', 'Varios fiscales miden la misma despoblación, cada uno con su teléfono. En «Muestras», toque «Trabajar en equipo» y comparta el código; los demás tocan «Sumarme» en la hoja de Calidad del lote. Las muestras de todos le llegan al responsable aunque no haya señal en el momento (se envían al volver), y solo él guarda la evaluación con sus fotos.'],
   ['Calidad: medir la muestra con GPS, sin cinta', 'En Despoblación, toque «Medir la muestra con GPS» al inicio del surco y camine contando los vacíos: la app le avisa con sonido y vibración al llegar a los 100 m (o los metros que elija). La muestra queda como una línea en el mapa y en el informe. El informe PDF es de una sola hoja: datos generales, resultados y el mapa. Las pantallas de la evaluación y del Resumen son más simples: lo importante arriba, el detalle plegado.'],
   ['Lote cosechado: Montelimar y desde el mapa', 'El coordinador y el administrador marcan «Lote cosechado» también en los lotes de Montelimar (Cosecha › Montelimar) y desde la tarjeta del lote en el mapa. El lote marcado deja de salir vencido.'],

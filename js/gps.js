@@ -552,8 +552,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    y «Mapa de fondo no disponible» (hay conexión, pero los cuadros de Calles o Satélite no cargan). Un cuadro que carga reinicia la cuenta. */
 function actualizarRed() {
   const el = $('chipRed'); if (!el) return;
-  const txt = !navigator.onLine ? 'Sin internet' : tileErrores > 8 ? 'Mapa de fondo no disponible' : '';
+  const txt = !navigator.onLine ? (typeof mfChipTxt === 'function' && mfChipTxt()) || 'Sin internet' : tileErrores > 8 ? 'Mapa de fondo no disponible' : '';
   el.hidden = !txt; if (txt && el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('accion', !navigator.onLine && /toque/.test(txt)); // sin señal y en Calles: tocar pasa a Satélite
 }
 window.addEventListener('online', () => { tileErrores = 0; actualizarRed(); });
 window.addEventListener('offline', actualizarRed);

@@ -68,6 +68,8 @@ L.Map.include({
     return L.point(c * x + s * y + sz.x / 2, -s * x + c * y + sz.y / 2);
   }
 });
+/* Imagen satelital (Esri): la misma dirección para el mapa y para guardar fincas sin señal (sinsenal.js). */
+const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function initMap() {
   ajustarLienzo();
   map = L.map('map', {zoomControl: false, preferCanvas: true, attributionControl: false, maxZoom: 20});
@@ -78,7 +80,7 @@ function initMap() {
   });
   baseLayers = {
     claro: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, crossOrigin: true, attribution: '© OpenStreetMap'}),
-    satelite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 20, maxNativeZoom: 18, crossOrigin: true, attribution: '© Esri'}),
+    satelite: L.tileLayer(SAT_URL, {maxZoom: 20, maxNativeZoom: 18, crossOrigin: true, attribution: '© Esri'}),
     ninguno: L.layerGroup()
   };
   Object.values(baseLayers).forEach(b => b.on && b.on({tileerror: () => { tileErrores++; actualizarRed(); }, tileload: () => { if (tileErrores) { tileErrores = 0; actualizarRed(); } }}));
@@ -449,8 +451,7 @@ function etqLote(l) {
   const d = parseISO(l.fProg);
   return `${base} · ${d.getDate()} ${d.toLocaleDateString('es-NI', {month: 'short'}).replace('.', '')}`;
 }
-/* Etiqueta de cosecha de la tarjeta: fecha programada, días que faltan y semana; alerta si la fecha ya pasó. */
-/* Cosecha del lote para la tarjeta: texto de una línea y, si la fecha ya pasó, una alerta aparte. */
+/* Cosecha del lote para la tarjeta: texto de una línea (una fecha vencida no se avisa aquí: solo en Ajustes). */
 /* Franja ejecutiva de la tarjeta: semáforo con su motivo principal y tres datos (toneladas, cambio frente a 25/26, corte). */
 function franjaLote(l, sem) {
   const est = esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, ton = est !== null ? (l.tonEst || est * (l.areaAforo || 0)) : null, prev = l.tchPrev > 0 ? l.tchPrev : null;
@@ -459,7 +460,7 @@ function franjaLote(l, sem) {
   if (ton) datos.push(dato(nbsp(nfT.format(ton) + ' t'), escNomPl() + ' 26/27'));
   if (est !== null && prev !== null) { const d = est - prev; datos.push(dato(nbsp(signo(d) + ' t/ha'), nbsp('vs 25/26 (' + nfTch.format(prev) + ')'), d > 0.05 ? 'sube' : d < -0.05 ? 'baja' : '')); }
   if (l.cosechado) datos.push(dato('Cosechado', nbsp(fechaCorta(l.fCorte))));
-  else if (l.fProg) { const d = diasPara(l.fProg); datos.push(dato(d < 0 ? 'Vencido' : d === 0 ? 'Hoy' : nbsp(d + ' días'), nbsp('corte ' + fechaCortaDM(l.fProg)) + (l.semProg ? '&nbsp;·&nbsp;S' + l.semProg.sem : ''), d < 0 ? 'baja' : d <= 14 ? 'pronto' : '')); }
+  else if (l.fProg) { const d = diasPara(l.fProg); datos.push(d < 0 ? dato(nbsp(fechaCortaDM(l.fProg)), 'corte programado') : dato(d === 0 ? 'Hoy' : nbsp(d + ' días'), nbsp('corte ' + fechaCortaDM(l.fProg)) + (l.semProg ? '&nbsp;·&nbsp;S' + l.semProg.sem : ''), d <= 14 ? 'pronto' : '')); }
   else datos.push(dato('Sin fecha', 'de corte'));
   return `<div class="franja est-${sem.cls}" role="group" aria-label="Estado del lote: ${esc(sem.txt)}"><div class="sem"><i aria-hidden="true"></i><b>${esc(sem.txt)}</b><span>${esc(sem.motivos[0] || '')}</span></div><div class="fr-datos">${datos.join('')}</div></div>`;
 }
@@ -487,7 +488,7 @@ function corteInfo(l) {
   if (l.cosechado) return {txt: `${ico('check')} Cosechado el ${fechaCorta(l.fCorte)}`, alerta: ''};
   if (!l.fProg) return {txt: '', alerta: ''};
   const d = diasPara(l.fProg), w = l.semProg;
-  if (d < 0) return {txt: '', alerta: `<div class="corte est-mal">${ico('alert')} Fecha de corte vencida: ${fechaCorta(l.fProg)} (hace ${-d} día${d === -1 ? '' : 's'}). Actualice el programa o cargue el corte.</div>`};
+  if (d < 0) return {txt: `<span>${ico('calendar')} Corte programado el ${nbsp(fechaCorta(l.fProg))}${w ? ' · sem.&nbsp;' + w.sem : ''}${quienCosecha(l)}</span>`, alerta: ''}; // la fecha vencida solo se avisa en Ajustes
   // Espacios no separables: «faltan 20 d» y «sem. 51» nunca quedan partidos entre número y unidad.
   return {txt: `<span class="${d <= 14 ? 'pronto' : ''}">${ico('calendar')} Corte ${nbsp(fechaCorta(l.fProg))} · ${d === 0 ? '<b>hoy</b>' : `faltan&nbsp;<b>${d}</b>&nbsp;d`}${w ? ' · sem.&nbsp;' + w.sem : ''}${quienCosecha(l)}</span>`, alerta: ''};
 }
@@ -704,6 +705,7 @@ function renderCard() {
     ${franjaLote(l, sem)}
     ${l.renovar || validar || l.inter || (l.montelimar && cosechaOk()) ? `<div class="fila-estado">${l.inter ? '<span class="chip inter">Caña Intercambio</span>' : ''}${l.montelimar && cosechaOk() ? '<span class="chip monte">Cosecha Montelimar</span>' : ''}${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
     ${corte.alerta}
+    ${typeof mfTarjetaHtml === 'function' ? mfTarjetaHtml(l) : ''}
     ${typeof GPS !== 'undefined' && GPS.salio && GPS.salio === l.cod ? `<div class="nota est-medio card-salio">${ico('pin')} Ya no está en este lote según el GPS.</div>` : ''}
     <div class="cifras v2">
       ${cifrasLote(l, edad)}

@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V181226B';
+const APP_VERSION = 'V181226C';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -1039,7 +1039,7 @@ const resEsc = x => !x ? {} : esOpt() && x.toneladas_opt ? {area: x.area_ha, ton
 function semaforoLote(l) {
   const m = [], ok = [];
   if (esSinCana(l)) return {cls: 'neutro', txt: 'Sin caña', motivos: ['Lote sin caña: no se estima producción']};
-  if (corteVencido(l)) m.push(['mal', `Fecha de corte vencida (${fechaCorta(l.fProg)})`]);
+  // Una fecha de corte vencida no cambia el semáforo: es un dato por actualizar del programa (se ve en Ajustes).
   const est = esMolienda(l) && l.tchEst > 0 ? l.tchEst : null, prev = l.tchPrev > 0 ? l.tchPrev : null;
   if (est !== null && estValidar(l)) m.push(['medio', `TCH ${escNom()} ${nfTch.format(est)} t/ha a validar (posible dato provisional)`]);
   else if (est !== null) {

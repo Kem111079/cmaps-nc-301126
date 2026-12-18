@@ -1,5 +1,13 @@
 # Cambios
 
+## V181226C · 18-dic-2026 · Mapas sin señal y sin avisos de cortes vencidos
+- **Mapas sin señal**: antes de ir a una finca sin señal, se guarda su **imagen satelital** en el teléfono, con señal (mejor con Wi‑Fi). Se hace desde **Ajustes › Mapas sin señal** (buscar la finca y «Guardar») o desde la tarjeta del lote («¿Va sin señal? Guarde el mapa de…»).
+- Se baja solo la imagen de los lotes de esa finca, desde la vista de la finca hasta el detalle de un tablón. Una finca típica pesa unos 2 MB; las más grandes, unos 25 MB. Muestra el avance y se puede parar y continuar.
+- En Ajustes se ven las fincas guardadas con su tamaño y fecha. Si tienen más de 30 días salen como «Vieja», con «Actualizar»; también se pueden borrar. El teléfono no las borra solo.
+- En el campo, sin señal, el mapa usa lo guardado y el aviso dice «Sin señal · mapa guardado de …». Si está en Calles, tocar el aviso pasa a Satélite.
+- Solo la imagen satelital: los mapas de calles (OpenStreetMap) no permiten bajarse por adelantado. Los lotes y el GPS ya funcionaban sin señal.
+- **Fechas de corte vencidas**: ya no salen en las pantallas (aviso al abrir, franja roja de la tarjeta, semáforo y Tablero). Se ven en **Ajustes** (Estado de la app), en la capa «Semana de corte» del mapa y en la lista de Resumen.
+
 ## V181226B · 18-dic-2026 · Calidad: despoblación en equipo
 - **Varios fiscales miden la misma despoblación**, cada uno con su teléfono. En el paso «Muestras», **«Trabajar en equipo»** da un código de 6 letras (por ejemplo **K7M-Q2P**) que se comparte por WhatsApp. Hace falta señal solo para pedirlo.
 - Los demás se suman desde la **hoja de Calidad del lote** («Ana tiene una despoblación en equipo · **Sumarme**») o escribiendo el código. Hasta 6 personas y 100 muestras.
