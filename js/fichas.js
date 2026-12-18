@@ -324,7 +324,7 @@ const FICHAS = {
       {k: 'prof', tipo: 'est', t: 'Profundidad de trabajo', c: 'Profundidad', uno: 'Muestra', n: 10, grupos: [1, 2].map(t => ({t: `Tolva ${t}`, pre: `Tolva ${t}`, cls: 'c2', campos: ['a', 'b'].flatMap(x => [cNum(`t${t}${x}`, `Cincel ${x.toUpperCase()} · profundidad`, 'cm', {par: ['profMin', 'profMax']}), cNum(`t${t}${x}d`, `Cincel ${x.toUpperCase()} · distancia al surco`, 'cm', {par: ['distMin', 'distMax']})])}))},
       {k: 'din', tipo: 'campos', t: 'Evaluación dinámica', c: 'Dinámica', cls: 'c2', campos: [cNum('haApl', 'Área aplicada (con GPS)', 'ha'), cNum('qqApl', 'Fertilizante aplicado', 'qq')]}],
     segs: [], calc: calcFert},
-  despob: {cod: 'CS-CLA-for-014', t: 'Despoblación', ico: 'sparse', resp: 'Responsable de la finca',
+  despob: {cod: 'CS-CLA-for-014', t: 'Despoblación', ico: 'sparse', resp: 'Responsable de la finca', compartir: true, // varios fiscales a la vez (calcomp.js)
     metodo: '4 muestras al azar de 100 m de surco por hectárea, empezando en la cabecera. En cada una se suman los metros de los espacios vacíos de 1 m o más.',
     secs: [
       {k: 'cab', tipo: 'campos', t: 'Datos de la evaluación', cls: 'c2', campos: [

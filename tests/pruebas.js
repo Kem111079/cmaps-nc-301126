@@ -888,6 +888,97 @@ async function suite(nav, disp, extra) {
   ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
   ok('Medir con GPS: lo anotado con cinta vuelve al cancelar y la muestra que llegó en la orilla se agrega al terminar', pm2.pend0 && pm2.fuera && pm2.orilla, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
+  // Despoblación en equipo (v15): el servidor se simula. Responsable: código, muestras de otro, excluir, corregir y guardar; ayudante: datos solo para ver, entregar.
+  await p.evaluate(AYU); await gpsCal(true); await espera(200);
+  const peq = await p.evaluate(async () => {
+    const r = {}, orig = window.nubeRpc, calp0 = localStorage.getItem(CALP_KEY), a0 = calTodas().slice(), pap0 = localStorage.getItem(CAL_PAPEL), qs0 = localStorage.getItem(QT_SYNC);
+    localStorage.setItem(CALP_KEY, '1'); localStorage.removeItem(QC_V15); localStorage.removeItem(QC_CIERRE);
+    const srv = {est: [], n: 0, cab: null, cabRev: 0, cerrada: false, quit: []}, sis = async () => { for (let i = 0; i < 12; i++) { await __esp(120); const x = document.querySelector('.pregunta [data-r="1"]'); if (x) x.click(); } };
+    const fila = (sid, v, o, t) => ({sid, rv: 1, fila: {v: {v}, t, o, de: 'B'}, borrada: false, n: ++srv.n, mio: false, de: 'B', por: 'Juan', tel: 'x'});
+    window.nubeRpc = async (fn, a) => {
+      if (srv.falla) throw new Error(srv.falla);
+      if (fn === 'cal_comp_crear') return {codigo: 'K7MQ2P', letra: 'A'};
+      if (fn === 'cal_comp_unir') return srv.unir;
+      if (fn === 'cal_comp_cerrar') { srv.cerro = a; return {ok: true}; }
+      if (fn !== 'cal_comp_sinc') return null;
+      srv.ult = a; srv.todos = (srv.todos || []).concat(a.p_est || []); if (a.p_cab) srv.cabs = (srv.cabs || []).concat(a.p_cab); (a.p_est || []).forEach(x => { if (x.quitar) srv.quit.push(x.sid); }); if (a.p_cab) { srv.cab = a.p_cab; srv.cabRev = a.p_cab_rev; }
+      return {ok: (a.p_est || []).map(x => x.sid), rech: [], est: srv.est.filter(x => x.n > (a.p_desde || 0)), n: srv.n, cerrada: srv.cerrada, descartada: false, soy_lider: srv.lider !== false, cab: srv.cab || {}, cab_rev: srv.cabRev, lider: 'Ana',
+        miembros: srv.miembros || [{nombre: 'Ana', letra: 'A', yo: true, lider: true, n: 2, hace: 0, pend: 0}, {nombre: 'Juan', letra: 'B', n: 2, hace: 300, pend: srv.pendJ || 0}]};
+    };
+    try {
+      cerrarHoja(); calB = null; _calBorId = null; document.querySelectorAll('.toast').forEach(t => t.remove());
+      await iniciarEvalCal('1301', 'despob'); const b = calB; calIrPaso(calPasos(b).findIndex(x => x.k === 'mue'));
+      r.invita = !!document.querySelector('[data-qc="crear"]');
+      __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue');
+      await qcCrear(); await __esp(50);
+      r.codigo = !!b.comp && b.comp.codigo === 'K7MQ2P' && /K7M-Q2P/.test($('qcCaja').textContent) && b.est.mue[0].de === 'A' && b.est.mue[0].o === 1;
+      await qcSinc(b); r.envia = srv.todos.filter(x => x.fila).length === 1 && srv.todos[0].fila.v.v === '3' && srv.todos[0].fila.o === 1 && (srv.cabs || []).some(c => c.largo === '100');
+      // Llegan dos muestras de Juan: se ven con borde, con su letra, ordenadas por hora
+      srv.est.push(fila('juanaaaa0001', '20', 1, b.est.mue[0].t - 1000), fila('juanaaaa0002', '0', 2, Date.now() + 5000)); await qcSinc(b);
+      r.llegan = b.est.mue.map((x, i) => calRapN(b, x, i)).join(',') === 'B1,A1,B2' && document.querySelectorAll('#tabCalidad .f-raps button.rem').length === 2;
+      __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await qcSinc(b);
+      r.a2 = b.est.mue.some(x => x.de === 'A' && x.o === 2) && srv.ult.p_est.length === 1 && srv.ult.p_est[0].fila.o === 2; // lo de Juan no se reenvía
+      // Una de Juan solo se ve; el responsable la puede excluir y no vuelve aunque Juan la corrija
+      document.querySelector('#tabCalidad .f-raps button[data-sid="juanaaaa0002"]').click(); await __esp(50);
+      r.soloVer = !!document.querySelector('[data-qc="excluir"]') && !document.querySelector('#tabCalidad input[data-rapedit]');
+      document.querySelector('[data-qc="excluir"]').click(); await __si(1); await __esp(100); await qcSinc(b);
+      r.excluye = !b.est.mue.some(x => x.sid === 'juanaaaa0002') && srv.quit.includes('juanaaaa0002');
+      srv.est.push(Object.assign(fila('juanaaaa0002', '1', 2, 1), {rv: 2})); await qcSinc(b); r.noVuelve = !b.est.mue.some(x => x.sid === 'juanaaaa0002');
+      // Corregir y quitar las propias: por su identificador; se manda la versión nueva o «borrada»
+      const a1 = b.est.mue.find(x => x.de === 'A' && x.o === 1); document.querySelector(`#tabCalidad .f-raps button[data-sid="${a1.sid}"]`).click(); await __esp(50);
+      __escribir('#tabCalidad input[data-rapedit="mue"]', '5'); calRapGuardar('mue'); await qcSinc(b);
+      r.corrige = a1.v.v === '5' && srv.ult.p_est.length === 1 && srv.ult.p_est[0].sid === a1.sid && srv.ult.p_est[0].rv === 2;
+      const a2 = b.est.mue.find(x => x.de === 'A' && x.o === 2); document.querySelector(`#tabCalidad .f-raps button[data-sid="${a2.sid}"]`).click(); await __esp(50);
+      document.querySelector('#tabCalidad [data-rapx]').click(); await __si(1); await __esp(100); await qcSinc(b);
+      r.borra = srv.ult.p_est.length === 1 && srv.ult.p_est[0].sid === a2.sid && srv.ult.p_est[0].borrada === true;
+      // Guardar con Juan teniendo muestras sin enviar: pregunta; «Guardar sin ellas» guarda con las que llegaron y cierra el equipo
+      srv.pendJ = 2; b.contratista = 'Finca prueba'; calIrPaso(calPasos(b).length - 1);
+      const pr = terminarEvalCal(); await __esp(300); r.preg = ((document.querySelector('.pregunta') || {}).textContent || '').slice(0, 120); await sis(); await pr; await __esp(100);
+      const e = calTodas().find(x => x.id === b.id);
+      r.pregunta = /Juan tiene 2 muestras sin enviar/.test(r.preg);
+      r.guarda = !!e && e.est.mue.length === 2 && !!e.comp && e.comp.codigo === 'K7MQ2P' && qcPartTxt(e) === 'Ana (A) 1 · Juan (B) 1' && qcConTxt(e) === ' con Juan' && !e.est.mue.some(x => 'rv' in x) && !!srv.cerro && srv.cerro.p_codigo === 'K7MQ2P' && srv.cerro.p_eval_id === b.id;
+      r.fila = !!e && (f => f.comp === 'K7MQ2P' && /Juan \(B\) 1/.test(f.part || ''))(qtFila(e));
+      cerrarHoja();
+      // Ayudante: se suma con el código; Datos del responsable solo para ver; sus muestras «B1»; el resultado es de todos
+      Object.assign(srv, {est: [], n: 0, lider: false, cab: {largo: '100', area: '2'}, cabRev: 1, unir: {codigo: 'ZZ2345', cod: '1301', fmt: 'despob', fecha: fechaLocalTxt(new Date()), cab: {largo: '100', area: '2'}, cab_rev: 1, lider: 'Ana', letra: 'B', o: 0},
+        miembros: [{nombre: 'Ana', letra: 'A', lider: true, n: 1, hace: 10, pend: 0}, {nombre: 'Juan', letra: 'B', yo: true, n: 0, hace: 0, pend: 0}]});
+      const n0 = calTodas().length, p0 = calPapel().length;
+      await qcUnir('1301', 'ZZ2345'); const h = calB;
+      r.ayuda = !!h && qcAyuda(h) && h.comp.letra === 'B' && calPasos(h).map(x => x.t).join('/') === 'Datos/Muestras/Entregar';
+      calIrPaso(0); r.datos = !document.querySelector('#tabCalidad input[data-f]') && /Está ayudando a Ana/.test($('tabCalidad').textContent);
+      calIrPaso(1); __escribir('#tabCalidad input[data-rap="mue"]', '6'); calRapAdd('mue');
+      srv.est.push({sid: 'anaaaaaa0009', rv: 1, fila: {v: {v: '2'}, t: 1, o: 1, de: 'A'}, n: ++srv.n, de: 'A', por: 'Ana'}); srv.cab = {largo: '50', area: '2'}; srv.cabRev = 2;
+      await qcSinc(h); r.ayudaDet = [h.est.mue.length, (h.comp.ext || []).length, h.cab.largo, ($('qcTira') || {}).textContent, calRapN(h, h.est.mue[0], 0)].join('|');
+      r.ayudaSinc = h.est.mue.length === 1 && h.comp.ext.length === 1 && h.cab.largo === '50' && /Entre todos: 2 muestras/.test($('qcTira').textContent) && calRapN(h, h.est.mue[0], 0) === 'B1';
+      // Sin señal: queda «por entregar»; con señal se entrega sola y la copia pasa a la papelera (sin el equipo). Nunca guarda.
+      srv.falla = 'Failed to fetch'; __escribir('#tabCalidad input[data-rap="mue"]', '1'); calRapAdd('mue');
+      calIrPaso(calPasos(h).length - 1); r.boton = $('calFin').textContent.includes('Entregar mis muestras'); $('calFin').click(); await __esp(400);
+      const hb = calBorLista().find(x => x.id === h.id);
+      r.porEntregar = !calB && !!hb && hb.comp.entregar && calBorTit(hb) === 'Ayudando a Ana · por entregar';
+      delete srv.falla; await qcSinc(hb); await __esp(100);
+      r.entrega = !calBorLista().some(x => x.id === h.id) && calPapel().length === p0 + 1 && calTodas().length === n0 && !calPapel()[0].obj.comp && srv.ult.p_listo === true;
+      // Sin el script v15 no se ofrece el equipo; el administrador ve el aviso
+      srv.falla = 'Could not find the function public.cal_comp_crear (PGRST202)';
+      await iniciarEvalCal('1301', 'despob'); const b3 = calB; calIrPaso(calPasos(b3).findIndex(x => x.k === 'mue'));
+      await qcCrear(); r.v15 = qcSinV15() && !b3.comp && !document.querySelector('[data-qc="crear"]');
+      localStorage.setItem(CALADM_KEY, '1'); pintarFormCal(); r.v15adm = /script v15/.test($('tabCalidad').textContent); localStorage.removeItem(CALADM_KEY);
+      calB = null; delete calBorMapa()[b3.id]; calBorEscribir();
+    } catch (x) { r.err = String(x && x.stack || x).slice(0, 300); }
+    finally {
+      window.nubeRpc = orig; localStorage.removeItem(QC_V15); localStorage.removeItem(QC_CIERRE); cerrarHoja(); calB = null; _calBorId = null; calVista = 'lista';
+      calGuardarTodas(a0); if (pap0 === null) localStorage.removeItem(CAL_PAPEL); else localStorage.setItem(CAL_PAPEL, pap0);
+      if (qs0 === null) localStorage.removeItem(QT_SYNC); else localStorage.setItem(QT_SYNC, qs0); _qtSync = null;
+      if (calp0 === null) localStorage.removeItem(CALP_KEY); else localStorage.setItem(CALP_KEY, calp0); renderCalidad();
+    }
+    return r;
+  });
+  await gpsCal(false); await espera(200);
+  ok('En equipo: el responsable pide el código, sus muestras llevan letra y se envían con los datos', peq.invita && peq.codigo && peq.envia && !peq.err, JSON.stringify(peq));
+  ok('En equipo: llegan las muestras del otro (con borde, «B1»), solo se ven y se pueden excluir sin que vuelvan', peq.llegan && peq.a2 && peq.soloVer && peq.excluye && peq.noVuelve, JSON.stringify(peq));
+  ok('En equipo: corregir y quitar una muestra propia va por su identificador', peq.corrige && peq.borra, JSON.stringify(peq));
+  ok('En equipo: al guardar avisa lo que falta enviar; la evaluación recuerda quién midió y el equipo se cierra', peq.pregunta && peq.guarda && peq.fila, JSON.stringify(peq));
+  ok('En equipo: el ayudante ve los datos del responsable, el resultado de todos y entrega (sin guardar) aun sin señal', peq.ayuda && peq.datos && peq.ayudaSinc && peq.boton && peq.porEntregar && peq.entrega, JSON.stringify(peq));
+  ok('En equipo: sin el script v15 no se ofrece (el administrador ve el aviso)', peq.v15 && peq.v15adm, JSON.stringify(peq));
   const pmL = await p.evaluate(() => { // la muestra medida con GPS es una línea: en el mapa, la interpolación y el KML
     const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), q = (dy, dx) => ({lat: c[0] + dy / 110574, lng: c[1] + dx / (111320 * k), acc: 4});
     const fila = (y, v) => { const ini = q(y, -50), fin = q(y, 50); return {v: {v: String(v)}, lat: (ini.lat + fin.lat) / 2, lng: (ini.lng + fin.lng) / 2, acc: 4, largo: 100, med: {ini, fin, d: 100}}; };
@@ -1138,7 +1229,7 @@ async function suite(nav, disp, extra) {
     document.querySelector('#tabCalidad [data-rapsel="0"][data-sec="mue"]').click(); await __esp(50);
     document.querySelector('#tabCalidad [data-rapx="0"][data-sec="mue"]').click(); await __si(1); await __esp(50);
     document.querySelector('#tabCalidad [data-rapsel="1"][data-sec="mue"]').click(); await __esp(50);
-    r.mueDes = __des(); await __esp(50); r.mue = r.mueDes && calB.est.mue.length === 3 && calB.eRap && calB.eRap.i === 2 && calB.est.mue[2].t === T + 2;
+    r.mueDes = __des(); await __esp(50); r.mue = r.mueDes && calB.est.mue.length === 3 && calB.eRap && calRapIdx(calB, 'mue') === 2 && calB.est.mue[2].t === T + 2; // la que se corrige sigue siendo la misma
     limpiarBor(); sinAvisos();
     // Deshacer al quitar el único producto: vuelve uno solo (sin una fila vacía de más)
     agregar({id: 'rev7H', fmt: 'herbicida', herbViejo: false, cod: '1301', hac: LOTES[codKey('1301')].hac, zona: '', fecha: fechaLocalTxt(new Date(T)), contratista: 'Cuadrilla', evaluador: 'Fiscal', informado: '', obs: '', fotos: [], creado: T, guardado: T,

@@ -1687,6 +1687,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Calidad: despoblación en equipo', 'Varios fiscales miden la misma despoblación, cada uno con su teléfono. En «Muestras», toque «Trabajar en equipo» y comparta el código; los demás tocan «Sumarme» en la hoja de Calidad del lote. Las muestras de todos le llegan al responsable aunque no haya señal en el momento (se envían al volver), y solo él guarda la evaluación con sus fotos.'],
   ['Calidad: medir la muestra con GPS, sin cinta', 'En Despoblación, toque «Medir la muestra con GPS» al inicio del surco y camine contando los vacíos: la app le avisa con sonido y vibración al llegar a los 100 m (o los metros que elija). La muestra queda como una línea en el mapa y en el informe. El informe PDF es de una sola hoja: datos generales, resultados y el mapa. Las pantallas de la evaluación y del Resumen son más simples: lo importante arriba, el detalle plegado.'],
   ['Lote cosechado: Montelimar y desde el mapa', 'El coordinador y el administrador marcan «Lote cosechado» también en los lotes de Montelimar (Cosecha › Montelimar) y desde la tarjeta del lote en el mapa. El lote marcado deja de salir vencido.'],
   ['La app se actualiza sola', 'Al volver a la app se busca la versión nueva y, si el teléfono está libre, se aplica sola. Nunca en medio de una evaluación, un hallazgo, una medición o una visita: espera a que termine.'],
