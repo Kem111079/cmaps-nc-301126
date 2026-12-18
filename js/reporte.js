@@ -16,10 +16,20 @@ async function calConEspera(btn, f) {
 /* ── Variables por estación (lo que se dibuja en el mapa) ──
    Cada una: {k, t, u, filas: [{n, lat, lng, acc, val}], min, max} con min/max = parámetro (vacíos: informativa). */
 const rgNum = x => { const n = typeof x === 'number' ? x : parseFloat(x); return isFinite(n) ? n : null; };
+/* Muestra medida con GPS: su línea, del inicio al final del surco ([[lat, lng], [lat, lng]]); sin ella, null. */
+function rgLin(r) {
+  const m = r && r.med, a = m && m.ini, b = m && m.fin; if (!a || !b) return null;
+  const xs = [a.lat, a.lng, b.lat, b.lng].map(rgNum); return xs.every(x => x !== null) ? [[xs[0], xs[1]], [xs[2], xs[3]]] : null;
+}
+/* Puntos cada ~10 m a lo largo de la línea (incluye los extremos): la interpolación usa todo el surco medido, no solo su centro. */
+function rgLinPuntos(lin) {
+  const [[a, b], [c, d]] = lin, mx = 111320 * Math.cos(a * Math.PI / 180), my = 110574, L = Math.hypot((d - b) * mx, (c - a) * my), n = Math.max(1, Math.round(L / 10));
+  return Array.from({length: n + 1}, (_, i) => [a + (c - a) * i / n, b + (d - b) * i / n]);
+}
 function calMapaVars(e) {
   const out = [], P = e.fmt ? fichaPar(e) : null, c = e.cab || {};
   const de = (k, t, u, sec, f, min, max, extra) => {
-    const filas = (sec === 'pts' ? e.puntos || [] : est(sec)).map((r, i) => r && (sec === 'pts' || filaCon(r)) ? {n: i + 1, lat: rgNum(r.lat), lng: rgNum(r.lng), acc: rgNum(r.acc), val: (() => { const v = f(r, i); return typeof v === 'number' && isFinite(v) ? v : null; })()} : null)
+    const filas = (sec === 'pts' ? e.puntos || [] : est(sec)).map((r, i) => r && (sec === 'pts' || filaCon(r)) ? {n: i + 1, lat: rgNum(r.lat), lng: rgNum(r.lng), acc: rgNum(r.acc), lin: rgLin(r), val: (() => { const v = f(r, i); return typeof v === 'number' && isFinite(v) ? v : null; })()} : null)
       .filter(x => x && x.lat !== null && x.lng !== null && x.val !== null);
     if (filas.length) out.push(Object.assign({k, t, u, sec, filas, min: min == null ? null : min, max: max == null ? null : max}, extra || {}));
   };
@@ -118,8 +128,8 @@ function rgRadio(v) {
 /* Dibuja el mapa en un canvas (W×H píxeles). v: la variable (o null: solo las estaciones). Devuelve el canvas. */
 function rgMapaCanvas(e, v, W = 1600, H = 1100) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  const polys = rgPoligonos(e.cod), pts = v ? v.filas : calFilasGeo(e).map(f => ({n: f.n, lat: f.lat, lng: f.lng, val: null}));
-  const todos = polys.flatMap(p => p[0]).map(c => [c[0], c[1]]).concat(pts.map(p => [p.lng, p.lat]));
+  const polys = rgPoligonos(e.cod), pts = v ? v.filas : calFilasGeo(e).map(f => ({n: f.n, lat: f.lat, lng: f.lng, lin: rgLin(f.r), val: null}));
+  const todos = polys.flatMap(p => p[0]).map(c => [c[0], c[1]]).concat(pts.flatMap(p => (p.lin || [[p.lat, p.lng]]).map(([a, b]) => [b, a])));
   g.fillStyle = '#eef2f0'; g.fillRect(0, 0, W, H);
   if (!todos.length) return cv;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; todos.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
@@ -131,7 +141,7 @@ function rgMapaCanvas(e, v, W = 1600, H = 1100) {
   if (polys.length) { camino(); g.fillStyle = '#ffffff'; g.fill('evenodd'); }
   const idw = v && v.filas.length >= 3, esc0 = v ? rgEscala(v) : null;
   if (idw) {
-    const P = v.filas.map(f => [X(f.lng), Y(f.lat), f.val]), cel = 4, R = rgRadio(v) * esc, R2 = R * R; cv.radio = rgRadio(v);
+    const P = v.filas.flatMap(f => (f.lin ? rgLinPuntos(f.lin) : [[f.lat, f.lng]]).map(([a, b]) => [X(b), Y(a), f.val])), cel = 4, R = rgRadio(v) * esc, R2 = R * R; cv.radio = rgRadio(v);
     // La grilla se calcula en baja resolución y se amplía suavizada: los bordes de color no quedan en escalones
     const gw = Math.ceil(W / cel), gh = Math.ceil(H / cel), red = document.createElement('canvas'); red.width = gw; red.height = gh;
     const gr = red.getContext('2d'), img = gr.createImageData(gw, gh), gris = [223, 228, 232];
@@ -150,8 +160,12 @@ function rgMapaCanvas(e, v, W = 1600, H = 1100) {
   }
   if (polys.length) { camino(); g.lineWidth = 5; g.strokeStyle = rgRgb(RG.lote); g.lineJoin = 'round'; g.stroke(); }
   // Estaciones: círculo con su número; el color dice si cumple (verde), no cumple (rojo) o informativa (azul)
+  const ptCol = p => !v ? RG.azul : (() => { const k = rgCumple(v, p.val); return k === null ? RG.azul : k ? RG.verde : RG.rojo; })();
+  // Las muestras medidas con GPS se dibujan como su línea (el surco medido), con el número en el medio
+  g.lineCap = 'round'; pts.forEach(p => { if (!p.lin) return; const [[a, b], [c, d]] = p.lin;
+    [[18, '#fff'], [10, rgRgb(ptCol(p))]].forEach(([w, s]) => { g.beginPath(); g.moveTo(X(b), Y(a)); g.lineTo(X(d), Y(c)); g.lineWidth = w; g.strokeStyle = s; g.stroke(); }); });
   pts.forEach(p => {
-    const x = X(p.lng), y = Y(p.lat), c = !v ? RG.azul : (() => { const k = rgCumple(v, p.val); return k === null ? RG.azul : k ? RG.verde : RG.rojo; })();
+    const x = X(p.lng), y = Y(p.lat), c = ptCol(p);
     g.beginPath(); g.arc(x, y, 22, 0, 7); g.fillStyle = rgRgb(c); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
     g.fillStyle = '#fff'; g.font = 'bold 22px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.n), x, y + 1);
   });
@@ -356,7 +370,8 @@ async function calEnviarWa(id) {
   const e = id ? calRepUna(id) : null; if (id && !e) return null;
   if (!id && !calRepEs().length) { toast('No hay evaluaciones con este filtro.'); return null; }
   const pdf = e ? await pdfEvalCal(id, true) : await pdfCalidad(true); if (!pdf) return null;
-  const xl = e ? await excelEvalCal(id, true) : ((await excelCalidad(true)) || {}).libro;
+  // El fiscal manda solo el PDF; el administrador, el PDF y el Excel
+  const xl = !calAdminOk() ? null : e ? await excelEvalCal(id, true) : ((await excelCalidad(true)) || {}).libro;
   const base = e ? rgArchivo(e, '').slice(0, -1) : `calidad_agricola_${fechaLocalTxt(new Date())}`, es = e ? [e] : calRepEs();
   const fs = es.map(x => x.fecha).filter(Boolean).sort(), per = fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`;
   const texto = e ? `Informe de control de calidad · ${calNom(e)} · lote ${e.cod}${e.hac ? ' ' + e.hac : ''} · ${fechaCorta(e.fecha)}${e.res ? ' · ' + e.res + (typeof e.pct === 'number' ? ` (${nf0.format(e.pct)} %)` : '') : ''}`
@@ -395,7 +410,7 @@ async function pdfEvalCal(id, soloBytes) {
     if (v) { rgLeyenda(d, v, d.M + 60, d.y, d.ancho - 120); d.y += 26;
       const bien = v.filas.filter(f => rgCumple(v, f.val) === true).length, mal = v.filas.filter(f => rgCumple(v, f.val) === false).length;
       d.parrafo((v.min === null && v.max === null ? `Variable informativa (sin parámetro). ` : `${bien} de ${v.filas.length} ${F ? 'estaciones' : 'puntos'} cumplen el parámetro (${rgMeta(v)})${mal ? `; ${mal} no` : ''}. `)
-        + rgPeores(v, F) + (v.filas.length >= 3 ? `Interpolación IDW (potencia 2) con ${v.filas.length} ${F ? 'estaciones' : 'puntos'}${rgPoligonos(e.cod).length ? ', recortada al polígono del lote' : ' (el lote no tiene polígono: área alrededor de las estaciones)'}, hasta ${nf0.format(cv.radio)} m de la estación más cercana (3 veces la separación típica entre estaciones); más lejos queda en gris, sin estimar. Entre estaciones muestra la tendencia, no una medición.` : 'Con menos de 3 estaciones no se interpola: solo se muestran los puntos.') + (v.nota ? ` ${v.nota[0].toUpperCase() + v.nota.slice(1)}.` : ''), {sz: 8, col: RG.gris});
+        + rgPeores(v, F) + (v.filas.length >= 3 ? `Interpolación IDW (potencia 2) con ${v.filas.length} ${F ? 'estaciones' : 'puntos'}${v.filas.some(f => f.lin) ? ' (las muestras medidas con GPS cuentan a lo largo de toda su línea, un punto cada 10 m)' : ''}${rgPoligonos(e.cod).length ? ', recortada al polígono del lote' : ' (el lote no tiene polígono: área alrededor de las estaciones)'}, hasta ${nf0.format(cv.radio)} m de la estación más cercana (3 veces la separación típica entre estaciones); más lejos queda en gris, sin estimar. Entre estaciones muestra la tendencia, no una medición.` : 'Con menos de 3 estaciones no se interpola: solo se muestran los puntos.') + (v.nota ? ` ${v.nota[0].toUpperCase() + v.nota.slice(1)}.` : ''), {sz: 8, col: RG.gris});
     }
   });
   if (!geo.length) { rgSeccion(d, 'Mapa'); d.parrafo('Las estaciones de esta evaluación no tienen ubicación GPS (fichas anteriores o tomadas sin señal): no hay mapa.', {sz: 9, col: RG.gris}); }
@@ -517,13 +532,13 @@ function kmlEval(e) {
     return `<Placemark><name>${kmlEsc(g.nom)}</name>`
       + `<description><![CDATA[<table>${filas.map(([a, b]) => `<tr><td><b>${kmlEsc(a)}</b></td><td>${kmlEsc(b)}</td></tr>`).join('')}</table>]]></description><styleUrl>#${est}</styleUrl>`
       + `<ExtendedData>${filas.map(([a, b]) => `<Data name="${kmlEsc(a)}"><value>${kmlEsc(b)}</value></Data>`).join('')}</ExtendedData>`
-      + (g.r.med && g.r.med.ini && g.r.med.fin ? `<MultiGeometry><Point><coordinates>${g.lng},${g.lat},0</coordinates></Point><LineString><tessellate>1</tessellate><coordinates>${g.r.med.ini.lng},${g.r.med.ini.lat},0 ${g.r.med.fin.lng},${g.r.med.fin.lat},0</coordinates></LineString></MultiGeometry></Placemark>`
+      + (rgLin(g.r) ? `<MultiGeometry><Point><coordinates>${g.lng},${g.lat},0</coordinates></Point><LineString><tessellate>1</tessellate><coordinates>${g.r.med.ini.lng},${g.r.med.ini.lat},0 ${g.r.med.fin.lng},${g.r.med.fin.lat},0</coordinates></LineString></MultiGeometry></Placemark>`
         : `<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`);
   }).join('');
   return `<Folder><name>${kmlEsc(nom)}</name><description>${kmlEsc(`${e.hac || ''} · ${e.res ? e.res + ' ' + nf0.format(e.pct) + ' %' : 'Sin calificar'}${v0 ? ` · color de las estaciones: ${v0.t} (parámetro ${rgMeta(v0)})` : ''}`)}</description>${lote}${marcas}</Folder>`;
 }
 function kmlDoc(nombre, cuerpo) {
-  const est = (id, c) => `<Style id="${id}"><IconStyle><color>${kmlCol(c)}</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle></Style>`;
+  const est = (id, c) => `<Style id="${id}"><IconStyle><color>${kmlCol(c)}</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle><LineStyle><color>${kmlCol(c)}</color><width>5</width></LineStyle></Style>`; // la línea de una muestra medida con GPS, del color de su resultado
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${kmlEsc(nombre)}</name>`
     + `<description>${kmlEsc('CASUR · Control de calidad · ' + rgFechaHora() + '. Verde: cumple el parámetro · rojo: no cumple · azul: sin parámetro.')}</description>`
     + est('cumple', RG.verde) + est('nocumple', RG.rojo) + est('info', RG.azul)
@@ -561,10 +576,12 @@ function verEstacionesCal(id) {
     const f = v0 ? rgFilaDe(v0, g) : null, k = f ? rgCumple(v0, f.val) : null, c = k === true ? RG.verde : k === false ? RG.rojo : RG.azul;
     const datos = vars.map(v => { const x = rgFilaDe(v, g); return x ? `<b>${esc(v.t)}:</b> ${esc(rgVal(v, x.val))}${rgCumple(v, x.val) === false ? ' <span class="est-no">no cumple</span>' : ''}` : ''; }).filter(Boolean);
     const md = g.r.med; // muestra medida con GPS: su tramo, del inicio al final
-    if (md && md.ini && md.fin) { const ll = [[md.ini.lat, md.ini.lng], [md.fin.lat, md.fin.lng]]; L.polyline(ll, {color: '#fff', weight: 7, interactive: false}).addTo(_rgCapa); L.polyline(ll, {color: rgRgb(c), weight: 4, interactive: false}).addTo(_rgCapa); }
-    L.circleMarker([g.lat, g.lng], {radius: 11, color: '#fff', weight: 2.5, fillColor: rgRgb(c), fillOpacity: 1})
+    const pop = `<b>${esc(g.nom)}</b><br>${datos.join('<br>') || calFilaDatos(e, g).slice(0, 6).map(([a, b]) => `${esc(a)}: ${esc(b)}`).join('<br>')}${md && rgLin(g.r) ? `<br>Muestra medida con GPS: ${esc(nf.format(md.d))} m` : ''}<br><small>${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}${g.acc !== null ? ` · ± ${nf0.format(g.acc)} m` : ''}</small>`;
+    const lin = rgLin(g.r); // muestra medida con GPS: su línea, del inicio al final del surco
+    if (lin) { L.polyline(lin, {color: '#fff', weight: 11, lineCap: 'round', interactive: false}).addTo(_rgCapa); L.polyline(lin, {color: rgRgb(c), weight: 6, lineCap: 'round'}).bindPopup(pop).addTo(_rgCapa); }
+    L.circleMarker([g.lat, g.lng], {radius: lin ? 9 : 11, color: '#fff', weight: 2.5, fillColor: rgRgb(c), fillOpacity: 1})
       .bindTooltip(String(g.n), {permanent: true, direction: 'center', className: 'est-num'})
-      .bindPopup(`<b>${esc(g.nom)}</b><br>${datos.join('<br>') || calFilaDatos(e, g).slice(0, 6).map(([a, b]) => `${esc(a)}: ${esc(b)}`).join('<br>')}<br><small>${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}${g.acc !== null ? ` · ± ${nf0.format(g.acc)} m` : ''}</small>`)
+      .bindPopup(pop)
       .addTo(_rgCapa);
   });
   let bar = $('estBar');
@@ -576,7 +593,7 @@ function verEstacionesCal(id) {
   if (typeof soltarSeguimiento === 'function') soltarSeguimiento(); // el GPS no se lleva el mapa a otra parte
   bar.style.bottom = typeof medir !== 'undefined' && medir.modo && !$('medirBar').hidden ? ($('medirBar').offsetHeight + 26) + 'px' : ''; // una medición en curso queda visible abajo
   if (typeof histPedir === 'function') histPedir(); // Atrás la cierra
-  const lote = LOTES[codKey(e.cod)], b = L.latLngBounds(geo.map(g => [g.lat, g.lng])); if (lote && lote.bbox) b.extend(boundsDe(lote.bbox));
+  const lote = LOTES[codKey(e.cod)], b = L.latLngBounds(geo.flatMap(g => rgLin(g.r) || [[g.lat, g.lng]])); if (lote && lote.bbox) b.extend(boundsDe(lote.bbox));
   map.fitBounds(b, Object.assign(margenes(90, bar.offsetHeight + 30), {maxZoom: 18}));
 }
 function cerrarEstacionesCal() { if (_rgCapa) _rgCapa.clearLayers(); const b = $('estBar'); if (b && !b.hidden) { b.hidden = true; if (typeof histPedir === 'function') histPedir(); } }

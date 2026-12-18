@@ -1137,6 +1137,11 @@ h4 small{font-weight:600;color:var(--texto2);margin-left:4px}
 .cal-fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cal-fotos img{width:100%;border-radius:10px;display:block}
 .f-lista{display:flex;gap:6px;align-items:flex-start;font-weight:700;margin:4px 0}.f-lista.ok{color:var(--bien)}.f-lista.no{color:var(--mal)}.f-lista .ico{flex:none}
 .cal-acc .btn{flex:1 1 40%}
+/* Hoja de la evaluación: resultado y botones arriba; el detalle (ya está en el PDF) plegado */
+.cal-res small{color:var(--texto2);font-weight:600;font-size:calc(12.5px * var(--esc));margin-top:2px}
+.cal-det{margin-top:8px}.cal-det .tabla-cal,.cal-det .kvs{margin-top:4px}
+h4.cal-det-t{margin-top:18px}h4.cal-det-t small{font-weight:500;color:var(--texto2);margin-left:6px}
+.cal-pie{margin-top:16px;padding-top:12px;border-top:1px solid var(--linea)}.cal-pie .btn{flex:1 1 30%}
 /* Parámetros: una fila por meta */
 .f-pars{display:flex;flex-direction:column}
 .f-parf{display:grid;grid-template-columns:minmax(0,1fr) calc(104px * var(--esc));align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linea);font-size:calc(14.5px * var(--esc));font-weight:600}

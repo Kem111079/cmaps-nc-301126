@@ -656,7 +656,7 @@ async function suite(nav, disp, extra) {
       okx = /^calidad_siembra_1301_.*\.xlsx$/.test(dl.suggestedFilename()) && /name="Reporte"/.test(wb) && /name="Datos base"/.test(wb) && /<autoFilter /.test(h2) && !!z['xl/media/image1.png'] && b.length < sinComp * .7; det += ` · ${b.length} bytes de ${sinComp} sin comprimir`; }
     ok('Excel de una evaluación: dos hojas, logo, filtro y archivo comprimido', okx, det); }
   { // Base de datos y tableros: ventana con rango de fechas y labor; un solo Excel con tableros, resumen y datos por labor
-    await p.evaluate(() => { mostrarTab('calidad'); calVista = 'lista'; pintarListaCal(); }); await espera(400);
+    await p.evaluate(() => { localStorage.setItem(CALADM_KEY, '1'); mostrarTab('calidad'); calVista = 'lista'; calTabV = 'eval'; pintarListaCal(); }); await espera(400); // la base de datos es del administrador
     await p.click('#calBase'); await espera(300);
     const v = await p.evaluate(() => { const r = {chips: document.querySelectorAll('#cbRangos [data-cbr]').length, cuenta: $('cbCuenta').textContent};
       $('cbDesde').value = '2030-01-01'; $('cbDesde').dispatchEvent(new Event('input')); r.vacio = $('cbBajar').disabled && /posterior|No hay/.test($('cbCuenta').textContent);
@@ -674,6 +674,21 @@ async function suite(nav, disp, extra) {
     ok('Base de datos en Excel: rango de fechas, tablero general, un tablero por labor con listas para elegir, resumen y datos', v.chips === 5 && v.vacio && v.todo && desb <= 0 && okb, JSON.stringify(v) + ' · ' + det); }
   await p.evaluate(id => abrirFichaCal ? abrirEvalCal(id) : 0, fs1.id); await espera(900);
   ok('Ficha guardada: detalle sin desborde lateral, con resultados y seguimientos', await desborde('#hojaBody') <= 0 && await p.evaluate(() => /Yemas viables/.test($('hojaBody').textContent) && !!document.querySelector('#hojaBody [data-segk=g60]') && !!$('calXlUna')));
+  { // El fiscal (sin modo administrador): solo PDF y WhatsApp (solo el PDF); el detalle queda plegado
+    const fz = await p.evaluate(async id => {
+      localStorage.removeItem(CALADM_KEY); const r = {}; abrirEvalCal(id); await new Promise(res => setTimeout(res, 300)); const hb = $('hojaBody');
+      r.hoja = !!$('calPdfUna') && !!$('calWaUna') && !$('calXlUna') && !$('calKmzUna') && /PDF por WhatsApp/.test($('calWaUna').textContent) && !!$('calCorregir');
+      r.arriba = hb.innerHTML.indexOf('calPdfUna') < hb.innerHTML.indexOf('cal-det"') && hb.querySelectorAll('details.cal-det').length >= 2 && ![...hb.querySelectorAll('details.cal-det')].some(d => d.open) && /Datos de la evaluación/.test(hb.textContent);
+      cerrarHoja(); mostrarTab('calidad'); calVista = 'lista'; calTabV = 'res'; pintarListaCal(); const t = $('tabCalidad');
+      r.lista = !!t.querySelector('#calPdf') && !!t.querySelector('#calWa') && !t.querySelector('#calBase') && !t.querySelector('#calXl') && !t.querySelector('#calKmz') && !t.querySelector('#calZip') && !t.querySelector('[data-calexp]');
+      r.resumen = !!t.querySelector('details.cal-det') && /Por responsable de la labor/.test(t.querySelector('details.cal-det').textContent) && !t.querySelector('details.cal-det').open;
+      // WhatsApp del fiscal: solo el PDF
+      const o = window.compartirArchivos; let fs = null; window.compartirArchivos = async x => { fs = x.map(f => f.nombre); return true; };
+      try { await calEnviarWa(id); } finally { window.compartirArchivos = o; } r.wa = !!fs && fs.length === 1 && /\.pdf$/.test(fs[0]);
+      localStorage.setItem(CALADM_KEY, '1'); abrirEvalCal(id); await new Promise(res => setTimeout(res, 300)); r.adm = !!$('calXlUna'); cerrarHoja(); localStorage.removeItem(CALADM_KEY); calTabV = 'eval'; pintarListaCal();
+      return r; }, fs1.id);
+    ok('Fiscal: solo Informe PDF y Enviar PDF por WhatsApp (solo el PDF); Excel, KMZ y la base de datos solo el administrador', fz.hoja && fz.lista && fz.wa && fz.adm, JSON.stringify(fz));
+    ok('Hoja de la evaluación y Resumen: resultado y botones arriba, el detalle agrupado y plegado', fz.arriba && fz.resumen, JSON.stringify(fz)); }
   // Protección de lo anotado: varias evaluaciones en curso (una por lote), copia de seguridad, muestras sin agregar,
   // papelera de 30 días con Deshacer, y corrección fuera del lote (los valores sí; las coordenadas no) con registro.
   const AYU = `window.__esp = ms => new Promise(res => setTimeout(res, ms));
@@ -745,7 +760,7 @@ async function suite(nav, disp, extra) {
     r.corr = {n: (e.correcciones || []).length, geo: c.geo, d: c.d > 0, por: !!c.por, cambios: (c.cambios || []).map(x => `${x.q}: ${x.de} > ${x.a}`).join('; ')};
     r.coords = e.est.mue.every((x, i) => x.lat === e0.est.mue[i].lat && x.lng === e0.est.mue[i].lng);
     r.papel = calPapel().filter(x => x.tipo === 'version' && x.obj.id === id).length;
-    abrirEvalCal(id); r.det = /Registro de correcciones/.test($('hojaBody').textContent) && /fuera del lote/.test($('hojaBody').textContent) && /Muestra 1 · Metros vacíos en la muestra: 3 → 2/.test($('hojaBody').textContent); cerrarHoja();
+    abrirEvalCal(id); r.det = /Correcciones/.test($('hojaBody').textContent) && /fuera del lote/.test($('hojaBody').textContent) && /Muestra 1 · Metros vacíos en la muestra: 3 → 2/.test($('hojaBody').textContent); cerrarHoja();
     // Volver a la versión anterior: regresa el valor de antes y la corregida queda en la papelera
     calPapelRestaurar(calPapel().find(x => x.tipo === 'version' && x.obj.id === id).pid);
     // El registro se conserva y la vuelta queda anotada
@@ -873,6 +888,17 @@ async function suite(nav, disp, extra) {
   ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
   ok('Medir con GPS: lo anotado con cinta vuelve al cancelar y la muestra que llegó en la orilla se agrega al terminar', pm2.pend0 && pm2.fuera && pm2.orilla, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
+  const pmL = await p.evaluate(() => { // la muestra medida con GPS es una línea: en el mapa, la interpolación y el KML
+    const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), q = (dy, dx) => ({lat: c[0] + dy / 110574, lng: c[1] + dx / (111320 * k), acc: 4});
+    const fila = (y, v) => { const ini = q(y, -50), fin = q(y, 50); return {v: {v: String(v)}, lat: (ini.lat + fin.lat) / 2, lng: (ini.lng + fin.lng) / 2, acc: 4, largo: 100, med: {ini, fin, d: 100}}; };
+    const e = {id: 'pml', fmt: 'despob', cod: '1301', fecha: '2026-12-18', cab: {largo: '100', area: '4'}, est: {mue: [fila(-60, 2), fila(0, 20), fila(60, 4), {v: {v: '1'}, lat: q(30, 0).lat, lng: q(30, 0).lng, acc: 5}]}};
+    const v = calMapaVars(e)[0], r = {};
+    r.lin = v.filas.filter(f => f.lin).length === 3 && v.filas[3].lin === null && rgLinPuntos(v.filas[0].lin).length === 11;
+    const cv = rgMapaCanvas(e, v, 800, 600); r.canvas = cv.width === 800 && cv.radio >= 30;
+    // Sobre la línea de la muestra 2 (20 %: no cumple) el mapa es rojo; el centro de la muestra 1 (2 %) es verde
+    const kml = kmlDoc('x', kmlEval(e)); r.kml = (kml.match(/<LineString>/g) || []).length === 3 && /<LineStyle><color>/.test(kml);
+    return r; });
+  ok('Muestra medida con GPS: es una línea en el mapa, la interpolación usa toda la línea y el KML la dibuja', pmL.lin && pmL.canvas && pmL.kml, JSON.stringify(pmL));
   const pb3 = await p.evaluate(async () => {
     const r = {}; cerrarHoja();
     // Lista (cosecha): corregir un punto ya guardado fuera del lote; uno nuevo no se puede
@@ -1253,6 +1279,7 @@ async function suite(nav, disp, extra) {
     // Botones: en el detalle (KMZ y mapa solo con estaciones ubicadas) y en la lista; descargan con su nombre
     const bajados = [], dOrig = descargarBlob; window.descargarBlob = (n, b) => bajados.push([n, b.type, b.size]);
     try {
+      localStorage.setItem(CALADM_KEY, '1'); // Excel y KMZ: solo el administrador
       mostrarTab('calidad'); abrirEvalCal('pb8-sie'); await new Promise(x => setTimeout(x, 200));
       r.botones = !!$('calPdfUna') && !!$('calWaUna') && !!$('calEstMapa') && !!$('calKmzUna');
       $('calPdfUna').click(); await new Promise(x => setTimeout(x, 20)); r.espera = $('calPdfUna').disabled && /Generando/.test($('calPdfUna').textContent);
@@ -1265,7 +1292,7 @@ async function suite(nav, disp, extra) {
       r.sinGps = !!$('calPdfUna') && !!$('calWaUna') && !$('calEstMapa') && !$('calKmzUna'); cerrarHoja();
       calVista = 'lista'; calTabV = 'eval'; renderCalidad(); await new Promise(x => setTimeout(x, 100));
       r.lista = !!$('calPdf') && !!$('calWa') && !!$('calKmz');
-    } finally { window.descargarBlob = dOrig; }
+    } finally { window.descargarBlob = dOrig; localStorage.removeItem(CALADM_KEY); }
     // Estaciones en el mapa de la app: un círculo numerado por estación y la barra con «Cerrar»
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 400));
     const capa = _rgCapa.getLayers(); r.mapa = capa.length === 6 && !$('estBar').hidden && /Siembra · lote 1301/.test($('estBar').textContent) && document.querySelectorAll('.leaflet-tooltip.est-num').length === 6
@@ -1306,7 +1333,7 @@ async function suite(nav, disp, extra) {
     const comp = [], bajadas = [], dB0 = window.descargarBlob, pausa = ms => new Promise(x => setTimeout(x, ms)), toque = {isActive: true};
     let falla = 0; window.descargarBlob = n => bajadas.push(n); Object.defineProperty(navigator, 'userActivation', {value: toque, configurable: true});
     navigator.share = async d => { if (falla) { falla--; throw new DOMException('x', 'NotAllowedError'); } comp.push(d.files.map(f => f.name).concat([d.text])); };
-    navigator.canShare = () => true;
+    navigator.canShare = () => true; localStorage.setItem(CALADM_KEY, '1'); // el administrador manda PDF y Excel (el fiscal, solo el PDF: prueba aparte)
     const w1 = await calEnviarWa('pb8-sie'); await pausa(100);
     r.wa1 = w1 === 'ok' && comp.length === 1 && comp[0][0] === rgArchivo(sie, 'pdf') && comp[0].length === 2 && comp[0][1].includes('lote ' + sie.cod) && bajadas.join() === rgArchivo(sie, 'xlsx')
       && /Excel quedó en Descargas/.test((document.querySelector('#toasts .toast') || {}).textContent || '');
@@ -1328,7 +1355,7 @@ async function suite(nav, disp, extra) {
     // Sin hoja de compartir: los dos quedan en Descargas
     delete navigator.share; delete navigator.canShare; bajadas.length = 0;
     const w4 = await calEnviarWa('pb8-sie'); await pausa(800); r.wa4 = w4 === 'descarga' && bajadas.length === 2;
-    delete navigator.userActivation;
+    delete navigator.userActivation; localStorage.removeItem(CALADM_KEY);
     delete navigator.share; delete navigator.canShare; window.descargarBlob = dB0; Object.assign(calFil, filAntes); document.querySelectorAll('.toast').forEach(t => t.remove());
     verEstacionesCal('pb8-sie'); await new Promise(x => setTimeout(x, 300)); const capas0 = capasAbiertas();
     atrasUnaCapa(); r.atras = capas0 >= 1 && $('estBar').hidden && !_rgCapa.getLayers().length;
