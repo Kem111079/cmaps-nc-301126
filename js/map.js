@@ -68,6 +68,8 @@ L.Map.include({
     return L.point(c * x + s * y + sz.x / 2, -s * x + c * y + sz.y / 2);
   }
 });
+/* Imagen satelital (Esri): la misma dirección para el mapa y para guardar fincas sin señal (sinsenal.js). */
+const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function initMap() {
   ajustarLienzo();
   map = L.map('map', {zoomControl: false, preferCanvas: true, attributionControl: false, maxZoom: 20});
@@ -78,7 +80,7 @@ function initMap() {
   });
   baseLayers = {
     claro: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, crossOrigin: true, attribution: '© OpenStreetMap'}),
-    satelite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 20, maxNativeZoom: 18, crossOrigin: true, attribution: '© Esri'}),
+    satelite: L.tileLayer(SAT_URL, {maxZoom: 20, maxNativeZoom: 18, crossOrigin: true, attribution: '© Esri'}),
     ninguno: L.layerGroup()
   };
   Object.values(baseLayers).forEach(b => b.on && b.on({tileerror: () => { tileErrores++; actualizarRed(); }, tileload: () => { if (tileErrores) { tileErrores = 0; actualizarRed(); } }}));
@@ -703,6 +705,7 @@ function renderCard() {
     ${franjaLote(l, sem)}
     ${l.renovar || validar || l.inter || (l.montelimar && cosechaOk()) ? `<div class="fila-estado">${l.inter ? '<span class="chip inter">Caña Intercambio</span>' : ''}${l.montelimar && cosechaOk() ? '<span class="chip monte">Cosecha Montelimar</span>' : ''}${l.renovar ? '<span class="chip est-mal">Renovar</span>' : ''}${validar ? '<span class="chip est-medio" title="${tchTit()} posiblemente provisional: confírmelo con el aforo">Dato a validar</span>' : ''}</div>` : ''}
     ${corte.alerta}
+    ${typeof mfTarjetaHtml === 'function' ? mfTarjetaHtml(l) : ''}
     ${typeof GPS !== 'undefined' && GPS.salio && GPS.salio === l.cod ? `<div class="nota est-medio card-salio">${ico('pin')} Ya no está en este lote según el GPS.</div>` : ''}
     <div class="cifras v2">
       ${cifrasLote(l, edad)}
