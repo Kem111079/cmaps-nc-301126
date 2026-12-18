@@ -1524,10 +1524,10 @@ function avisarInstalacion() {
 /* ── Tablero del día: lo que hay que atender hoy, en una sola pantalla ── */
 function abrirTablero(forzar) {
   const pend = obsTodas().filter(esPendiente), altas = pend.filter(o => o.severidad === 'Alta');
-  const porVisitar = LISTA.filter(x => !x.hecho), venc = Object.values(LOTES).filter(corteVencido);
+  const porVisitar = LISTA.filter(x => !x.hecho);
   const w = SEMANAS_PROX[0], sem = w ? Object.values(LOTES).filter(l => claseCorte(l) === 1) : [];
   const hoyCorte = Object.values(LOTES).filter(l => l.fProg && !l.cosechado && diasPara(l.fProg) === 0);
-  if (!forzar && (!pend.length && !porVisitar.length && !venc.length && !sem.length && !VISITA)) return;
+  if (!forzar && (!pend.length && !porVisitar.length && !sem.length && !VISITA)) return;
   if (!forzar && $('hoja').classList.contains('abierta')) return;
   const tarj = (icono, n, rot, cls, accion) => `<button type="button" class="tb ${cls}" onclick="${accion}">${ico(icono)}<b>${n}</b><span>${rot}</span></button>`;
   abrirHoja(new Date().toLocaleDateString('es-NI', {weekday: 'long', day: 'numeric', month: 'long'}).replace(/^./, c => c.toUpperCase()), `
@@ -1535,11 +1535,9 @@ function abrirTablero(forzar) {
       ${tarj('alert', pend.length, pend.length === 1 ? 'hallazgo pendiente' : 'hallazgos pendientes', altas.length ? 'mal' : pend.length ? 'medio' : '', "cerrarHoja();bitFiltro='pendientes';mostrarTab('bitacora')")}
       ${tarj('listPlus', porVisitar.length, 'lotes por visitar', porVisitar.length ? 'info' : '', "cerrarHoja();mostrarTab('visita')")}
       ${tarj('calendar', sem.length, w ? `cortes sem. ${w.sem} (${rangoSemana(w)})` : 'cortes próximos', sem.length ? 'info' : '', "cerrarHoja();mostrarTab('mapa');setColorear('semana')")}
-      ${tarj('clock', venc.length, 'fechas de corte vencidas', venc.length ? 'mal' : '', "cerrarHoja();mostrarTab('mapa');setColorear('semana')")}
     </div>
     ${altas.length ? `<h4>Severidad alta</h4>${altas.slice(0, 3).map(o => `<div class="hist-fila"><b>Lote ${esc(o.codlote)}</b><span>${esc(o.categoria)}${o.nota ? ' · ' + esc(o.nota.slice(0, 50)) : ''}</span></div>`).join('')}` : ''}
     ${hoyCorte.length ? `<div class="nota est-medio">${ico('calendar')} Hoy se cortan ${hoyCorte.length} lote(s): ${hoyCorte.slice(0, 8).map(l => esc(l.cod)).join(' · ')}</div>` : ''}
-    ${venc.length ? `<div class="nota est-mal">${ico('alert')} ${venc.length} lote(s) con fecha de corte vencida. Actualice el programa o cargue los cortes.</div>` : ''}
     <div class="acciones">${VISITA ? `<button type="button" class="btn sec" onclick="cerrarHoja();mostrarTab('visita')">${ico('route')} Visita en curso</button>` : `<button type="button" class="btn pri" onclick="cerrarHoja();iniciarVisita()">${ico('play')} Iniciar visita</button>`}<button type="button" class="btn ter" onclick="cerrarHoja()">Ir al mapa</button></div>`);
 }
 
@@ -1585,7 +1583,6 @@ async function iniciar() {
     setTimeout(avisarInstalacion, 1500);
     // El tablero ya no se abre solo (salvo que se active en Ajustes); queda en Resumen > Tablero de hoy.
     if (S.tableroAbrir && !conEnlace && !tras) setTimeout(() => abrirTablero(false), 700);
-    else if (!tras) { const venc = Object.values(LOTES).filter(corteVencido).length; if (venc) toast(`${venc} lote(s) con fecha de corte vencida. Actualice el programa o cargue los cortes.`, {tipo: 'mal', accion: 'Ver', ms: 12000, alAccion: () => { mostrarTab('mapa'); setColorear('semana'); }}); }
     // Histórico: desde la copia local (o la red la primera vez) completa los lotes a los que les falta el TCH de la
     // zafra anterior o el promedio histórico, y vuelve a pintar lo que esté a la vista con los estados ya corregidos.
     setTimeout(() => cargarHistorico().then(refrescarTrasHistorico).catch(() => {}), 1500);
