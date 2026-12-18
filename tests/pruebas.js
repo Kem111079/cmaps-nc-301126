@@ -767,6 +767,98 @@ async function suite(nav, disp, extra) {
   ok('Corrección fuera del lote: queda el registro (quién, cuándo, dónde, antes → después) y las coordenadas no cambian', pb2.corr.n === 1 && pb2.corr.geo === 'fuera' && pb2.corr.d && pb2.corr.por && /Muestra 1 · Metros vacíos en la muestra: 3 > 2/.test(pb2.corr.cambios) && /Observaciones/.test(pb2.corr.cambios) && pb2.coords && pb2.papel === 1 && pb2.det, JSON.stringify(pb2.corr));
   ok('Papelera: versión anterior, evaluación eliminada y evaluación en curso descartada se restauran; lo de más de 30 días se borra', pb2.restaura && pb2.elim && pb2.elimDes && pb2.elimVuelve && pb2.desc && pb2.descVuelve && pb2.boton && pb2.hoja && pb2.purga, JSON.stringify(pb2));
   ok('Papelera: hoja sin desborde lateral', await desborde('#hojaBody') <= 0);
+  // Medir la muestra con GPS (despoblación): se fija el inicio, se camina por un surco simulado y la app avisa al llegar.
+  // GPS simulado: inicio dentro del lote 1301 y un rumbo con los dos extremos de 100 m dentro; lecturas con un poco de ruido.
+  await p.evaluate(() => { window.__med = {beeps: 0, vib: []}; const A = function () { return {state: 'running', currentTime: 0, destination: {}, resume: () => Promise.resolve(),
+      createOscillator: () => ({type: '', frequency: {value: 0}, connect: x => x, start: () => { __med.beeps++; }, stop: () => {}}), createGain: () => ({gain: {setValueAtTime() {}, exponentialRampToValueAtTime() {}}, connect: x => x})}; };
+    window.AudioContext = A; window.webkitAudioContext = A; try { navigator.vibrate = x => { __med.vib.push(x); return true; }; } catch (_) {}
+    const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), pt = (o, d, rb) => [o[0] + d * Math.cos(rb) / 110574, o[1] + d * Math.sin(rb) / (111320 * k)];
+    const dentro = q => l.feats.some(f => contiene(f, q[1], q[0]));
+    let best = null; for (let a = 0; a < 16 && !best; a++) for (const s0 of [0, 20, 40, 60]) { const rb = a * Math.PI / 8, o = pt(c, s0, rb + Math.PI);
+      if ([0, 25, 50, 75, 100, 110].every(d => dentro(pt(o, d, rb)))) { best = {o, rb}; break; } }
+    // Las lecturas las da la prueba: se apaga la consulta real (el GPS emulado del navegador está en otro lugar).
+    try { const g = navigator.geolocation; window.__gcp = g.getCurrentPosition; g.getCurrentPosition = () => {}; } catch (_) {}
+    window.__surco = best; let semilla = 7; const rnd = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 - .5; };
+    window.__gpsEn = (d, acc = 5, ruido = 2) => { clearInterval(window.__gt); const q = pt(__surco.o, d, __surco.rb);
+      alPosicion({coords: {latitude: q[0] + rnd() * ruido * 2 / 110574, longitude: q[1] + rnd() * ruido * 2 / (111320 * k), accuracy: acc, speed: 0.8, heading: null}, timestamp: Date.now()}); };
+  });
+  const pm1 = await p.evaluate(async () => {
+    const r = {surco: !!window.__surco}; if (!__surco) return r;
+    cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    { const d = calBorDe('1301'); if (d) { calB = null; delete calBorMapa()[d.id]; calBorEscribir(); } } calB = null; _calBorId = null;
+    __gpsEn(0); await iniciarEvalCal('1301', 'despob'); const b = calB; r.largoDef = b && b.cab.largo === '100';
+    calIrPaso(calPasos(b).findIndex(x => x.k === 'mue')); await __esp(100);
+    r.boton = !!document.querySelector('#tabCalidad [data-medacc="abrir"]') && /Muestras de 100 m/.test(document.querySelector('#tabCalidad .q-sec-t h3').textContent);
+    // Señal mala: no fija el inicio
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(80);
+    r.fijando = b.medir && b.medir.est === 'fijando' && /Fijando el inicio/.test(document.querySelector('#tabCalidad .med-num').textContent);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 40, 3); await __esp(60); }
+    r.noFijaMala = b.medir.est === 'fijando';
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 2); await __esp(60); }
+    r.fija = b.medir.est === 'midiendo' && !!b.medir.ini && haversineM(b.medir.ini.lng, b.medir.ini.lat, __surco.o[1], __surco.o[0]) < 4;
+    // Camina 0 → 100 m: avisa a los 10 m del final (una vez) y al llegar; el número no baila quieto.
+    const vistos = []; let quieto = [];
+    for (let d = 5; d <= 85; d += 10) { for (let i = 0; i < 3; i++) { __gpsEn(d); await __esp(25); } vistos.push(document.querySelector('#tabCalidad [data-med="num"]').textContent); }
+    for (let i = 0; i < 6; i++) { __gpsEn(85, 6, 3); await __esp(30); quieto.push(MED.dS); }
+    r.baja = /Faltan 1\d m/.test(vistos[8]) && /Faltan 9\d m/.test(vistos[0]); r.quieto = Math.max(...quieto) - Math.min(...quieto) <= 4;
+    const b0 = __med.beeps; for (let i = 0; i < 3; i++) { __gpsEn(92); await __esp(30); } r.av10 = b.medir.av10 === true && __med.beeps === b0 + 1 && /Ya casi/.test(document.querySelector('#tabCalidad [data-med="num"]').textContent);
+    __gpsEn(130); await __esp(40); r.unaLectura = b.medir.est === 'midiendo'; // una lectura que salta no cuenta
+    __gpsEn(101); await __esp(40); __gpsEn(102); await __esp(150);
+    r.llego = b.medir.est === 'llego' && !!b.medir.fin && b.medir.d >= 95 && b.medir.d <= 108 && __med.vib.some(x => Array.isArray(x)) && document.body.classList.contains('med-llego')
+      && /Llegó a los 100 m/.test($('tabCalidad').textContent) && document.activeElement && document.activeElement.dataset.rap === 'mue';
+    if (!r.llego) { r.dbg = {m: calClon(b.medir || null), dS: MED.dS, okN: MED.okN, lect: MED.lect.slice(-3), vistos, act: (document.activeElement || {}).outerHTML ? document.activeElement.outerHTML.slice(0, 80) : '', tab: document.body.dataset.tab, vista: calVista}; return r; }
+    __escribir('#tabCalidad input[data-rap="mue"]', '4'); calRapAdd('mue'); await __esp(60);
+    const f = b.est.mue[0] || {}; r.fila = f.v && f.v.v === '4' && f.largo === 100 && f.med && f.med.ini && f.med.fin && f.med.d >= 95 && !!f.sid && !!f.lat && !b.medir
+      && Math.abs(f.lat - (f.med.ini.lat + f.med.fin.lat) / 2) < 1e-6 && document.querySelector('#tabCalidad .f-raps button.gps') !== null;
+    // Surco que termina antes: «Llegué aquí» a los 60 m → muestra de 60 m y el % con esos metros
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 1); await __esp(40); }
+    for (let d = 10; d <= 60; d += 10) for (let i = 0; i < 3; i++) { __gpsEn(d, 5, 1); await __esp(20); }
+    document.querySelector('#tabCalidad [data-medacc="llegue"]').click(); await __esp(150);
+    r.pregCorto = /El GPS marca 6\d m/.test((document.querySelector('.pregunta') || {}).textContent || ''); await __si(1); await __esp(80);
+    r.corto = b.medir && b.medir.est === 'llego' && b.medir.corto === true && b.medir.largo >= 58 && b.medir.largo <= 62;
+    const lg = b.medir.largo; __escribir('#tabCalidad input[data-rap="mue"]', String(lg + 5)); r.errLargo = calRapAdd('mue') === false; // más vacíos que el largo: no
+    __escribir('#tabCalidad input[data-rap="mue"]', '3'); calRapAdd('mue'); await __esp(40);
+    const R = fichaRes(b), ind = R.ind.find(x => x.t === 'Despoblación del lote');
+    r.pct = b.est.mue.length === 2 && b.est.mue[1].largo === lg && Math.abs(ind.val - 7 / (100 + lg) * 100) < 1e-9 && R.ind.find(x => x.t === 'Espacios vacíos por muestra').u === 'm por muestra';
+    r.chipLargo = new RegExp(`2 · ${lg} m`).test(document.querySelector('#tabCalidad .f-raps').textContent);
+    // Manual con cinta: toma el largo de «Datos»
+    __gpsEn(30, 5, 1); __escribir('#tabCalidad input[data-rap="mue"]', '0'); calRapAdd('mue'); await __esp(40); r.manual = b.est.mue[2].largo === 100 && !b.est.mue[2].med;
+    // Corregir el largo de una muestra queda en el registro
+    const ant = calClon(b); ant.est = calClon(b.est); b.est.mue[2].largo = 80; r.dif = calDiferencias(ant, b, FICHAS.despob.secs, false).some(x => /Muestra 3 · Largo/.test(x.q) && x.de === '100' && x.a === '80'); b.est.mue[2].largo = 100;
+    // Midiendo y se recarga: queda guardado el inicio
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    for (let i = 0; i < 4; i++) { __gpsEn(0, 5, 1); await __esp(40); } for (let i = 0; i < 3; i++) { __gpsEn(30, 5, 1); await __esp(30); }
+    r.guardaIni = b.medir.est === 'midiendo' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b.id].medir.ini.lat === b.medir.ini.lat;
+    r.ini = calClon(b.medir.ini); r.id = b.id; calGuardarBor(); return r;
+  });
+  ok('Medir con GPS: el botón aparece en las muestras y el largo de «Datos» es 100 m', pm1.surco && pm1.largoDef && pm1.boton, JSON.stringify(pm1));
+  ok('Medir con GPS: con señal mala no fija el inicio; con buena, lo fija donde está', pm1.fijando && pm1.noFijaMala && pm1.fija, JSON.stringify(pm1));
+  ok('Medir con GPS: la distancia baja al caminar, no baila quieto y avisa una vez a los 10 m del final', pm1.baja && pm1.quieto && pm1.av10, JSON.stringify(pm1));
+  ok('Medir con GPS: avisa al llegar (dos lecturas), la muestra guarda su tramo, su largo y su punto en el medio', pm1.unaLectura && pm1.llego && pm1.fila, JSON.stringify(pm1));
+  ok('Medir con GPS: surco corto con «Llegué aquí»: la muestra queda con sus metros y el % los usa', pm1.pregCorto && pm1.corto && pm1.errLargo && pm1.pct && pm1.chipLargo, JSON.stringify(pm1));
+  ok('Medir con GPS: lo anotado con cinta toma el largo de «Datos» y corregir el largo queda en el registro', pm1.manual && pm1.dif, JSON.stringify(pm1));
+  { const o = await p.evaluate(() => __surco.o); await p.context().setGeolocation({latitude: o[0], longitude: o[1], accuracy: 5}); }
+  await p.reload(); await p.waitForFunction(() => typeof COSECHA !== 'undefined' && COSECHA && typeof calB !== 'undefined', null, {timeout: 60000}); await espera(900);
+  await p.evaluate(AYU);
+  const pm2 = await p.evaluate(async ini => {
+    try { navigator.geolocation.getCurrentPosition = () => {}; } catch (_) {}
+    const r = {}; for (let k = 0; k < 20 && !(calB && calB.medir); k++) await __esp(150);
+    const b = calB; r.reabre = !!b && !!b.medir && b.medir.est === 'midiendo' && b.medir.ini.lat === ini.lat && !!document.querySelector('#tabCalidad .med-num');
+    if (!r.reabre) return r;
+    document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __si(1); await __esp(60);
+    r.cancela = !b.medir && !!document.querySelector('#tabCalidad [data-medacc="abrir"]');
+    // Terminar con una medición a medias: pregunta
+    document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
+    r.pend = await (async () => { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="0"]'); if (c) c.click(); await pr; return /Está midiendo la muestra 4/.test(t); })();
+    r.sigue = !!b.medir; document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __esp(60);
+    // La evaluación guardada no lleva el estado del medidor
+    const e = calClon(b); r.vieja = (() => { const v = {fmt: 'despob', fecha: e.fecha, cab: {area: '1', largo: '100'}, est: {mue: [{v: {v: '3'}}, {v: {v: '5'}}]}}; const x = fichaRes(v).ind[0].val; return Math.abs(x - 4) < 1e-9; })();
+    calB = null; delete calBorMapa()[b.id]; calBorEscribir(); calVista = 'lista'; renderCalidad(); return r;
+  }, pm1.ini);
+  await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
+  ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
+  ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
   const pb3 = await p.evaluate(async () => {
     const r = {}; cerrarHoja();
     // Lista (cosecha): corregir un punto ya guardado fuera del lote; uno nuevo no se puede

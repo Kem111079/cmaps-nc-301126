@@ -52,8 +52,7 @@ function calMapaVars(e) {
     de('prof', 'Profundidad del cincel', 'cm', 'prof', r => peor(['t1a', 't1b', 't2a', 't2b'].map(k => fV(r, k)), P.profMin, P.profMax), P.profMin, P.profMax, nota);
     de('dist', 'Distancia del cincel al surco', 'cm', 'prof', r => peor(['t1ad', 't1bd', 't2ad', 't2bd'].map(k => fV(r, k)), P.distMin, P.distMax), P.distMin, P.distMax, nota);
   } else if (e.fmt === 'despob') {
-    const largo = calNum(c.largo) || 100;
-    de('desp', 'Despoblación', '%', 'mue', r => { const v = fV(r, 'v'); return v === null ? null : v / largo * 100; }, null, P.despMax);
+    de('desp', 'Despoblación', '%', 'mue', r => { const v = fV(r, 'v'); return v === null ? null : v / despLargo(r, c) * 100; }, null, P.despMax);
   } else if (!e.fmt) {
     const s = calSub(e.labor, e.sub), vs = s ? s.vars.filter(v => !v.unaVez) : [];
     if (vs.length) de('cump', 'Cumplimiento del punto', '%', 'pts', p => { const xs = vs.map(v => calCumple(v, (p.v || {})[v.k])).filter(x => x !== null); return xs.length ? xs.filter(Boolean).length / xs.length * 100 : null; }, 90, null, {nota: 'variables del punto dentro de su meta (Bueno ≥ 90 %)'});
@@ -514,11 +513,12 @@ function kmlEval(e) {
     const datos = calFilaDatos(e, g), k = v0 ? (() => { const f = rgFilaDe(v0, g); return f ? rgCumple(v0, f.val) : undefined; })() : undefined;
     const est = k === true ? 'cumple' : k === false ? 'nocumple' : 'info';
     const filas = [['Evaluación', nom], ['Resultado de la evaluación', e.res ? `${e.res} (${nf0.format(e.pct)} %)` : 'Sin calificar'], [F ? F.resp : 'Responsable', e.contratista || ''], [F ? 'Fiscal de calidad' : 'Evaluador', e.evaluador || '']]
-      .concat(calc.map(c => [c[0], c[1] + (c[2] === true ? ' · cumple' : c[2] === false ? ' · no cumple' : '')]), datos, [['Latitud', g.lat.toFixed(6)], ['Longitud', g.lng.toFixed(6)], ['Precisión GPS', g.acc !== null ? `± ${nf0.format(g.acc)} m` : '—'], ['Hora de toma', g.r.t ? rgFechaHora(g.r.t) : '—']]);
+      .concat(calc.map(c => [c[0], c[1] + (c[2] === true ? ' · cumple' : c[2] === false ? ' · no cumple' : '')]), datos, e.fmt === 'despob' ? [['Largo de la muestra', `${nf.format(despLargo(g.r, e.cab))} m${g.r.med ? ` · medida con GPS (${nf.format(g.r.med.d)} m en línea recta)` : ''}`]] : [], [['Latitud', g.lat.toFixed(6)], ['Longitud', g.lng.toFixed(6)], ['Precisión GPS', g.acc !== null ? `± ${nf0.format(g.acc)} m` : '—'], ['Hora de toma', g.r.t ? rgFechaHora(g.r.t) : '—']]);
     return `<Placemark><name>${kmlEsc(g.nom)}</name>`
       + `<description><![CDATA[<table>${filas.map(([a, b]) => `<tr><td><b>${kmlEsc(a)}</b></td><td>${kmlEsc(b)}</td></tr>`).join('')}</table>]]></description><styleUrl>#${est}</styleUrl>`
       + `<ExtendedData>${filas.map(([a, b]) => `<Data name="${kmlEsc(a)}"><value>${kmlEsc(b)}</value></Data>`).join('')}</ExtendedData>`
-      + `<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`;
+      + (g.r.med && g.r.med.ini && g.r.med.fin ? `<MultiGeometry><Point><coordinates>${g.lng},${g.lat},0</coordinates></Point><LineString><tessellate>1</tessellate><coordinates>${g.r.med.ini.lng},${g.r.med.ini.lat},0 ${g.r.med.fin.lng},${g.r.med.fin.lat},0</coordinates></LineString></MultiGeometry></Placemark>`
+        : `<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`);
   }).join('');
   return `<Folder><name>${kmlEsc(nom)}</name><description>${kmlEsc(`${e.hac || ''} · ${e.res ? e.res + ' ' + nf0.format(e.pct) + ' %' : 'Sin calificar'}${v0 ? ` · color de las estaciones: ${v0.t} (parámetro ${rgMeta(v0)})` : ''}`)}</description>${lote}${marcas}</Folder>`;
 }
@@ -560,6 +560,8 @@ function verEstacionesCal(id) {
   geo.forEach(g => {
     const f = v0 ? rgFilaDe(v0, g) : null, k = f ? rgCumple(v0, f.val) : null, c = k === true ? RG.verde : k === false ? RG.rojo : RG.azul;
     const datos = vars.map(v => { const x = rgFilaDe(v, g); return x ? `<b>${esc(v.t)}:</b> ${esc(rgVal(v, x.val))}${rgCumple(v, x.val) === false ? ' <span class="est-no">no cumple</span>' : ''}` : ''; }).filter(Boolean);
+    const md = g.r.med; // muestra medida con GPS: su tramo, del inicio al final
+    if (md && md.ini && md.fin) { const ll = [[md.ini.lat, md.ini.lng], [md.fin.lat, md.fin.lng]]; L.polyline(ll, {color: '#fff', weight: 7, interactive: false}).addTo(_rgCapa); L.polyline(ll, {color: rgRgb(c), weight: 4, interactive: false}).addTo(_rgCapa); }
     L.circleMarker([g.lat, g.lng], {radius: 11, color: '#fff', weight: 2.5, fillColor: rgRgb(c), fillOpacity: 1})
       .bindTooltip(String(g.n), {permanent: true, direction: 'center', className: 'est-num'})
       .bindPopup(`<b>${esc(g.nom)}</b><br>${datos.join('<br>') || calFilaDatos(e, g).slice(0, 6).map(([a, b]) => `${esc(a)}: ${esc(b)}`).join('<br>')}<br><small>${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}${g.acc !== null ? ` · ± ${nf0.format(g.acc)} m` : ''}</small>`)
