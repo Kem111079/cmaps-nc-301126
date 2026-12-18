@@ -38,64 +38,98 @@ function mfTiles(finca) {
   }));
   _mfT.set(finca, xs); return xs;
 }
-/* Estado de una finca guardada: 'lista', 'vieja' (más de 30 días) o 'incompleta' (se paró o se cortó la señal). */
-function mfEstado(m) {
+/* Estado de una finca guardada: 'lista', 'vieja' (más de 30 días) o 'incompleta' (se paró, se cortó la señal o la finca
+   tiene lotes nuevos). Solo las que el servidor no tiene (sin imagen) no cuentan como faltantes. */
+function mfEstado(m, finca) {
   if (!m) return '';
-  if ((m.ok || 0) < (m.n || 0) * 0.98) return 'incompleta'; // unas pocas sin imagen en el servidor no cuentan
+  const n = Math.max(m.n || 0, finca ? mfTiles(finca).length : 0);
+  if (!m.ok || (m.ok || 0) + (m.sin || 0) < n) return 'incompleta';
   return Date.now() - (m.t || 0) > MF_VIEJA ? 'vieja' : 'lista';
+}
+/* La versión del service worker que controla la app (sin él, o con uno anterior, lo guardado no se lee sin señal). */
+function mfSwVersion() {
+  return new Promise(res => {
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null);
+    const ch = new MessageChannel(), t = setTimeout(() => res(null), 2000);
+    ch.port1.onmessage = e => { clearTimeout(t); res(String(e.data || '')); };
+    try { c.postMessage('casur-version', [ch.port2]); } catch (_) { clearTimeout(t); res(null); }
+  });
 }
 
 /* ── Bajar ── */
-let _mfBaja = null; // {finca, hechas, total, ok, bytes, parar, err}
+let _mfBaja = null; // {finca, hechas, total, ok, sin, viejos, bytes, parar, usuario, err}
 async function mfGuardar(finca, actualizar = false) {
   if (!finca || !mfTiles(finca).length) return;
   if (_mfBaja) return toast(`Ya se está guardando el mapa de ${_mfBaja.finca}: espere a que termine.`, {tipo: 'mal'});
   if (!mfPuede()) return toast('Este navegador no puede guardar mapas. Instale la app en el teléfono.', {tipo: 'mal'});
   if (!navigator.onLine) return toast('Sin señal: el mapa se guarda con señal (mejor con Wi‑Fi).', {tipo: 'mal'});
-  if (typeof pedirPersistencia === 'function') pedirPersistencia(); // que el teléfono no lo borre si le falta espacio
-  const ts = mfTiles(finca), B = _mfBaja = {finca, hechas: 0, total: ts.length, ok: 0, bytes: 0, parar: false, err: ''};
+  const ts = mfTiles(finca), B = _mfBaja = {finca, hechas: 0, total: ts.length, ok: 0, sin: 0, viejos: 0, bytes: 0, parar: false, usuario: false, err: ''};
   mfPintar();
+  if (!window._mfPrueba && !await mfSwVersion()) { // la app sin instalar del todo o con una versión anterior
+    _mfBaja = null; mfPintar();
+    return toast('Para guardar mapas, cierre y vuelva a abrir la app con señal (o toque «Actualizar» en Ajustes) y vuelva a intentarlo.', {tipo: 'mal', ms: 8000});
+  }
+  if (typeof pedirPersistencia === 'function') pedirPersistencia(); // que el teléfono no lo borre si le falta espacio
   let c;
   try { c = await caches.open(MF_CACHE); } catch (_) { _mfBaja = null; mfPintar(); return toast('No se pudo guardar el mapa en este teléfono.', {tipo: 'mal'}); }
+  // Una finca nueva (o a medias) queda anotada desde el principio: si se cierra la app, queda «a medias» con «Continuar».
+  const anotar = () => { if (actualizar) return true; const meta = mfLeer(); meta[finca] = {t: Date.now(), n: ts.length, ok: B.ok, sin: B.sin, bytes: B.bytes}; return mfEscribir(meta); };
+  anotar();
   const uno = async ([z, x, y]) => {
     const u = mfUrl(z, x, y);
-    if (!actualizar) { const h = await c.match(u); if (h) { B.bytes += Number(h.headers.get('x-casur-bytes')) || MF_KB * 1024; return true; } }
+    if (!actualizar) { const h = await c.match(u); if (h) { B.bytes += Number(h.headers.get('x-casur-bytes')) || MF_KB * 1024; return 'ok'; } }
     for (let k = 0; k < 2; k++) {
       let r;
       try { r = await fetch(u, {mode: 'cors', cache: 'reload'}); } catch (e) { if (!navigator.onLine) throw new Error('red'); continue; }
-      if (!r.ok) { if (r.status === 404) return false; continue; } // 404: el servidor no tiene imagen ahí
-      const bl = await r.blob(); if (!bl.size || !/^image\//.test(bl.type)) return false;
+      if (!r.ok) { if (r.status === 404) return 'sin'; continue; } // 404: el servidor no tiene imagen ahí
+      const bl = await r.blob(); if (!bl.size || !/^image\//.test(bl.type)) return 'sin';
       await c.put(u, new Response(bl, {headers: {'Content-Type': bl.type, 'x-casur-bytes': String(bl.size)}})); // sin espacio, lanza
-      B.bytes += bl.size; return true;
+      B.bytes += bl.size; return 'ok';
     }
-    return false;
+    if (actualizar) { const h = await c.match(u); if (h) { B.bytes += Number(h.headers.get('x-casur-bytes')) || MF_KB * 1024; return 'viejo'; } }
+    return 'mal';
   };
   let i = 0;
   const trabajador = async () => {
     while (i < ts.length && !B.parar) {
-      const t = ts[i++]; let bien = false;
-      try { bien = await uno(t); } catch (e) { B.err = e && e.name === 'QuotaExceededError' ? 'espacio' : 'red'; B.parar = true; }
-      if (bien) B.ok++; B.hechas++; mfPintarAvance();
+      const t = ts[i++]; let r = 'mal';
+      try { r = await uno(t); } catch (e) { B.err = e && e.name === 'QuotaExceededError' ? 'espacio' : 'red'; B.parar = true; }
+      if (r === 'ok') B.ok++; else if (r === 'sin') B.sin++; else if (r === 'viejo') { B.ok++; B.viejos++; }
+      B.hechas++; mfPintarAvance(); if (B.hechas % 50 === 0) anotar();
     }
   };
   await Promise.all(Array.from({length: 4}, trabajador));
-  const meta = mfLeer(), antes = meta[finca];
-  // Al actualizar, si no se pudo bajar nada nuevo, queda lo de antes.
-  if (B.ok || !antes) meta[finca] = {t: Date.now(), n: ts.length, ok: B.ok, bytes: B.bytes};
-  if (!B.ok && !antes) delete meta[finca];
-  mfEscribir(meta);
+  const completa = !B.parar && !B.err && B.ok > 0 && B.ok + B.sin >= ts.length;
+  let escrito = true, txt = '', tipo = 'mal';
+  if (actualizar) {
+    if (completa && !B.viejos) { const meta = mfLeer(); meta[finca] = {t: Date.now(), n: ts.length, ok: B.ok, sin: B.sin, bytes: B.bytes}; escrito = mfEscribir(meta); txt = `Listo: el mapa de ${finca} quedó actualizado (${mfMB(B.bytes)}).`; tipo = 'bien'; }
+    else { const m = mfLeer()[finca]; txt = `${B.err === 'espacio' ? 'No hay espacio en el teléfono' : B.usuario ? 'Se paró' : B.err === 'red' ? 'Se cortó la señal' : 'No se pudo bajar todo'}: el mapa de ${finca} sigue como estaba${m ? ` (guardado ${mfHace(m.t)})` : ''}. Vuelva a tocar «Actualizar» con buena señal.`; }
+  } else if (!B.ok) {
+    const meta = mfLeer(); delete meta[finca]; mfEscribir(meta);
+    txt = B.usuario ? `Se paró: no se guardó el mapa de ${finca}.` : B.err === 'espacio' ? 'No hay espacio en el teléfono para guardar mapas: libere espacio y vuelva a intentarlo.' : `No se pudo bajar el mapa de ${finca}: revise la señal (o el Wi‑Fi) y vuelva a intentarlo.`;
+  } else {
+    escrito = anotar();
+    if (completa) { txt = `Listo: el mapa de ${finca} quedó guardado (${mfMB(B.bytes)}). En el campo se ve aunque no haya señal.`; tipo = 'bien'; }
+    else txt = B.err === 'espacio' ? `No hay espacio en el teléfono: se guardaron ${nf0.format(B.ok)} de ${nf0.format(B.total)} imágenes de ${finca}. Borre otras fincas o libere espacio y toque «Continuar».`
+      : B.err === 'red' ? `Se cortó la señal: quedaron ${nf0.format(B.ok)} de ${nf0.format(B.total)} imágenes de ${finca}. Toque «Continuar» cuando tenga señal.`
+      : `Mapa de ${finca} a medias (${nf0.format(B.ok)} de ${nf0.format(B.total)}). Toque «Continuar» para completarlo.`;
+  }
+  if (!escrito) { txt = 'El teléfono no tiene espacio para anotar el mapa guardado: libere espacio (por ejemplo, exporte y limpie la Bitácora) y vuelva a intentarlo.'; tipo = 'mal'; }
   _mfBaja = null; mfPintar();
-  const est = mfEstado(meta[finca]);
-  if (B.err === 'espacio') toast(`No hay espacio en el teléfono: se guardaron ${nf0.format(B.ok)} de ${nf0.format(B.total)} imágenes de ${finca}. Borre otras fincas o libere espacio y toque «Continuar».`, {tipo: 'mal', ms: 9000});
-  else if (est === 'incompleta') toast(B.err === 'red' ? `Se cortó la señal: quedaron ${nf0.format(B.ok)} de ${nf0.format(B.total)} imágenes de ${finca}. Toque «Continuar» cuando tenga señal.` : `Mapa de ${finca} a medias (${nf0.format(B.ok)} de ${nf0.format(B.total)}). Toque «Continuar» para completarlo.`, {tipo: 'mal', ms: 8000});
-  else if (meta[finca]) toast(`Listo: el mapa de ${finca} quedó guardado (${mfMB(meta[finca].bytes)}). En el campo se ve aunque no haya señal.`, {tipo: 'bien', ms: 6000});
+  toast(txt, {tipo, ms: tipo === 'bien' ? 6000 : 9000});
 }
 async function mfBorrar(finca) {
+  if (_mfBaja) return toast(`Espere a que termine de guardarse el mapa de ${_mfBaja.finca}.`, {tipo: 'mal'});
   if (!await preguntar(`¿Borrar el mapa de ${finca}?`, 'Se libera el espacio. Sin señal, el mapa de esa finca ya no se va a ver (los lotes y el GPS siguen funcionando).', 'Borrar', 'Cancelar')) return;
+  if (_mfBaja) return toast(`Espere a que termine de guardarse el mapa de ${_mfBaja.finca}.`, {tipo: 'mal'});
   const meta = mfLeer(); delete meta[finca]; mfEscribir(meta);
-  // Las imágenes que comparte con otra finca guardada se quedan.
-  const otras = new Set(Object.keys(meta).flatMap(f => mfTiles(f).map(t => t.join('/'))));
-  try { const c = await caches.open(MF_CACHE); await Promise.all(mfTiles(finca).filter(t => !otras.has(t.join('/'))).map(t => c.delete(mfUrl(...t)))); } catch (_) {}
+  // Se quedan solo las imágenes de las otras fincas guardadas (las compartidas con ellas incluidas); lo demás se borra,
+  // también lo que quedó de una finca que cambió de nombre o de lotes.
+  try {
+    if (!Object.keys(meta).length) await caches.delete(MF_CACHE);
+    else { const c = await caches.open(MF_CACHE), quedan = new Set(Object.keys(meta).flatMap(f => mfTiles(f).map(t => mfUrl(...t))));
+      await Promise.all((await c.keys()).filter(q => !quedan.has(q.url)).map(q => c.delete(q))); }
+  } catch (_) {}
   mfPintar(); toast(`Mapa de ${finca} borrado.`, {tipo: 'bien'});
 }
 
@@ -105,13 +139,13 @@ function mfSub() {
   return `${xs.length} finca${xs.length === 1 ? '' : 's'} guardada${xs.length === 1 ? '' : 's'} · ${mfMB(xs.reduce((s, m) => s + (m.bytes || 0), 0))}`;
 }
 function mfFilaHtml(finca, m) {
-  const B = _mfBaja && _mfBaja.finca === finca ? _mfBaja : null, nt = mfTablones(finca), est = mfEstado(m), dis = B || _mfBaja || !navigator.onLine ? ' disabled' : '';
+  const B = _mfBaja && _mfBaja.finca === finca ? _mfBaja : null, nt = mfTablones(finca), est = mfEstado(m, finca), dis = B || _mfBaja || !navigator.onLine ? ' disabled' : '', disB = _mfBaja ? ' disabled' : '';
   if (B) return `<div class="mf-fila bajando" data-mff="${esc(finca)}"><span><b>${esc(finca)}</b><small class="mf-av">${mfAvTxt(B)}</small><i class="mf-barra"><i style="width:${Math.round(100 * B.hechas / (B.total || 1))}%"></i></i></span><button type="button" class="btn ter" data-mf="parar">Parar</button></div>`;
   if (!m) return `<div class="mf-fila"><span><b>${esc(finca)}</b><small>${nf0.format(nt)} tablón${nt === 1 ? '' : 'es'} · unos ${mfMB(mfTiles(finca).length * MF_KB * 1024)}</small></span><button type="button" class="btn pri" data-mf="guardar" data-finca="${esc(finca)}"${dis}>Guardar</button></div>`;
-  const sub = est === 'incompleta' ? `A medias: ${nf0.format(m.ok)} de ${nf0.format(m.n)} imágenes · ${mfMB(m.bytes)}` : `${nf0.format(nt)} tablón${nt === 1 ? '' : 'es'} · ${mfMB(m.bytes)} · guardada ${mfHace(m.t)}`;
+  const sub = est === 'incompleta' ? `A medias: ${nf0.format(m.ok)} de ${nf0.format(Math.max(m.n || 0, mfTiles(finca).length))} imágenes · ${mfMB(m.bytes)}` : `${nf0.format(nt)} tablón${nt === 1 ? '' : 'es'} · ${mfMB(m.bytes)} · guardada ${mfHace(m.t)}`;
   const em = {lista: ['bien', 'Lista'], vieja: ['medio', 'Vieja'], incompleta: ['medio', 'A medias']}[est];
-  const accion = est === 'lista' ? `<button type="button" class="btn ter" data-mf="borrar" data-finca="${esc(finca)}">Borrar</button>`
-    : `<span class="mf-acc"><button type="button" class="btn sec" data-mf="${est === 'vieja' ? 'actualizar' : 'guardar'}" data-finca="${esc(finca)}"${dis}>${est === 'vieja' ? 'Actualizar' : 'Continuar'}</button><button type="button" class="enlace" data-mf="borrar" data-finca="${esc(finca)}">Borrar</button></span>`;
+  const accion = est === 'lista' ? `<button type="button" class="btn ter" data-mf="borrar" data-finca="${esc(finca)}"${disB}>Borrar</button>`
+    : `<span class="mf-acc"><button type="button" class="btn sec" data-mf="${est === 'vieja' ? 'actualizar' : 'guardar'}" data-finca="${esc(finca)}"${dis}>${est === 'vieja' ? 'Actualizar' : 'Continuar'}</button><button type="button" class="enlace" data-mf="borrar" data-finca="${esc(finca)}"${disB}>Borrar</button></span>`;
   return `<div class="mf-fila"><span><b>${esc(finca)}</b><small>${sub}</small></span>${em ? `<em class="${em[0]}">${em[1]}</em>` : ''}${accion}</div>`;
 }
 const mfAvTxt = B => `Guardando… ${nf0.format(B.hechas)} de ${nf0.format(B.total)} imágenes · ${mfMB(B.bytes)}`;
@@ -135,7 +169,7 @@ function mfSecHtml() {
   if (_mfBaja && !meta[_mfBaja.finca]) guardadas.unshift(_mfBaja.finca);
   return `<p class="nota est-info">${ico('map')} <span>Guarde la imagen satelital de las fincas que va a visitar, <b>con señal</b> (mejor con Wi‑Fi). En el campo, el mapa se ve aunque no haya señal. Los lotes y el GPS ya funcionan sin señal.</span></p>
     ${mfPuede() ? '' : `<p class="nota est-mal">${ico('alert')} Este navegador no puede guardar mapas: instale la app en el teléfono.</p>`}
-    ${navigator.onLine ? '' : `<p class="nota est-medio">${ico('alert')} Sin señal ahora: los mapas se guardan con señal.</p>`}
+    <div id="mfRed">${mfRedHtml()}</div>
     <h3 class="aj-grupo">Guardadas en este teléfono</h3>
     <div id="mfGuardadas">${guardadas.length ? guardadas.map(f => mfFilaHtml(f, meta[f])).join('') : '<p class="vacio">Todavía ninguna.</p>'}</div>
     <h3 class="aj-grupo">Agregar una finca</h3>
@@ -144,10 +178,12 @@ function mfSecHtml() {
     <div class="aj-filas"><div><span>Espacio de los mapas guardados</span><b id="mfEsp">${mfMB(Object.values(meta).reduce((s, m) => s + (m.bytes || 0), 0))}</b></div></div>
     <p class="pie">Solo la imagen satelital: los mapas de calles no se pueden bajar por adelantado. Imágenes © Esri.</p>`;
 }
+const mfRedHtml = () => navigator.onLine ? '' : `<p class="nota est-medio">${ico('alert')} Sin señal ahora: los mapas se guardan con señal.</p>`;
 /* Repinta lo que esté a la vista (Ajustes y la tarjeta del lote) sin perder lo que se escribe en la búsqueda. */
 function mfPintar() {
   if (document.body.dataset.tab === 'ajustes' && typeof ajSec !== 'undefined' && ajSec === 'mapas') {
     const g = $('mfGuardadas'), li = $('mfLista'), q = ($('mfBuscar') || {}).value || '';
+    const rd = $('mfRed'); if (rd) rd.innerHTML = mfRedHtml();
     if (g && li) { const meta = mfLeer(), fs = Object.keys(meta).sort((a, b) => a.localeCompare(b, 'es')); if (_mfBaja && !meta[_mfBaja.finca]) fs.unshift(_mfBaja.finca);
       g.innerHTML = fs.length ? fs.map(f => mfFilaHtml(f, meta[f])).join('') : '<p class="vacio">Todavía ninguna.</p>'; li.innerHTML = mfListaHtml(q); mfEspacio(); }
   }
@@ -173,10 +209,10 @@ function mfTarjetaHtml(l) {
   if (!l || !l.hac || !mfPuede() || (typeof VUELO !== 'undefined' && VUELO.on)) return '';
   const f = l.hac, B = _mfBaja && _mfBaja.finca === f ? _mfBaja : null, m = mfLeer()[f];
   if (B) return `<div id="mfTarjeta" class="nota est-info mf-tarj">${ico('map')}<span><b>Guardando el mapa de ${esc(f)}</b><small class="mf-av">${mfAvTxt(B)}</small><i class="mf-barra"><i style="width:${Math.round(100 * B.hechas / (B.total || 1))}%"></i></i></span></div>`;
-  if (!navigator.onLine || (m && mfEstado(m) !== 'incompleta')) return '';
+  if (!navigator.onLine || (m && mfEstado(m, f) !== 'incompleta')) return '';
   const no = mfLeer(MF_NO)[f]; if (no && Date.now() - no < 60 * 864e5) return '';
   const txt = m ? `El mapa de <b>${esc(f)}</b> quedó a medias.` : `¿Va sin señal? Guarde el mapa de <b>${esc(f)}</b> (unos ${mfMB(mfTiles(f).length * MF_KB * 1024)}).`;
-  return `<div id="mfTarjeta" class="nota est-info mf-tarj">${ico('map')}<span>${txt}</span><button type="button" class="btn sec" data-mf="guardar" data-finca="${esc(f)}"${_mfBaja ? ' disabled' : ''}>${m ? 'Continuar' : 'Guardar'}</button><button type="button" class="mf-no" data-mf="no" data-finca="${esc(f)}" aria-label="No ofrecer para esta finca">${ico('x')}</button></div>`;
+  return `<div id="mfTarjeta" class="nota est-info mf-tarj">${ico('map')}<span><span>${txt}</span></span><button type="button" class="btn sec" data-mf="guardar" data-finca="${esc(f)}"${_mfBaja ? ' disabled' : ''}>${m ? 'Continuar' : 'Guardar'}</button><button type="button" class="mf-no" data-mf="no" data-finca="${esc(f)}" aria-label="No ofrecer para esta finca">${ico('x')}</button></div>`;
 }
 
 /* ── Sin señal: qué finca guardada se está viendo ── */
@@ -196,6 +232,7 @@ function mfAlaVista() {
 function mfChipTxt() {
   const f = mfAlaVista(); if (!f) return null;
   const m = mfLeer()[f];
+  if (mfEstado(m, f) === 'incompleta') return S.base === 'satelite' ? `Sin señal · mapa a medias de ${f}` : `Sin señal · toque para ver el mapa a medias de ${f}`;
   return S.base === 'satelite' ? `Sin señal · mapa guardado de ${f} (${mfHace(m.t)})` : `Sin señal · toque para ver el mapa guardado de ${f}`;
 }
 
@@ -206,7 +243,7 @@ document.addEventListener('click', e => {
   if (q === 'guardar') mfGuardar(f);
   else if (q === 'actualizar') mfGuardar(f, true);
   else if (q === 'borrar') mfBorrar(f);
-  else if (q === 'parar') { if (_mfBaja) _mfBaja.parar = true; }
+  else if (q === 'parar') { if (_mfBaja) { _mfBaja.parar = true; _mfBaja.usuario = true; } }
   else if (q === 'no') { const no = mfLeer(MF_NO); no[f] = Date.now(); mfEscribir(no, MF_NO); mfPintar(); toast(`No se vuelve a ofrecer para ${f}. Se puede guardar desde Ajustes › Mapas sin señal.`, {ms: 5000}); }
 });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'mfBuscar') { const li = $('mfLista'); if (li) li.innerHTML = mfListaHtml(e.target.value); } });

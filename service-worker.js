@@ -21,6 +21,8 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   catch (err) { await caches.delete(SHELL); throw err; }
   await self.skipWaiting();
 })()));
+// La app pregunta la versión antes de guardar mapas de fincas: una versión anterior no los sabría leer sin señal.
+self.addEventListener('message', e => { if (e.data === 'casur-version' && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const keys = await caches.keys();
   // Solo se borran cachés de versiones anteriores de CASUR Maps; no las de datos, mapas ni CASUR Suertes.

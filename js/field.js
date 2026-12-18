@@ -1607,7 +1607,7 @@ let _swReg = null, _swRevisado = 0;
 let _interactuo = false;
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _interactuo = true; }, {once: true, capture: true, passive: true}));
 function ocupado() {
-  return _interactuo || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
+  return _interactuo || (typeof _mfBaja !== 'undefined' && !!_mfBaja) || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
     !$('card').classList.contains('oculta') || !!$('q').value.trim();
 }
 function recargaSegura() { // evita ciclos: como mucho una recarga automática por minuto
@@ -1641,7 +1641,7 @@ let _actLista = false, _visibleEn = Date.now(), _ultToque = 0;
 function libreParaActualizar() {
   const a = document.activeElement;
   return document.visibilityState === 'visible' && !$('hoja').classList.contains('abierta') && !(typeof calFormAbierto === 'function' && calFormAbierto())
-    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta')
+    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta') && !(typeof _mfBaja !== 'undefined' && _mfBaja) // no se recarga mientras se guarda un mapa
     && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 function actualizacionLista() {

@@ -983,7 +983,7 @@ async function suite(nav, disp, extra) {
   const mf = await p.evaluate(async () => {
     const r = {}, f0 = window.fetch, pedidas = [], esp = ms => new Promise(res => setTimeout(res, ms));
     window.fetch = async (u, o) => { if (/arcgisonline/.test(String(u))) { pedidas.push(o && o.cache); return new Response(new Blob([new Uint8Array(2000)], {type: 'image/jpeg'}), {status: 200}); } return f0(u, o); };
-    const base0 = S.base, tab0 = document.body.dataset.tab;
+    const base0 = S.base, tab0 = document.body.dataset.tab; window._mfPrueba = true;
     try {
       const fincas = mfFincas(), f = fincas.find(x => mfTiles(x).length > 5 && mfTiles(x).length < 200), otra = fincas.find(x => x !== f && mfTiles(x).length < 400);
       r.n = mfTiles(f).length; r.z = new Set(mfTiles(f).map(t => t[0])).size === 6;
@@ -1005,14 +1005,24 @@ async function suite(nav, disp, extra) {
       $('chipRed').click(); r.chipSat = S.base === 'satelite' && /Sin señal · mapa guardado de/.test($('chipRed').textContent);
       map.setView([0, 0], 10, {animate: false}); actualizarRed(); r.lejos = $('chipRed').textContent === 'Sin internet';
       delete navigator.onLine; actualizarRed();
+      // si el servidor falla, avisa y no queda anotada; parada a medias queda «a medias» y el aviso sin señal lo dice
+      let falla = true; window.fetch = async (u, o) => /arcgisonline/.test(String(u)) ? (falla ? new Response('', {status: 503}) : (await esp(15), new Response(new Blob([new Uint8Array(2000)], {type: 'image/jpeg'})))) : f0(u, o);
+      document.querySelectorAll('.toast').forEach(t => t.remove()); await mfGuardar(otra); r.falla = !mfLeer()[otra] && /No se pudo bajar el mapa/.test(document.body.textContent);
+      falla = false; const pg = mfGuardar(otra); await esp(120); _mfBaja.parar = true; _mfBaja.usuario = true; await pg; r.medias = mfEstado(mfLeer()[otra], otra) === 'incompleta';
+      map.setView(mfCajaFinca(otra).getCenter(), 15, {animate: false}); Object.defineProperty(navigator, 'onLine', {configurable: true, get: () => false}); setBase('satelite'); actualizarRed();
+      r.chipMedias = /mapa a medias de/.test($('chipRed').textContent); delete navigator.onLine; actualizarRed();
+      await (await caches.open(MF_CACHE)).put(mfUrl(5, 1, 1), new Response('x')); // una imagen que ya no es de ninguna finca
+      const pr0 = mfBorrar(otra); await esp(150); const si0 = document.querySelector('.pregunta [data-r="1"]'); if (si0) si0.click(); await pr0;
+      r.barre = !(await (await caches.open(MF_CACHE)).match(mfUrl(5, 1, 1))) && (await (await caches.open(MF_CACHE)).keys()).length === r.n;
       const pr = mfBorrar(f); await esp(150); const si = document.querySelector('.pregunta [data-r="1"]'); if (si) si.click(); await pr;
       r.borra = !mfLeer()[f] && (await (await caches.open(MF_CACHE)).keys()).length === 0;
     } catch (e) { r.err = String(e && e.message || e); }
-    finally { window.fetch = f0; delete navigator.onLine; setBase(base0); localStorage.removeItem(MF_KEY); localStorage.removeItem(MF_NO); await caches.delete(MF_CACHE); mostrarTab(tab0 || 'mapa'); actualizarRed(); }
+    finally { window.fetch = f0; delete window._mfPrueba; delete navigator.onLine; setBase(base0); localStorage.removeItem(MF_KEY); localStorage.removeItem(MF_NO); await caches.delete(MF_CACHE); mostrarTab(tab0 || 'mapa'); actualizarRed(); }
     return r;
   });
   ok('Mapas sin señal: guarda la imagen de una finca (6 acercamientos), sin volver a bajar lo que ya está, y la lista en Ajustes', mf.z && mf.meta && mf.cache && mf.reload && mf.noRebaja && mf.menu && mf.aj && mf.busca && mf.vieja && !mf.err, JSON.stringify(mf));
   ok('Mapas sin señal: la tarjeta ofrece guardar la finca (y deja de ofrecerlo); sin señal el aviso nombra la finca guardada y pasa a Satélite; borrar libera', mf.ofrece && mf.noOfrece && mf.guardadaNo && mf.chipCalles && mf.chipSat && mf.lejos && mf.borra, JSON.stringify(mf));
+  ok('Mapas sin señal: si no se puede bajar, avisa; a medias queda «a medias» (también en el aviso sin señal); borrar quita lo que ya no es de ninguna finca', mf.falla && mf.medias && mf.chipMedias && mf.barre, JSON.stringify(mf));
   const pmL = await p.evaluate(() => { // la muestra medida con GPS es una línea: en el mapa, la interpolación y el KML
     const l = LOTES['1301'], c = centroideLote(l), k = Math.cos(c[0] * Math.PI / 180), q = (dy, dx) => ({lat: c[0] + dy / 110574, lng: c[1] + dx / (111320 * k), acc: 4});
     const fila = (y, v) => { const ini = q(y, -50), fin = q(y, 50); return {v: {v: String(v)}, lat: (ini.lat + fin.lat) / 2, lng: (ini.lng + fin.lng) / 2, acc: 4, largo: 100, med: {ini, fin, d: 100}}; };
