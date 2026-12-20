@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V181226D';
+const APP_VERSION = 'V201226A';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -968,12 +968,12 @@ function resumenRenovacion() {
   return {filas, n: filas.reduce((s, f) => s + f.n, 0), area, est, tonEsp, tonTecho, dEsp: area ? tonEsp / area : 0, dTecho: area ? tonTecho / area : 0, validar};
 }
 const esMolienda = l => String(l.clas || '').toLowerCase() === 'molienda';
-/* TCH estimado «a validar»: un valor de relleno o provisional (≤ 15 t/ha) en un lote de molienda cuyo histórico
-   (promedio, o el TCH de la zafra anterior si no hay promedio) pasa de 60 t/ha. No se excluye de ningún total:
-   se marca para que se confirme con el aforo. */
+/* TCH estimado «a validar»: antes se marcaba como posible dato provisional un TCH ≤ 15 t/ha con histórico > 60 t/ha.
+   El TCH del aforo cargado es el correcto (confirmado por la gerencia): ya no se marca ninguno. Se deja la función
+   (siempre «no») para que los totales, la tarjeta y el ranking sigan iguales sin ese aviso. */
 const EST_VALIDAR_MAX = 15, EST_VALIDAR_REF = 60;
 const refHistorica = l => l.histProm !== null ? l.histProm : l.tchAnt;
-const estValidar = l => !!l && esMolienda(l) && l.tchEst > 0 && l.tchEst <= EST_VALIDAR_MAX && refHistorica(l) !== null && refHistorica(l) > EST_VALIDAR_REF;
+const estValidar = () => false;
 /* Por qué un lote no tiene una cifra, en texto corto para mostrar en lugar de «—». */
 function motivoSinEstimado(l) {
   if (!l.conAforo) return {txt: 'Sin aforo', det: '26/27'};

@@ -1686,6 +1686,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Sin el aviso de TCH a validar', 'El TCH del aforo cargado es el correcto: ya no sale «a validar (posible dato provisional)» ni «Dato a validar». La oferta «¿Va sin señal? Guarde el mapa…» de la tarjeta del lote solo la ven quienes usan Control de calidad.'],
   ['Calidad: muestras que llegan tarde y tomar la evaluación', 'Si al responsable le llegan muestras del equipo después de guardar, la lista de Calidad lo avisa: «Revisar y agregar» abre la corrección con ellas marcadas. Si el responsable no se conecta hace 2 horas (perdió el teléfono), otro del equipo puede tocar «Tomar la evaluación» y seguir como responsable.'],
   ['Mapas sin señal', 'Antes de ir a una finca sin señal, guarde su imagen satelital: Ajustes › Mapas sin señal (o «Guardar» en la tarjeta del lote). En el campo el mapa se ve aunque no haya señal. Las fechas de corte vencidas ya no salen en las pantallas: se ven en Ajustes › Estado de la app.'],
   ['Calidad: despoblación en equipo', 'Varios fiscales miden la misma despoblación, cada uno con su teléfono. En «Muestras», toque «Trabajar en equipo» y comparta el código; los demás tocan «Sumarme» en la hoja de Calidad del lote. Las muestras de todos le llegan al responsable aunque no haya señal en el momento (se envían al volver), y solo él guarda la evaluación con sus fotos.'],

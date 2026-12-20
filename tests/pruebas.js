@@ -1108,6 +1108,8 @@ async function suite(nav, disp, extra) {
       const i = $('mfBuscar'); i.value = otra.slice(0, 6); i.dispatchEvent(new Event('input', {bubbles: true})); r.busca = $('mfLista').textContent.includes(otra) && !$('mfLista').textContent.includes(f);
       const mm = mfLeer(); mm[f].t = Date.now() - 40 * 864e5; mfEscribir(mm); mfPintar(); r.vieja = /Vieja/.test($('mfGuardadas').textContent) && !!document.querySelector('#mfGuardadas [data-mf="actualizar"]') && $('mfBuscar').value === otra.slice(0, 6);
       mostrarTab('mapa'); seleccionarLote(Object.values(LOTES).find(l => l.hac === otra && l.nPoly).cod); await esp(100);
+      { const cp = localStorage.getItem(CALP_KEY); localStorage.removeItem(CALP_KEY); const lo = Object.values(LOTES).find(l => l.hac === otra && l.nPoly);
+        r.sinCal = calidadOk() ? 'admin' : mfTarjetaHtml(lo) === ''; if (cp !== null) localStorage.setItem(CALP_KEY, cp); r.conCal = !calidadOk() || /Va sin señal/.test(mfTarjetaHtml(lo)); }
       r.ofrece = !!document.querySelector('#card [data-mf="guardar"]'); document.querySelector('#card [data-mf="no"]').click(); await esp(50); r.noOfrece = !document.querySelector('#card [data-mf="guardar"]');
       seleccionarLote(Object.values(LOTES).find(l => l.hac === f && l.nPoly).cod); await esp(100); r.guardadaNo = !document.querySelector('#card [data-mf="guardar"]'); cerrarCard(true);
       map.setView(mfCajaFinca(f).getCenter(), 15, {animate: false});
@@ -1132,6 +1134,8 @@ async function suite(nav, disp, extra) {
     return r;
   });
   ok('Mapas sin señal: guarda la imagen de una finca (6 acercamientos), sin volver a bajar lo que ya está, y la lista en Ajustes', mf.z && mf.meta && mf.cache && mf.reload && mf.noRebaja && mf.menu && mf.aj && mf.busca && mf.vieja && !mf.err, JSON.stringify(mf));
+  ok('Mapas sin señal: «¿Va sin señal?» solo lo ven quienes usan Control de calidad', mf.sinCal === true && mf.conCal, JSON.stringify(mf));
+  ok('TCH: ningún lote sale «a validar» ni «posible dato provisional»', await p.evaluate(() => !Object.values(LOTES).some(estValidar) && !Object.values(LOTES).some(l => semaforoLote(l).motivos.join(' ').includes('provisional'))));
   ok('Mapas sin señal: la tarjeta ofrece guardar la finca (y deja de ofrecerlo); sin señal el aviso nombra la finca guardada y pasa a Satélite; borrar libera', mf.ofrece && mf.noOfrece && mf.guardadaNo && mf.chipCalles && mf.chipSat && mf.lejos && mf.borra, JSON.stringify(mf));
   ok('Mapas sin señal: si no se puede bajar, avisa; a medias queda «a medias» (también en el aviso sin señal); borrar quita lo que ya no es de ninguna finca', mf.falla && mf.medias && mf.chipMedias && mf.barre, JSON.stringify(mf));
   const pmL = await p.evaluate(() => { // la muestra medida con GPS es una línea: en el mapa, la interpolación y el KML

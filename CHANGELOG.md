@@ -1,5 +1,9 @@
 # Cambios
 
+## V201226A · 20-dic-2026 · Sin «TCH a validar» y oferta de mapas solo para Calidad
+- **TCH a validar**: el TCH del aforo cargado es el correcto, así que ya no se marca ningún lote como «a validar (posible dato provisional)». Se quitan el motivo «Atención» del semáforo, la etiqueta «Dato a validar» de la tarjeta, la nota «a validar» del Resumen y de la imagen que se comparte, y la marca en el ranking. Esos lotes (TCH bajo) ahora se califican como cualquier otro: con TCH bajo 40 t/ha salen «Crítico».
+- **«¿Va sin señal? Guarde el mapa de…»** en la tarjeta del lote: solo la ven quienes usan Control de calidad (y el administrador). Los demás pueden seguir guardando mapas desde **Ajustes › Mapas sin señal**.
+
 ## V181226D · 18-dic-2026 · Calidad en equipo: muestras que llegan tarde y tomar la evaluación
 - **Muestras que llegan después de guardar**: durante 3 días, el teléfono del responsable revisa (cada 10 minutos, con señal) si alguien del equipo mandó muestras nuevas, corrigió o quitó alguna después de que guardó. Si hay, la lista de Calidad muestra «Llegaron N muestras después de guardar · de Juan (2 nuevas y 1 corregida)», con **«Revisar y agregar»** y **«No agregarlas»**.
 - «Revisar y agregar» abre la **corrección** de la evaluación con esas muestras ya puestas y marcadas, y una nota que dice qué cambió («B4 y B5 son nuevas y B3 cambió de 4 a 6»). Se revisan y se toca «Terminar y guardar»: queda en el registro de correcciones, como cualquier corrección.
