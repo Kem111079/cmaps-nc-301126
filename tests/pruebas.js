@@ -1094,7 +1094,7 @@ async function suite(nav, disp, extra) {
   // ── Entrega 5: medir un área caminando con GPS (Mapa › Capas y herramientas) ──
   const ag = await p.evaluate(async () => {
     const r = {}; mostrarTab('mapa'); cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
-    const obs0 = localStorage.getItem(OBS_KEY);
+    const obs0 = localStorage.getItem(OBS_KEY), fix0 = GPS.fix ? {...GPS.fix} : null; // la posición se devuelve al final: las pruebas siguientes dependen de ella
     try {
       abrirCapas(); const btn = [...document.querySelectorAll('#hojaBody button')].find(b => /Medir área caminando/.test(b.textContent));
       r.boton = !!btn; btn.click(); await __esp(30);
@@ -1140,7 +1140,8 @@ async function suite(nav, disp, extra) {
       Object.assign(AG, {est: ''}); agRestaurar(); r.retoma = AG.est === 'pausa' && AG.pts.length === 1 && !$('agBar').hidden;
       const canc = agCancelar(); await __esp(30); const pc = document.querySelector('.pregunta'); if (pc) pc.querySelector('[data-r="1"]').click(); await canc; r.cancela = AG.est === '' && $('agBar').hidden;
     } catch (e) { r.err = String(e && e.stack || e); }
-    finally { if (obs0 === null) localStorage.removeItem(OBS_KEY); else localStorage.setItem(OBS_KEY, obs0); agReiniciar(); cerrarHoja(); refrescarVistas(); document.querySelectorAll('.toast').forEach(t => t.remove()); }
+    finally { if (obs0 === null) localStorage.removeItem(OBS_KEY); else localStorage.setItem(OBS_KEY, obs0); agReiniciar();
+      if (fix0) for (let q = 0; q < 4; q++) alPosicion({coords: {latitude: fix0.lat, longitude: fix0.lng, accuracy: fix0.acc, speed: 0, heading: null}, timestamp: Date.now()}); cerrarHoja(); refrescarVistas(); document.querySelectorAll('.toast').forEach(t => t.remove()); }
     return r;
   });
   ok('Medir área caminando (GPS): botón en Capas y herramientas; suma puntos con buena señal, ignora mala precisión, saltos (también tras quedarse quieto) y la pausa; Atrás no la deja; marca esquinas y guarda el recorrido', ag.boton && ag.inicia && ag.malaAcc && ag.salto && ag.pico && ag.atras && ag.esquina && ag.barra && ag.guardado && ag.pausa && !ag.err, JSON.stringify(ag));
