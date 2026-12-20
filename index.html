@@ -44,6 +44,7 @@
       <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
     </button>
     <div id="medirBar" class="medir" hidden><span id="medirTxt"></span><button id="medirDeshacer" type="button" class="btn ter"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg> Deshacer</button><button id="medirCompartir" type="button" class="btn sec" hidden aria-label="Compartir la medición"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg> Compartir</button><button id="medirFin" type="button" class="btn pri">Terminar</button></div>
+    <div id="agBar" class="medir ag-bar" hidden role="status"><div id="agTxt"></div><div class="ag-btns"><button id="agPausa" type="button" class="btn ter"></button><button id="agEsquina" type="button" class="btn sec"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg> Marcar esquina</button><button id="agCerrar" type="button" class="btn pri">Cerrar y calcular</button><button id="agVer" type="button" class="btn pri" hidden>Ver resultado</button><button id="agCancelar" type="button" class="btn ter ag-x" aria-label="Descartar la medición">✕</button></div></div>
     <span id="atrib">© OpenStreetMap · Esri</span>
     <section id="card" class="card oculta" aria-live="polite"></section>
   </main>
@@ -84,6 +85,7 @@
   <script src="./js/fichas.js"></script>
   <script src="./js/calidad.js"></script>
   <script src="./js/calmedir.js"></script>
+  <script src="./js/medirgps.js"></script>
   <script src="./js/informe.js"></script>
   <script src="./js/reporte.js"></script>
   <script src="./js/calnube.js"></script>

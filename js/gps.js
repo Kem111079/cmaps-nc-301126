@@ -128,6 +128,7 @@ function detenerGps() {
 /* «Detener GPS» desde la hoja del GPS: con una visita en curso, pide confirmar porque la visita deja de grabar. */
 async function pedirDetenerGps() {
   if (VISITA && !await preguntar('¿Detener el GPS?', 'La visita en curso dejará de grabar la ruta, la distancia y los lotes hasta que vuelva a activar el GPS.', 'Detener GPS', 'Seguir grabando')) return;
+  if (!VISITA && typeof agActivo === 'function' && agActivo() && !await preguntar('¿Detener el GPS?', 'La medición del área dejará de sumar puntos hasta que vuelva a activar el GPS.', 'Detener GPS', 'Seguir midiendo')) return;
   detenerGps();
 }
 async function permisoUbicacion() {
@@ -203,6 +204,7 @@ function alPosicion(pos) {
   const primera = !GPS.fix, G = giroCfg(), aqui = {lat, lng};
   GPS.fix = {lat, lng, acc, v, t, reloj: Date.now()};
   if (typeof medTick === 'function') medTick(); // Calidad: medir la muestra con GPS
+  if (typeof agTick === 'function') agTick(); // Mapa: medir un área caminando
   // Rumbo estable para el mapa: se recalcula cada vez que se avanza la distancia base con buena precisión.
   GPS.movN = v !== null && v >= G.vMin ? (GPS.movN || 0) + 1 : 0;
   if (acc <= G.accMax) {
@@ -257,7 +259,7 @@ function confirmarLoteGps(c) {
   if (GPS.fijado && GPS.fijado !== c.cod) { GPS.detalle = `Fijado ${GPS.fijado} · GPS en ${c.cod}`; return; }
   // No pisa una selección manual: solo actualiza la tarjeta si está vacía o si la puso el GPS.
   // Si el usuario cerró la tarjeta de este lote, no se vuelve a abrir hasta que entre a otro.
-  if ((!selCod || selCod === GPS.autoSel) && selCod !== c.cod && GPS.descartado !== c.cod && document.body.dataset.tab === 'mapa' && !medir.modo && !$('hoja').classList.contains('abierta')) {
+  if ((!selCod || selCod === GPS.autoSel) && selCod !== c.cod && GPS.descartado !== c.cod && document.body.dataset.tab === 'mapa' && !medir.modo && !(typeof AG !== 'undefined' && AG.est) && !$('hoja').classList.contains('abierta')) {
     GPS.autoSel = c.cod; GPS.salio = ''; seleccionarLote(c.cod, {gps: true, feat: c.f, full: false});
   }
 }
@@ -542,8 +544,8 @@ function pintarLista() {
 
 /* ── Pantalla encendida durante la visita ── */
 let _wake = null;
-async function pedirPantalla() { if (!S.pantalla || !(VISITA || VUELO.on || (typeof medActivo === 'function' && medActivo())) || !('wakeLock' in navigator) || _wake) return; try { _wake = await navigator.wakeLock.request('screen'); _wake.addEventListener('release', () => { _wake = null; }); } catch (_) {} }
-function soltarPantalla() { if (_wake) { _wake.release().catch(() => {}); _wake = null; } }
+async function pedirPantalla() { if (!S.pantalla || !(VISITA || VUELO.on || (typeof medActivo === 'function' && medActivo()) || (typeof agActivo === 'function' && agActivo())) || !('wakeLock' in navigator) || _wake) return; try { _wake = await navigator.wakeLock.request('screen'); _wake.addEventListener('release', () => { _wake = null; }); } catch (_) {} }
+function soltarPantalla() { if (typeof agActivo === 'function' && agActivo()) return; /* caminando un área: la pantalla sigue encendida */ if (_wake) { _wake.release().catch(() => {}); _wake = null; } }
 // Al volver a primer plano el GPS tarda unos segundos en dar lecturas: se da ese margen antes de avisar «sin señal».
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (GPS.watch !== null) GPS.inicioT = Date.now(); pedirPantalla(); } else if (VISITA) kvSet('visita_activa', VISITA); });
 
