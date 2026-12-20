@@ -93,6 +93,7 @@ function initMap() {
       f._layer = layer;
       layer.on('click', e => {
         if (medir.modo) { L.DomEvent.stopPropagation(e); medirPunto(e.latlng); return; }
+        if (typeof AG !== 'undefined' && AG.est) { L.DomEvent.stopPropagation(e); toast('Midiendo un área con GPS: termine o descarte la medición para ver el lote.', {clave: 'agLote', ms: 3000}); return; }
         if (e.originalEvent) e.originalEvent._lote = true; // el mismo toque llega luego al mapa: que no cierre lo que acaba de abrir
         seleccionarLote(f._cod, {feat: f, toque: true});
       });
@@ -434,7 +435,7 @@ function puntoPantalla() {
 /* Parte visible del mapa en pantalla (con un margen) y elementos de la interfaz que tapan etiquetas. */
 function visibleEtq() { const r = $('vistaMapa').getBoundingClientRect(); return [r.left + 4, r.top + 4, r.right - 4, r.bottom - 4]; }
 function obstaculosEtq() {
-  const sel = ['#arriba', '#vueloHud:not([hidden])', '#chips>*:not([hidden])', '#leyenda:not(.oculta)', '#card:not(.oculta)', '.fab', '#modoCaja', '#medirBar:not([hidden])', '#atrib'];
+  const sel = ['#arriba', '#vueloHud:not([hidden])', '#chips>*:not([hidden])', '#leyenda:not(.oculta)', '#card:not(.oculta)', '.fab', '#modoCaja', '#medirBar:not([hidden])', '#agBar:not([hidden])', '#atrib'];
   const out = [];
   sel.forEach(q => document.querySelectorAll(q).forEach(el => { if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return; const r = el.getBoundingClientRect(); if (r.width && r.height) out.push([r.left - 3, r.top - 3, r.right + 3, r.bottom + 3]); }));
   return out;
@@ -887,8 +888,10 @@ function abrirCapas(grupo) {
     <label class="interruptor"><input type="checkbox" id="opEtq" ${S.etiquetas ? 'checked' : ''}><span>Mostrar etiquetas (finca · lote · tablón según acercamiento)</span></label>
     <label class="interruptor"><input type="checkbox" id="opNc" ${S.etqNc ? 'checked' : ''}><span>Número de corte en las etiquetas (C6 = corte 6 · PL = plantilla)</span></label>
     <label class="interruptor"><input type="checkbox" id="opReg" ${S.verRegistros ? 'checked' : ''}><span>Mostrar en el mapa los hallazgos pendientes</span></label>
+    <label class="interruptor"><input type="checkbox" id="opAreas" ${S.verAreas !== false ? 'checked' : ''}><span>Mostrar en el mapa las áreas medidas con GPS</span></label>
     <h4>Herramientas</h4>
     <div class="acciones"><button type="button" class="btn sec" onclick="cerrarHoja();medirIniciar('dist')">${ico('ruler')} Medir distancia</button><button type="button" class="btn sec" onclick="cerrarHoja();medirIniciar('area')">${ico('hexagon')} Medir área</button></div>
+    <div class="acciones"><button type="button" class="btn sec ancho" onclick="cerrarHoja();agIniciar()">${ico('walk')} Medir área caminando (GPS)</button></div>
     <div class="acciones"><button type="button" class="btn ter" onclick="cerrarHoja();soltarSeguimiento();map.fitBounds(capaLotes.getBounds(),margenes(20,20,10))">${ico('map')} Ver todos los lotes</button><button type="button" class="btn ter" onclick="guardarZonaOffline()">${ico('download')} Guardar esta zona sin señal</button></div>`, 'hoja-capas');
   document.querySelectorAll('#hojaBody .plg').forEach(g => {
     const cab = g.querySelector('.plg-cab'), ops = g.querySelector('.opciones');
@@ -904,6 +907,7 @@ function abrirCapas(grupo) {
   $('opBase').addEventListener('change', e => { const prev = S.base, val = e.target.value; setBase(val); cerrarSiToque(); avisoCambio('Mapa base: ' + BASES_TXT[val], () => { setBase(prev); marcarOpcion('base', prev); }); });
   $('opSel').addEventListener('change', e => { setSelModo(e.target.value); const t = _capaToque; _capaToque = false; if (t) plegarGrupos(); });
   $('opReg').addEventListener('change', e => { S.verRegistros = e.target.checked; guardarAjustes(); pintarRegistros(); });
+  $('opAreas').addEventListener('change', e => { S.verAreas = e.target.checked; guardarAjustes(); if (typeof agPintarAreas === 'function') agPintarAreas(); });
   $('opColor').addEventListener('change', e => {
     const prev = S.colorear, prevF = temaFiltro, val = e.target.value; setColorear(val); cerrarSiToque();
     avisoCambio('Capa: ' + TEMAS[val].t, () => { setColorear(prev); marcarOpcion('color', prev); if (prevF !== null && temaLeyenda.some(x => x.txt === prevF)) filtrarClase(prevF); }); // vuelve también el filtro de clase
@@ -924,12 +928,13 @@ function pintarPanorama() { const b = $('btnPanorama'); if (b) { b.classList.tog
 
 /* ── Medición de distancia y área ── */
 const medir = {modo: null, pts: []};
-function medirIniciar(modo) { if (typeof cerrarEstacionesCal === 'function') cerrarEstacionesCal(); medir.modo = modo; medir.pts = []; cerrarCard(); medirPintar(); histPedir(); toast(modo === 'area' ? 'Toque el mapa para marcar el contorno.' : 'Toque el mapa para marcar puntos.'); }
+function medirIniciar(modo) { if (typeof agActivo === 'function' && AG.est) { toast('Hay una medición con GPS en curso: termínela o descártela primero.'); agPintar(); return; } if (typeof cerrarEstacionesCal === 'function') cerrarEstacionesCal(); medir.modo = modo; medir.pts = []; cerrarCard(); medirPintar(); histPedir(); toast(modo === 'area' ? 'Toque el mapa para marcar el contorno.' : 'Toque el mapa para marcar puntos.'); }
 function medirPunto(ll) { medir.pts.push(L.latLng(ll.lat, ll.lng)); medirPintar(); }
 function medirDeshacer() { medir.pts.pop(); medirPintar(); }
-/* Imagen de la medición para WhatsApp: la figura sobre los lotes que toca, con el resultado grande. */
-function imagenMedicion() {
-  const p = medir.pts, area = medir.modo === 'area', W = 1080, H = 1180, c = document.createElement('canvas'), ctx = c.getContext('2d'); c.width = W; c.height = H;
+/* Imagen de la medición para WhatsApp: la figura sobre los lotes que toca, con el resultado grande.
+   Con opciones (área medida caminando con GPS): sus puntos, color, título y línea propios. */
+function imagenMedicion(o = {}) {
+  const p = o.pts || medir.pts, area = o.pts ? true : medir.modo === 'area', col = o.color || '#e6007e', W = 1080, H = 1180, c = document.createElement('canvas'), ctx = c.getContext('2d'); c.width = W; c.height = H;
   let d = 0; for (let i = 1; i < p.length; i++) d += haversineM(p[i - 1].lng, p[i - 1].lat, p[i].lng, p[i].lat);
   const per = area ? d + haversineM(p[p.length - 1].lng, p[p.length - 1].lat, p[0].lng, p[0].lat) : d, ha = area ? areaM2(p) / 10000 : 0;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; p.forEach(q => { x0 = Math.min(x0, q.lng); x1 = Math.max(x1, q.lng); y0 = Math.min(y0, q.lat); y1 = Math.max(y1, q.lat); });
@@ -938,9 +943,9 @@ function imagenMedicion() {
   const ox = (W - mw * es) / 2, oy = top + (alto - mh * es) / 2, X = x => ox + (x - x0) * k * es, Y = y => oy + (y1 - y) * es;
   ctx.fillStyle = '#f4f7f5'; ctx.fillRect(0, 0, W, H);
   const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#0b7f3a'); g.addColorStop(1, '#005baa'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 250);
-  ctx.fillStyle = '#fff'; ctx.font = '700 34px Arial'; ctx.fillText(area ? 'CASUR Maps · Medición de área' : 'CASUR Maps · Medición de distancia', 60, 70);
+  ctx.fillStyle = '#fff'; ctx.font = '700 34px Arial'; ctx.fillText(o.titulo || (area ? 'CASUR Maps · Medición de área' : 'CASUR Maps · Medición de distancia'), 60, 70, W - 120);
   ctx.font = '900 84px Arial'; ctx.fillText(area ? `${nf.format(ha)} ha` : fmtDist(d), 60, 165);
-  ctx.font = '600 32px Arial'; ctx.fillText(area ? `${nf.format(ha / 0.704225)} mz · perímetro ${fmtDist(per)}` : `${p.length} puntos`, 60, 220);
+  ctx.font = '600 32px Arial'; ctx.fillText(o.linea || (area ? `${nf.format(ha / 0.704225)} mz · perímetro ${fmtDist(per)}` : `${p.length} puntos`), 60, 220, W - 120);
   // lotes que caen en el recuadro, como referencia (recortados al área del dibujo, sin tapar el encabezado)
   ctx.save(); ctx.beginPath(); ctx.rect(0, 250, W, H - 250 - 90); ctx.clip();
   ctx.lineWidth = 2; ctx.strokeStyle = '#9aa3ad'; ctx.fillStyle = 'rgba(61,107,153,.10)'; ctx.font = '800 24px Arial'; ctx.textAlign = 'center';
@@ -948,12 +953,12 @@ function imagenMedicion() {
   DATA.features.forEach(f => { const b = f.bbox; if (!b || b[0] > x1 || b[2] < x0 || b[1] > y1 || b[3] < y0) return;
     (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach(pg => { ctx.beginPath(); pg.forEach(r => { r.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.closePath(); }); ctx.fill(); ctx.stroke(); });
     if (!etq.includes(f._cod)) { etq.push(f._cod); const ce = centroideLote(LOTES[f._cod]); if (ce && ce[1] > x0 && ce[1] < x1 && ce[0] > y0 && ce[0] < y1) { ctx.fillStyle = '#0b3a66'; ctx.fillText(f._cod, X(ce[1]), Y(ce[0]) + 8); ctx.fillStyle = 'rgba(61,107,153,.10)'; } } });
-  ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(X(q.lng), Y(q.lat)) : ctx.moveTo(X(q.lng), Y(q.lat))); if (area) { ctx.closePath(); ctx.fillStyle = 'rgba(230,0,126,.22)'; ctx.fill(); }
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.stroke(); ctx.strokeStyle = '#e6007e'; ctx.lineWidth = 6; ctx.stroke();
-  p.forEach(q => { ctx.beginPath(); ctx.arc(X(q.lng), Y(q.lat), 10, 0, 7); ctx.fillStyle = '#e6007e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); });
+  ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(X(q.lng), Y(q.lat)) : ctx.moveTo(X(q.lng), Y(q.lat))); if (area) { ctx.closePath(); ctx.globalAlpha = .25; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.stroke();
+  if (!o.pts) p.forEach(q => { ctx.beginPath(); ctx.arc(X(q.lng), Y(q.lat), 10, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); }); // un recorrido GPS tiene cientos de puntos: solo la línea
   ctx.restore();
   ctx.textAlign = 'left'; ctx.fillStyle = '#64748b'; ctx.font = '600 26px Arial';
-  ctx.fillText(new Date().toLocaleString('es-NI', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}) + (S.tecnico ? ' · ' + S.tecnico : ''), 60, H - 50);
+  ctx.fillText((o.fecha ? new Date(o.fecha) : new Date()).toLocaleString('es-NI', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}) + (S.tecnico ? ' · ' + S.tecnico : '') + (o.pie || ''), 60, H - 50, W - 120);
   return new Promise(r => c.toBlob(r, 'image/jpeg', .9));
 }
 async function medirCompartir() { const b = await imagenMedicion(); if (b) compartirImagen(b, `medicion_${medir.modo === 'area' ? 'area' : 'distancia'}.jpg`); }

@@ -1090,6 +1090,62 @@ async function suite(nav, disp, extra) {
   ok('Tomar la evaluación: el responsable anterior sigue como ayudante (sus muestras siguen llegando) y, si guardó sin señal, se le avisa', pe3.lider0 && pe3.ayuda && pe3.sinExcluir && pe3.boton && pe3.doble, JSON.stringify(pe3));
   ok('Muestras que llegaron tarde: aviso una vez, «Revisar y agregar» abre la corrección con ellas marcadas y al guardar desaparece', pe3.pide && pe3.aviso && pe3.unaVez && pe3.corr && pe3.notaOk && pe3.guarda && pe3.hecho && pe3.noVuelve, JSON.stringify(pe3));
   ok('Muestras que llegaron tarde: «No agregarlas» las deja fuera y a los 3 días se deja de revisar', pe3.hayOtra && pe3.noAgrega && pe3.vence, JSON.stringify(pe3));
+
+  // ── Entrega 5: medir un área caminando con GPS (Mapa › Capas y herramientas) ──
+  const ag = await p.evaluate(async () => {
+    const r = {}; mostrarTab('mapa'); cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
+    const obs0 = localStorage.getItem(OBS_KEY);
+    try {
+      abrirCapas(); const btn = [...document.querySelectorAll('#hojaBody button')].find(b => /Medir área caminando/.test(b.textContent));
+      r.boton = !!btn; btn.click(); await __esp(30);
+      r.inicia = AG.est === 'midiendo' && !$('agBar').hidden && !$('hoja').classList.contains('abierta');
+      const c = centroideLote(LOTES['1301']), k = Math.cos(c[0] * Math.PI / 180), dy = m => m / 110574, dx = m => m / (111320 * k);
+      const lee = (lat, lng, acc = 5) => alPosicion({coords: {latitude: lat, longitude: lng, accuracy: acc, speed: 0.8, heading: null}, timestamp: Date.now()});
+      // cuadrado de 40 m de lado, un punto cada 4 m
+      const esq = [[-20, -20], [20, -20], [20, 20], [-20, 20], [-20, -20]], ruta = [];
+      for (let e = 0; e < 4; e++) for (let t = 0; t < 10; t++) { const a = esq[e], b = esq[e + 1]; ruta.push([a[0] + (b[0] - a[0]) * t / 10, a[1] + (b[1] - a[1]) * t / 10]); }
+      ruta.push([-19, -20]);
+      for (let i = 0; i < ruta.length; i++) {
+        lee(c[0] + dy(ruta[i][1]), c[1] + dx(ruta[i][0]));
+        if (i === 5) { const n = AG.pts.length; lee(c[0] + dy(5), c[1] + dx(5), 40); r.malaAcc = AG.pts.length === n; lee(c[0] + dy(600), c[1], 5); r.salto = AG.pts.length === n; }
+        if (i === 10) { agEsquina(); r.esquina = AG.pts.some(q => q.e); }
+        if (i === 15) { const n = AG.pts.length, u = AG.pts[n - 1]; for (let q = 0; q < 3; q++) lee(u.lat + dy(0.5), u.lng); lee(u.lat + dy(50), u.lng); lee(u.lat, u.lng + dx(0.5)); lee(u.lat + dy(52), u.lng); r.pico = AG.pts.length === n; }
+      }
+      r.n = AG.pts.length; r.barra = /ha/.test($('agTxt').textContent) && /Lote 1301|Midiendo/.test($('agTxt').textContent);
+      r.guardado = (leerLS(AG_KEY, {}).pts || []).length === AG.pts.length;
+      const ca = capasAbiertas(); atrasUnaCapa(); r.atras = ca >= 1 && AG.est === 'midiendo';
+      agPausa(); const n2 = AG.pts.length; lee(c[0] + dy(-20), c[1] + dx(-10)); r.pausa = AG.est === 'pausa' && AG.pts.length === n2; agPausa();
+      const cierra = agCerrar(); await __esp(60); const pq = document.querySelector('.pregunta'); if (pq) { r.pregCierre = pq.textContent.slice(0, 160) + ' | ' + JSON.stringify(AG.pts.slice(-3)); pq.querySelector('[data-r="1"]').click(); } await cierra; await __esp(20);
+      r.listo = AG.est === 'listo' && $('hojaTitulo').textContent === 'Área medida con GPS';
+      r.ha = AG.res && AG.res.ha; r.haOk = r.ha > 0.14 && r.ha < 0.18; r.lote = AG.res && AG.res.cod;
+      r.cifras = /manzanas/.test($('hojaBody').textContent) && /perímetro/.test($('hojaBody').textContent) && /% del lote/.test($('hojaBody').textContent);
+      $('agGuardarBtn').click(); await __esp(10); r.pideLey = AG.est === 'listo' && obsTodas().length === JSON.parse(obs0 || '[]').length;
+      const chips = [...document.querySelectorAll('.ag-chip')].map(b => b.textContent.trim()); r.chips = chips.join('|');
+      r.leyendas = ['Pendiente de corte', 'Pendiente de siembra', 'Pendiente de resiembra', 'Quemada', 'Encharcada / dañada', 'Otra…'].every(t => chips.includes(t));
+      _hojaT = 0; document.querySelector('.ag-chip[data-ley="corte"]').dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 0}));
+      r.resumen = $('agRes').textContent; r.resOk = /^Área pendiente de corte: .+ ha en el lote 1301 \(\d+ % del lote\)$/.test(r.resumen.trim());
+      $('agNota').value = 'Falta la orilla'; $('agNota').dispatchEvent(new Event('input'));
+      const blob = await imagenMedicion({pts: AG.res.pts.map(q => L.latLng(q[0], q[1])), color: '#ea580c', titulo: 'CASUR Maps · Área pendiente de corte', linea: 'x', pie: ' · GPS'});
+      r.imagen = !!blob && blob.size > 5000;
+      $('agGuardarBtn').click(); await __esp(20);
+      const o = obsTodas().slice(-1)[0];
+      r.bit = o && o.categoria === 'Área medida' && o.severidad === 'Baja' && !esPendiente(o) && o.codlote === '1301' && o.area.ley === 'corte' && o.area.pts.length >= 4 && /Falta la orilla$/.test(o.nota) && /^Área pendiente de corte:/.test(o.nota);
+      r.limpio = AG.est === '' && leerLS(AG_KEY, null) === null && $('agBar').hidden && !$('hoja').classList.contains('abierta');
+      r.mapa = AG.capa && AG.capa.getLayers().length >= 1 && AG.capa.getLayers().some(l => /Pendiente de corte/.test(l.getTooltip() && l.getTooltip().getContent()));
+      r.fila = /Pendiente de corte/.test(obsFilaHtml(o)) && /Ver en el mapa/.test(obsFilaHtml(o));
+      r.csv = /Área medida/.test(csvBitacora());
+      agVerArea(o.id); r.leyendaFinca = /Áreas medidas · /.test($('hojaBody').textContent) && /Pendiente de corte/.test($('hojaBody').querySelector('.ag-leyenda').textContent); cerrarHoja();
+      // retomar una medición que quedó a medias (la app se cerró)
+      escribirLS(AG_KEY, {est: 'midiendo', pts: [{lat: c[0], lng: c[1], acc: 5, t: Date.now()}], t0: Date.now(), ley: '', otra: '', nota: ''});
+      Object.assign(AG, {est: ''}); agRestaurar(); r.retoma = AG.est === 'pausa' && AG.pts.length === 1 && !$('agBar').hidden;
+      const canc = agCancelar(); await __esp(30); const pc = document.querySelector('.pregunta'); if (pc) pc.querySelector('[data-r="1"]').click(); await canc; r.cancela = AG.est === '' && $('agBar').hidden;
+    } catch (e) { r.err = String(e && e.stack || e); }
+    finally { if (obs0 === null) localStorage.removeItem(OBS_KEY); else localStorage.setItem(OBS_KEY, obs0); agReiniciar(); cerrarHoja(); refrescarVistas(); document.querySelectorAll('.toast').forEach(t => t.remove()); }
+    return r;
+  });
+  ok('Medir área caminando (GPS): botón en Capas y herramientas; suma puntos con buena señal, ignora mala precisión, saltos (también tras quedarse quieto) y la pausa; Atrás no la deja; marca esquinas y guarda el recorrido', ag.boton && ag.inicia && ag.malaAcc && ag.salto && ag.pico && ag.atras && ag.esquina && ag.barra && ag.guardado && ag.pausa && !ag.err, JSON.stringify(ag));
+  ok('Medir área caminando (GPS): al cerrar calcula ha, mz, perímetro y % del lote; pide la leyenda y arma «Área pendiente de corte: … en el lote 1301 (…)»', ag.listo && !ag.pregCierre && ag.haOk && ag.lote === '1301' && ag.cifras && ag.pideLey && ag.leyendas && ag.resOk && ag.imagen && !ag.err, JSON.stringify(ag));
+  ok('Medir área caminando (GPS): se guarda en la Bitácora (informativo), se dibuja en el mapa con su etiqueta, resumen por finca y se retoma si quedó a medias', ag.bit && ag.limpio && ag.mapa && ag.fila && ag.csv && ag.leyendaFinca && ag.retoma && ag.cancela && !ag.err, JSON.stringify(ag));
   // Mapas sin señal: la finca se guarda en su caché (sin volver a bajar lo que ya está); Ajustes la lista; la tarjeta la ofrece; sin señal el aviso la nombra.
   const mf = await p.evaluate(async () => {
     const r = {}, f0 = window.fetch, pedidas = [], esp = ms => new Promise(res => setTimeout(res, ms));

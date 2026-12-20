@@ -1386,3 +1386,33 @@ h4.cal-det-t{margin-top:18px}h4.cal-det-t small{font-weight:500;color:var(--text
 .mf-tarj>.btn{margin-left:auto;flex:0 0 auto;width:auto;min-width:120px}
 .mf-no{background:none;border:0;padding:6px;color:inherit;opacity:.7;min-width:36px;min-height:36px}
 .chip-red.accion{cursor:pointer;text-decoration:underline}
+
+/* ── Medir área caminando con GPS (V201226B) ── */
+.ag-bar{flex-direction:column;align-items:stretch;gap:8px}
+#agTxt{display:flex;flex-direction:column;gap:2px;font-size:calc(15px * var(--esc))}
+#agTxt .ag-est{color:#e6007e;font-size:calc(15px * var(--esc))}#agTxt .ag-est.pausa{color:var(--texto2)}#agTxt .ag-est.listo{color:var(--verde,#0b7f3a)}
+#agTxt .ag-cif b{font-size:calc(20px * var(--esc))}#agTxt em.mal{font-style:normal;color:#b45309;font-weight:700}
+#agTxt small{color:var(--texto2)}
+.ag-bar #agTxt>*{flex:none}
+.ag-btns{display:grid;grid-template-columns:1fr 1fr 44px;gap:6px}.ag-btns .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:normal;line-height:1.15}
+.ag-btns .ag-x{grid-column:3;grid-row:1}#agCerrar{grid-column:1/-1}#agVer{grid-column:1/3;grid-row:1}
+body.ag-on .fab,body.ag-on .modo-caja{translate:0 calc(-1 * var(--ag-h,150px) + 4px)}
+.ag-btns .ico{width:18px;height:18px}
+body[data-tab=mapa].ag-on #medirBar{display:none}
+body[data-tab=mapa]:has(#agBar:not([hidden])) #toasts{bottom:calc(var(--nav) + var(--sab) + var(--ag-h,120px) + 26px)}
+.ag-cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
+.ag-cifras>div{background:var(--sup2);border-radius:12px;padding:10px 8px;text-align:center;border-top:4px solid var(--ag-c,#e6007e)}
+.ag-cifras b{display:block;font-size:calc(24px * var(--esc));line-height:1.1}.ag-cifras small{color:var(--texto2)}
+.ag-info{color:var(--texto2);margin:0 0 10px}
+.ag-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.ag-chip{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--linea);background:var(--sup);color:var(--texto);border-radius:999px;padding:9px 14px;font:inherit;font-weight:600;min-height:44px}
+.ag-chip i,.ag-res i,.ag-leyenda i,.ag-pt{display:inline-block;width:14px;height:14px;border-radius:4px;flex:0 0 auto}
+.ag-chip.sel{border-color:var(--pri);background:var(--sup2);box-shadow:inset 0 0 0 1px var(--pri)}
+.ag-res{display:flex;gap:8px;align-items:center;font-weight:700;background:var(--sup2);border-radius:10px;padding:10px 12px}
+.ag-leyenda{border:1px solid var(--linea);border-radius:12px;padding:10px 12px;margin:10px 0}
+.ag-leyenda>div{display:flex;align-items:center;gap:8px;padding:4px 0}.ag-leyenda span{flex:1}
+.ag-pt{margin-right:6px;vertical-align:-1px}
+.leaflet-tooltip.ag-etq{background:rgba(255,255,255,.92);border:0;border-radius:6px;padding:2px 6px;font-weight:700;color:#0a0f14;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.leaflet-tooltip.ag-etq::before{display:none}
+.leaflet-tooltip.ag-etq span{display:inline-block;transform:rotate(var(--contra,0deg))}
+.ag-lejos .leaflet-tooltip.ag-etq{display:none}

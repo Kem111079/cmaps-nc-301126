@@ -1,5 +1,12 @@
 # Cambios
 
+## V201226B · 20-dic-2026 · Medir un área caminando con GPS
+- **Mapa › Capas y herramientas › «Medir área caminando (GPS)»**, para todos los usuarios. Se camina el borde del área: el primer punto con buena señal es el inicio (punto verde) y cada 3 m se suma un punto (solo lecturas de ±15 m o mejor; los saltos del GPS se ignoran). La barra de abajo muestra el lote, las hectáreas hasta ahora, lo caminado y la precisión, con **Pausar**, **Marcar esquina** y **Cerrar y calcular**. Si se cierra lejos del inicio (más de 30 m) se pregunta antes de unir con una recta.
+- El recorrido se guarda en el teléfono a cada punto: funciona sin internet y, si la app se cierra, se ofrece seguir (queda en pausa) durante 24 horas.
+- **Resultado**: hectáreas, manzanas, perímetro, lote, puntos, precisión y % del lote. Se elige **qué área es** (Pendiente de corte, Pendiente de siembra, Pendiente de resiembra, Quemada, Encharcada / dañada u Otra con texto), una nota opcional, y se ve el resumen: «Área pendiente de corte: 1,22 ha en el lote 1301 (11 % del lote)». **Guardar** o **WhatsApp** (imagen con la figura sobre los lotes).
+- Se guarda en la **Bitácora** como «Área medida» (informativo, no queda pendiente): con «Ver en el mapa», «Compartir» y borrar. Sale en el CSV y el Excel con el resumen en la nota.
+- **En el mapa** las áreas guardadas se dibujan con el color de su leyenda y la etiqueta «Pendiente de corte · 1,22 ha» (de cerca). Al tocarlas se ve el detalle y el resumen **«Áreas medidas · finca»** con las hectáreas por tipo. Se pueden ocultar en Capas y herramientas.
+
 ## V201226A · 20-dic-2026 · Sin «TCH a validar» y oferta de mapas solo para Calidad
 - **TCH a validar**: el TCH del aforo cargado es el correcto, así que ya no se marca ningún lote como «a validar (posible dato provisional)». Se quitan el motivo «Atención» del semáforo, la etiqueta «Dato a validar» de la tarjeta, la nota «a validar» del Resumen y de la imagen que se comparte, y la marca en el ranking. Esos lotes (TCH bajo) ahora se califican como cualquier otro: con TCH bajo 40 t/ha salen «Crítico».
 - **«¿Va sin señal? Guarde el mapa de…»** en la tarjeta del lote: solo la ven quienes usan Control de calidad (y el administrador). Los demás pueden seguir guardando mapas desde **Ajustes › Mapas sin señal**.

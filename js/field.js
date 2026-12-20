@@ -9,6 +9,7 @@ const esPendiente = o => !o.resuelto && (o.severidad === 'Media' || o.severidad 
 const obsDeLote = cod => obsTodas().filter(o => codKey(o.codlote) === cod).reverse();
 const fechaHora = iso => new Date(iso).toLocaleString('es-NI', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
 function obsFilaHtml(o) {
+  if (o.area && typeof agFilaHtml === 'function' && agValida(o)) return agFilaHtml(o); // área medida con GPS
   const pend = esPendiente(o);
   return `<div class="obs sev-${esc(String(o.severidad || '').toLowerCase())}${o.resuelto ? ' resuelta' : ''}"><div class="obs-cab"><b>${esc(o.categoria)} · ${esc(o.severidad)}</b><small>${esc(fechaHora(o.fecha_hora))}${o.photo_id ? ' · ' + ico('camera') : ''}</small></div>
     <p>${esc(o.nota || 'Sin nota')}</p>${o.resuelto ? `<p class="pie">${ico('check')} Resuelto el ${esc(fechaHora(o.resuelto))}</p>` : ''}
@@ -405,7 +406,7 @@ function refrescarTrasHistorico() {
   if (selCod && !$('card').classList.contains('oculta')) renderCard();
   if (document.body.dataset.tab === 'mas') { const q = $('aforoQ'); pintarRenovBox(); if (q && q.value.trim()) buscarAforo(q.value); }
 }
-function refrescarVistas() { pintarInsignia(); pintarRegistros(); if (selCod) renderCard(); const t = document.body.dataset.tab; if (t === 'bitacora') renderBitacora(); if (t === 'visita') renderVisita(); }
+function refrescarVistas() { pintarInsignia(); pintarRegistros(); if (typeof agPintarAreas === 'function') agPintarAreas(); if (selCod) renderCard(); const t = document.body.dataset.tab; if (t === 'bitacora') renderBitacora(); if (t === 'visita') renderVisita(); }
 
 /* ── Tarjeta de hallazgo como imagen para WhatsApp ── */
 function rr(ctx, x, y, w, h, r, fill, stroke) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); } }
@@ -453,6 +454,7 @@ async function imagenRegistro(o) {
 /* Se comparte solo la imagen del hallazgo, sin texto ni enlaces. */
 async function compartirRegistro(id) {
   const o = obsTodas().find(x => x.id === id); if (!o) return;
+  if (o.area && typeof agCompartirObs === 'function') { agCompartirObs(id); return; }
   if (!conPosicion(o)) { toast('Este registro no tiene posición GPS: no se puede compartir como hallazgo.', {tipo: 'mal'}); return; }
   const blob = await imagenRegistro(o).catch(() => null);
   if (!blob) { toast('No se pudo generar la imagen.', {tipo: 'mal'}); return; }
@@ -613,6 +615,7 @@ function capasAbiertas() {
   if (document.body.dataset.tab !== 'mapa') n++;
   if ((document.body.dataset.tab === 'ajustes' && ajSec) || (document.body.dataset.tab === 'visita' && _visDesdeAj)) n++; // módulo abierto dentro de Ajustes
   if (typeof medir !== 'undefined' && medir.modo) n++;
+  if (typeof AG !== 'undefined' && AG.est) n++; // medición de área con GPS: Atrás no sale de la app
   if ($('estBar') && !$('estBar').hidden) n++; // estaciones de una evaluación de Calidad en el mapa
   if (selCod && !$('card').classList.contains('oculta')) n += cardFull ? 2 : 1;
   return n;
@@ -653,6 +656,7 @@ function atrasUnaCapa() {
   if (document.body.dataset.tab === 'calidad' && typeof calFormAbierto === 'function' && calFormAbierto()) { toast('La evaluación sigue abierta y guardada. Para salir: termínela, toque «‹» (queda en Pendientes) o descártela.', {ms: 4000}); return; }
   if (document.body.dataset.tab !== 'mapa') { mostrarTab('mapa'); return; }
   if (medir.modo) { medirCerrar(); return; }
+  if (typeof AG !== 'undefined' && AG.est) { toast(AG.est === 'listo' ? 'El área medida sigue sin guardar: toque «Ver resultado» para guardarla, o ✕ para descartarla.' : 'La medición con GPS sigue. Para dejarla, toque ✕ en la barra de abajo.', {clave: 'agAtras', ms: 4000}); return; }
   if ($('estBar') && !$('estBar').hidden) { cerrarEstacionesCal(); return; }
   if (selCod && !$('card').classList.contains('oculta')) { if (cardFull) { cardFull = false; renderCard(); } else cerrarCard(true); return; }
   // Mapa limpio: se avisa; si vuelve a tocar Atrás en 2 s, el navegador sale (ya no queda guardia).
@@ -1560,7 +1564,7 @@ async function iniciar() {
     $('hojaBody').addEventListener('click', e => { if (hojaRecien(e)) { e.stopPropagation(); e.preventDefault(); } }, true); // segundo toque de un doble toque
     $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'navAdmin') { abrirPanelUsuarios(); return; } mostrarTab(b.dataset.tab); });
     pintarNavAdmin();
-    $('medirDeshacer').addEventListener('click', medirDeshacer); $('medirFin').addEventListener('click', medirCerrar); $('medirCompartir').addEventListener('click', medirCompartir);
+    try { if (typeof agArrancar === 'function') agArrancar(); } catch (e) { console.error(e); } $('medirDeshacer').addEventListener('click', medirDeshacer); $('medirFin').addEventListener('click', medirCerrar); $('medirCompartir').addEventListener('click', medirCompartir);
     document.addEventListener('keydown', e => { // Escape (tableta o escritorio): diálogo, sugerencias, hoja y luego la tarjeta
       if (e.key !== 'Escape') return;
       if (cerrarPregunta(false)) return;
@@ -1607,7 +1611,7 @@ let _swReg = null, _swRevisado = 0;
 let _interactuo = false;
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _interactuo = true; }, {once: true, capture: true, passive: true}));
 function ocupado() {
-  return _interactuo || (typeof _mfBaja !== 'undefined' && !!_mfBaja) || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || document.body.dataset.tab !== 'mapa' ||
+  return _interactuo || (typeof _mfBaja !== 'undefined' && !!_mfBaja) || $('hoja').classList.contains('abierta') || (typeof calFormAbierto === 'function' && calFormAbierto()) || !!reg || !!medir.modo || (typeof AG !== 'undefined' && !!AG.est) || document.body.dataset.tab !== 'mapa' ||
     !$('card').classList.contains('oculta') || !!$('q').value.trim();
 }
 function recargaSegura() { // evita ciclos: como mucho una recarga automática por minuto
@@ -1641,7 +1645,7 @@ let _actLista = false, _visibleEn = Date.now(), _ultToque = 0;
 function libreParaActualizar() {
   const a = document.activeElement;
   return document.visibilityState === 'visible' && !$('hoja').classList.contains('abierta') && !(typeof calFormAbierto === 'function' && calFormAbierto())
-    && !reg && !registroSucio() && !medir.modo && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta') && !(typeof _mfBaja !== 'undefined' && _mfBaja) // no se recarga mientras se guarda un mapa
+    && !reg && !registroSucio() && !medir.modo && !(typeof AG !== 'undefined' && AG.est) && !(typeof VISITA !== 'undefined' && VISITA) && !document.querySelector('.pregunta') && !(typeof _mfBaja !== 'undefined' && _mfBaja) // no se recarga mientras se guarda un mapa
     && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 function actualizacionLista() {
@@ -1686,6 +1690,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Medir un área caminando con GPS', 'En Mapa › Capas y herramientas: «Medir área caminando (GPS)». Camine el borde (puede pausar y marcar esquinas), toque «Cerrar y calcular» y elija qué área es: pendiente de corte, de siembra, de resiembra, quemada, encharcada u otra. Sale en hectáreas, manzanas y % del lote; se guarda en la Bitácora, se ve en el mapa con su color y se comparte por WhatsApp. Funciona sin señal de internet.'],
   ['Sin el aviso de TCH a validar', 'El TCH del aforo cargado es el correcto: ya no sale «a validar (posible dato provisional)» ni «Dato a validar». La oferta «¿Va sin señal? Guarde el mapa…» de la tarjeta del lote solo la ven quienes usan Control de calidad.'],
   ['Calidad: muestras que llegan tarde y tomar la evaluación', 'Si al responsable le llegan muestras del equipo después de guardar, la lista de Calidad lo avisa: «Revisar y agregar» abre la corrección con ellas marcadas. Si el responsable no se conecta hace 2 horas (perdió el teléfono), otro del equipo puede tocar «Tomar la evaluación» y seguir como responsable.'],
   ['Mapas sin señal', 'Antes de ir a una finca sin señal, guarde su imagen satelital: Ajustes › Mapas sin señal (quien usa Control de calidad también desde «Guardar» en la tarjeta del lote). En el campo el mapa se ve aunque no haya señal. Las fechas de corte vencidas ya no salen en las pantallas: se ven en Ajustes › Estado de la app.'],

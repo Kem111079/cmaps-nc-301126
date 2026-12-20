@@ -562,7 +562,7 @@ function verEstacionesCal(id) {
   $('estBarFin').onclick = cerrarEstacionesCal; $('estBarDet').onclick = () => { cerrarEstacionesCal(); abrirEvalCal(id); };
   if (typeof leyPlegar === 'function') leyPlegar(true); // la leyenda de zonas no tapa las estaciones
   if (typeof soltarSeguimiento === 'function') soltarSeguimiento(); // el GPS no se lleva el mapa a otra parte
-  bar.style.bottom = typeof medir !== 'undefined' && medir.modo && !$('medirBar').hidden ? ($('medirBar').offsetHeight + 26) + 'px' : ''; // una medición en curso queda visible abajo
+  bar.style.bottom = typeof medir !== 'undefined' && medir.modo && !$('medirBar').hidden ? ($('medirBar').offsetHeight + 26) + 'px' : $('agBar') && !$('agBar').hidden ? ($('agBar').offsetHeight + 26) + 'px' : ''; // una medición en curso queda visible abajo
   if (typeof histPedir === 'function') histPedir(); // Atrás la cierra
   const lote = LOTES[codKey(e.cod)], b = L.latLngBounds(geo.flatMap(g => rgLin(g.r) || [[g.lat, g.lng]])); if (lote && lote.bbox) b.extend(boundsDe(lote.bbox));
   map.fitBounds(b, Object.assign(margenes(90, bar.offsetHeight + 30), {maxZoom: 18}));
