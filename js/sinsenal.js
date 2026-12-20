@@ -210,6 +210,7 @@ function mfTarjetaHtml(l) {
   const f = l.hac, B = _mfBaja && _mfBaja.finca === f ? _mfBaja : null, m = mfLeer()[f];
   if (B) return `<div id="mfTarjeta" class="nota est-info mf-tarj">${ico('map')}<span><b>Guardando el mapa de ${esc(f)}</b><small class="mf-av">${mfAvTxt(B)}</small><i class="mf-barra"><i style="width:${Math.round(100 * B.hechas / (B.total || 1))}%"></i></i></span></div>`;
   if (!navigator.onLine || (m && mfEstado(m, f) !== 'incompleta')) return '';
+  if (!m && typeof calidadOk === 'function' && !calidadOk()) return ''; // «¿Va sin señal?» solo a quien usa Control de calidad (Ajustes › Mapas sin señal sigue para todos; «quedó a medias» se ve siempre)
   const no = mfLeer(MF_NO)[f]; if (no && Date.now() - no < 60 * 864e5) return '';
   const txt = m ? `El mapa de <b>${esc(f)}</b> quedó a medias.` : `¿Va sin señal? Guarde el mapa de <b>${esc(f)}</b> (unos ${mfMB(mfTiles(f).length * MF_KB * 1024)}).`;
   return `<div id="mfTarjeta" class="nota est-info mf-tarj">${ico('map')}<span><span>${txt}</span></span><button type="button" class="btn sec" data-mf="guardar" data-finca="${esc(f)}"${_mfBaja ? ' disabled' : ''}>${m ? 'Continuar' : 'Guardar'}</button><button type="button" class="mf-no" data-mf="no" data-finca="${esc(f)}" aria-label="No ofrecer para esta finca">${ico('x')}</button></div>`;
