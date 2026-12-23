@@ -1637,12 +1637,12 @@ async function suite(nav, disp, extra) {
     r.pdf = [pS, pC, pN, pF].map(x => typeof x === 'string' ? x : x.nP + 'p/' + x.img + 'i').join(',');
     r.pdfOk = [pS, pC, pN, pF].every(x => typeof x === 'object');
     // Informe ejecutivo: una sola hoja con los generales, los resultados y un mapa; sin coordenadas
-    r.pdfTxt = r.pdfOk && [pS, pC, pN, pF].every(x => x.nP === 1 && x.t.includes('(P\xe1gina 1 de 1)')) && pS.t.includes('(Informe ejecutivo de control de calidad)') && !pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
+    r.pdfTxt = r.pdfOk && [pS, pC, pN, pF].every(x => x.nP === 1 && x.t.includes('(P\xe1gina 1 de 1)')) && /\(Informe de [a-z][^)]*\)/.test(pS.t) && !/ejecutivo/i.test(pS.t) && !pS.t.includes(`(${pts[0].lat.toFixed(6)})`) && pS.t.includes('(Fiscal \xd1and\xfa)')
       && pS.t.includes('(Mapa \xb7 Yemas viables por metro lineal)') && pS.img === 2 && pS.t.includes('(Resultados de la evaluaci\xf3n)') && pS.t.includes('(Datos generales)')
       && pC.t.includes('(Mapa \xb7 Cumplimiento del punto)') && pN.t.includes('no tienen ubicaci\xf3n GPS') && pN.img === 1;
     // Informe del período (lo filtrado)
     const filAntes = Object.assign({}, calFil); calFil.labor = ''; calFil.dias = 0;
-    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.nP === 1 && pP.t.includes('(Informe ejecutivo de control de calidad)') && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Lotes que requieren atenci\xf3n)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
+    const pP = valido(await pdfCalidad(true)); r.periodo = typeof pP === 'object' && pP.nP === 1 && /\(Informe de [a-z][^)]*\)/.test(pP.t) && !/ejecutivo/i.test(pP.t) && pP.t.includes('(Resumen por labor)') && pP.t.includes('(Lotes que requieren atenci\xf3n)') && pP.t.includes('(Cuadrilla \xabPrueba\xbb & C\xeda)');
     // Con muchas evaluaciones, labores y responsables sigue siendo una hoja (las tablas se acortan y avisan cuántas faltan)
     const muchas = Array.from({length: 45}, (_, i) => Object.assign({}, sie, {id: 'pb8-m' + i, cod: String(1000 + i), hac: 'Hacienda con un nombre bastante largo ' + i, contratista: 'Contratista de prueba número ' + (i % 14), res: i % 3 ? 'Malo' : 'Bueno', pct: i % 3 ? 40 + i : 95}));
     const pM = valido(await calConFuente({es: muchas, todas: muchas, desde: '', labor: '', linea: false}, () => pdfCalidad(true))), yM = typeof pM === 'object' ? [...pM.t.matchAll(/ (-?[\d.]+) Td /g)].map(m => +m[1]) : [];

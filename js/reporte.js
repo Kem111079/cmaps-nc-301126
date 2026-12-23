@@ -275,10 +275,14 @@ async function rgLogo(d) { // el logo de CASUR como JPEG (sobre blanco)
   }
   return _rgLogo ? d.jpeg(_rgLogo.u8, _rgLogo.w, _rgLogo.h) : 0;
 }
+/* Título de un informe: nombra la labor analizada («Informe de despoblación», «Informe de riego por gravedad»). */
+const rgTitulo = t => { t = String(t || '').trim(); return t ? `Informe de ${t.charAt(0).toLowerCase()}${t.slice(1)}` : 'Informe de control de calidad'; };
 function rgCabeza(d, logo, titulo, sub, der) { // banda de encabezado de la primera página
   const M = d.M; let x = M;
   if (logo) { const h = 34, w = h * _rgLogo.w / _rgLogo.h; d.imagen(logo, M, d.y, w, h); x = M + w + 12; }
-  d.texto(x, d.y + 15, titulo, {sz: 15, b: 1, col: RG.azul}); d.texto(x, d.y + 30, sub, {sz: 9, col: RG.gris});
+  // El título se achica si la labor es larga, para no montarse sobre el lote (a la derecha)
+  const libre = d.W - M - x - (der ? Math.max(pdfAncho(der[0], 15, true), pdfAncho(der[1] || '', 9)) + 14 : 0); let sz = 15; while (sz > 9.5 && pdfAncho(titulo, sz, true) > libre) sz -= 0.5;
+  d.texto(x, d.y + 15, titulo, {sz, b: 1, col: RG.azul}); d.texto(x, d.y + 30, sub, {sz: 9, col: RG.gris});
   if (der) { d.texto(d.W - M, d.y + 15, der[0], {sz: 15, b: 1, col: RG.azul, al: 'd'}); if (der[1]) d.texto(d.W - M, d.y + 30, der[1], {sz: 9, col: RG.gris, al: 'd'}); }
   d.y += 42; d.rect(M, d.y, d.ancho, 2.2, {fill: RG.lote}); d.y += 14;
 }
@@ -388,7 +392,7 @@ async function calEnviarWa(id) {
 }
 
 /* ── Informe técnico de una evaluación ── */
-/* Informe ejecutivo de una evaluación: UNA sola hoja con los datos generales, los resultados y el mapa.
+/* Informe de una evaluación: UNA sola hoja con los datos generales, los resultados y el mapa.
    Lo complementario (coordenadas, correcciones, fotos, método) queda en la app, el Excel y el KMZ del administrador. */
 const RG_FIN = 792 - 40 - 18; // donde termina lo escrito en la hoja (antes del pie)
 function rgCorto(t, w, sz, b, n = 1) { const ls = pdfLineas(t, w, sz, b); if (ls.length <= n) return ls; const x = ls.slice(0, n); let u = x[n - 1]; while (u && pdfAncho(u + '…', sz, b) > w) u = u.slice(0, -1); x[n - 1] = u.replace(/\s+$/, '') + '…'; return x; }
@@ -405,7 +409,7 @@ async function pdfEvalCal(id, soloBytes) {
   const d = pdfNuevo(`Informe de calidad · ${calNom(e)} · lote ${e.cod} · ${fechaCorta(e.fecha)}`); d.pie = rgPie(d) + ` · ${calNom(e)} · lote ${e.cod}`; d.pagina();
   d.cabe = () => true; // una sola hoja: nada pasa a otra página (los tamaños se calculan para que quepa)
   const logo = await rgLogo(d);
-  rgCabeza(d, logo, 'Informe ejecutivo de control de calidad', `${calNom(e)}${F ? ' · formato ' + F.cod : ''} · ${fechaCorta(e.fecha)}`, [`Lote ${e.cod}`, e.hac || '']);
+  rgCabeza(d, logo, rgTitulo(calNom(e)), `Control de calidad${F ? ' · formato ' + F.cod : ''} · ${fechaCorta(e.fecha)}`, [`Lote ${e.cod}`, e.hac || '']);
   const [cc, cf] = rgResCol(R.res), nM = F ? Object.values(e.est || {}).reduce((a, r) => a + (r || []).filter(filaCon).length, 0) : (e.puntos || []).length;
   rgCifras(d, [{t: 'RESULTADO', v: (R.res || 'Sin calificar').toUpperCase(), col: cc, fill: cf}, {t: 'CUMPLIMIENTO', v: R.pct === null || R.pct === undefined ? '—' : `${nf0.format(R.pct)} %`, s: F ? 'de los parámetros cumplen' : 'de las mediciones en la meta', col: cc},
     {t: F ? 'PARÁMETROS' : 'MEDICIONES', v: R.tot ? `${R.ok} de ${R.tot}` : '—', s: 'cumplen'}, {t: F ? (F.secs.some(x => x.medir) ? 'MUESTRAS' : 'ESTACIONES') : 'PUNTOS', v: String(nM), s: geo.length ? `${geo.length} con ubicación GPS` : 'sin ubicación GPS'}]);
@@ -465,7 +469,7 @@ async function pdfCalidad(soloBytes) {
   const d = pdfNuevo(`Informe de calidad · ${per}`); d.pie = rgPie(d) + ` · ${per}`; d.pagina();
   d.cabe = () => true; // una sola hoja ejecutiva: las tablas se acortan para que quepa
   const logo = await rgLogo(d);
-  rgCabeza(d, logo, 'Informe ejecutivo de control de calidad', `Labores agrícolas · ${per}${tipo ? ' · ' + tipo.t : ''}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
+  rgCabeza(d, logo, rgTitulo(tipo ? tipo.t : ''), `${tipo ? 'Control de calidad' : 'Labores agrícolas'} · ${per}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`, [`${n} evaluaci${n === 1 ? 'ón' : 'ones'}`, `${lotes} lote${lotes === 1 ? '' : 's'}`]);
   const [cc, cf] = rgResCol(res), porHacer = calSegsPorHacerDe(es);
   rgCifras(d, [{t: 'CUMPLIMIENTO', v: prom === null ? '—' : `${nf0.format(prom)} %`, s: res || 'sin calificar', col: cc, fill: cf}, {t: 'BUENAS', v: cuenta('Bueno'), s: '≥ 90 %', col: RG.bien}, {t: 'REGULARES', v: cuenta('Regular'), s: '75–89 %', col: RG.medio},
     {t: 'MALAS', v: cuenta('Malo'), s: '< 75 %', col: RG.mal}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, s: 'ya tocan'}]);

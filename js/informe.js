@@ -136,7 +136,7 @@ function calSegsPorHacerDe(es) {
 function calInformeGeneral(es) {
   const filas = [], n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, porHacer = calSegsPorHacerDe(es);
   const fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size, pct = {fmt: '0" %"'};
-  rpCabeza(filas, 'Control de calidad de labores agrícolas', `Informe ejecutivo · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${(t => t ? ' · ' + t.t : '')(calTipoDef(_calFuente ? _calFuente.labor : calFil.labor))}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`);
+  rpCabeza(filas, 'Control de calidad de labores agrícolas', `${(t => t ? `Informe de ${t.t.charAt(0).toLowerCase()}${t.t.slice(1)}` : 'Informe del período')(calTipoDef(_calFuente ? _calFuente.labor : calFil.labor))} · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`);
   rpCifras(filas, [{t: 'EVALUACIONES', v: n, d: `en ${lotes} lote${lotes === 1 ? '' : 's'}`}, {t: 'CUMPLIMIENTO', v: prom === null ? '—' : Math.round(prom), fmt: '0" %"', d: res || 'sin calificar', col: rpCol(res)[0], bg: rpCol(res)[1], span: 2},
     {t: 'BUENAS', v: cuenta('Bueno'), d: '≥ 90 %', col: XC.bien, span: 2}, {t: 'REGULARES', v: cuenta('Regular'), d: '75–89 %', col: XC.medio, span: 2}, {t: 'MALAS', v: cuenta('Malo'), d: '< 75 %', col: XC.mal, span: 2}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, d: 'ya tocan', span: 2}]);
   const grupo = (t, gs, rot) => { rpSeccion(filas, t);
