@@ -1,5 +1,15 @@
 # Cambios
 
+## V231226F · 23-dic-2026 · Calidad: reporte gerencial (solo Administrador de Calidad)
+- **Pestaña «Reporte»** en Calidad, solo para el Administrador de Calidad (en el teléfono y en el tablero en línea, con las evaluaciones de todos los teléfonos):
+  - **Indicador global de calidad**, ponderado por el área de cada lote.
+  - **Cobertura**: qué parte del área tiene al menos una evaluación en el período; lotes con resultado malo y seguimientos vencidos.
+  - **Por zona** y **por finca**, de menor a mayor cumplimiento, con evaluaciones, hectáreas, cobertura y malas.
+  - **Zona × labor**: el cumplimiento de cada labor en cada zona, con color.
+  - **Fincas que requieren atención**: las que están por debajo de 90 %, con las labores que las bajan.
+- **Reporte gerencial en PDF** y **Excel con todas las fincas** (hojas «Reporte», «Zona x labor», «Fincas» y «Evaluaciones»). Si se filtra una labor, el título la nombra («Reporte gerencial de despoblación»).
+- **Fiscales**: ya no generan el informe del período. Conservan el PDF y el WhatsApp de cada evaluación, al abrirla.
+- No requiere ningún script en Supabase.
 ## V231226E · 23-dic-2026 · Calidad: evaluaciones ordenadas y agrupadas
 - **Historial agrupado**: arriba de la lista, «Agrupar por» **Labor** (y dentro, zona y finca), **Zona** (y dentro, finca), **Finca** (y dentro, labor) o **Fecha** (la lista de antes). Cada grupo se abre con un toque y dice cuántas evaluaciones tiene, las hectáreas de sus lotes, cuántas salieron malas y su cumplimiento con color. Con pocas evaluaciones se ven todas de una vez.
 - **Filtros nuevos**: zona, finca y resultado (todas, malas, regulares, buenas), además de labor y período. **Buscador** de lote, finca, responsable o fiscal. Los informes del período salen con el mismo filtro.
