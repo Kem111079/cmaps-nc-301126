@@ -941,6 +941,42 @@ async function suite(nav, disp, extra) {
   ok('Vacíos mientras se camina: al llegar la muestra se guarda sola (suma ÷ metros caminados), viaja al equipo con sus puntos y sin vacíos se guarda 0 m', pm2.vSola && pm2.vEquipo && pm2.vCeroB && pm2.vCero, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
   ok('Plan de muestreo: 4 por hectárea en lotes chicos y tope estadístico de 30 en los grandes; los puntos caen dentro del lote, repartidos por tablón y siempre los mismos', pm2.pN && pm2.pGrande && pm2.pBor, JSON.stringify(pm2));
+  // Evaluaciones agrupadas por labor, zona y finca; filtros nuevos; cumplimiento ponderado por área
+  const pag = await p.evaluate(async () => {
+    const r = {}, prev = calTodas(), fil0 = Object.assign({}, calFil), tab0 = calTabV, esp = ms => new Promise(x => setTimeout(x, ms));
+    const porZ = {}; Object.values(LOTES).forEach(l => { if (!l.zona || !l.hac || !(l.area > 1)) return; const z = porZ[l.zona] || (porZ[l.zona] = {}); (z[l.hac] || (z[l.hac] = [])).push(l); });
+    const fmts = ['despob', 'siembra', 'herbicida', 'riego'], es = []; let k = 0;
+    Object.keys(porZ).sort().slice(0, 3).forEach((z, zi) => Object.keys(porZ[z]).sort().slice(0, 2).forEach((h, hi) => porZ[z][h].slice(0, 2).forEach((l, li) => { const fmt = fmts[(zi + hi + li) % 4], pct = [95, 80, 60][(zi + li) % 3], d = fechaLocalTxt(new Date(Date.now() - (k + 1) * 864e5));
+      es.push({id: 'ag' + (k++), cod: l.cod, hac: l.hac, zona: l.zona, fecha: d, contratista: 'Frente 1', evaluador: 'Fiscal A', obs: '', fotos: [], creado: Date.now() - k, guardado: Date.now(), fmt, cab: {}, est: {}, seg: {}, par: calPar(fmt), parSin: true, ok: 1, tot: 1, pct, res: calResDe(pct)}); })));
+    try {
+      const a = es[0], b = es.find(e => e.cod !== a.cod), wa = calPeso(a), wb = calPeso(b);
+      r.pond = Math.abs(calProm([Object.assign({}, a, {pct: 60, res: 'Malo'}), Object.assign({}, b, {pct: 100, res: 'Bueno'})]) - (60 * wa + 100 * wb) / (wa + wb)) < 1e-4 && calProm([Object.assign({}, a, {pct: 90, res: 'Bueno'})]) === 90 && calProm([Object.assign({}, a, {res: '', pct: null})]) === null;
+      calGuardarTodas(es); Object.assign(calFil, {labor: '', dias: 90, zona: '', finca: '', res: '', agr: 'labor'}); _calBus = ''; calTabV = 'eval'; mostrarTab('calidad'); pintarListaCal(); await esp(60);
+      const L = () => document.getElementById('calLista'), q = s => [...L().querySelectorAll(s)], clic = async (s, i = 0) => { q(s)[i].click(); await esp(30); };
+      const g0 = calAgrGrupos(es, 'labor', 0), zs = [...new Set(es.map(e => e.zona))].sort((x, y) => x.localeCompare(y, 'es', {numeric: true}));
+      r.labor = q('.ag-h1').length === g0.length && q('.cal-fila').length === 0 && g0.reduce((s, g) => s + g.n, 0) === es.length && /evaluaci/.test(q('.ag-h1')[0].textContent) && / ha/.test(q('.ag-h1')[0].textContent);
+      await clic('.ag-h1'); const n2 = q('.ag-h2').length; await clic('.ag-h2'); r.abre = n2 >= 1 && q('.cal-fila').length >= 1 && q('.ag-f').length >= 1 && q('.ag-h1')[0].getAttribute('aria-expanded') === 'true';
+      await clic('.ag-h1'); r.cierra = q('.cal-fila').length === 0;
+      document.querySelector('[data-calagr="zona"]').click(); await esp(40); r.zona = calFil.agr === 'zona' && q('.ag-h1').map(x => x.querySelector('b').textContent).join('|') === zs.join('|');
+      document.querySelector('[data-calagr="finca"]').click(); await esp(40); const fs = [...new Set(es.map(e => e.hac))]; r.finca = q('.ag-h1').length === fs.length && q('.ag-h1').every(x => zs.some(z => x.textContent.includes(z)));
+      document.querySelector('[data-calagr="fecha"]').click(); await esp(40); r.fecha = q('.cal-fila').length === es.length && q('.ag-h1').length === 0;
+      document.querySelector('[data-calagr="labor"]').click(); await esp(40);
+      const sz = document.getElementById('calFilZona'); sz.value = zs[0]; sz.dispatchEvent(new Event('change', {bubbles: true})); await esp(40);
+      const enZ = es.filter(e => e.zona === zs[0]), sf = document.getElementById('calFilFinca');
+      r.filZona = calFiltradas().length === enZ.length && sf.options.length === 1 + new Set(enZ.map(e => e.hac)).size;
+      document.querySelector('[data-calres="Malo"]').click(); await esp(40); r.filRes = calFiltradas().length === enZ.filter(e => e.res === 'Malo').length && calFiltradas().every(e => e.res === 'Malo');
+      document.querySelector('[data-calres=""]').click(); await esp(40); const sz2 = document.getElementById('calFilZona'); sz2.value = ''; sz2.dispatchEvent(new Event('change', {bubbles: true})); await esp(40);
+      const bus = document.getElementById('calBus'); bus.value = es[3].cod; bus.dispatchEvent(new Event('input', {bubbles: true})); await esp(40);
+      r.busca = q('.cal-fila').length >= 1 && q('.cal-fila').every(x => x.textContent.includes(es[3].cod)) && document.activeElement !== null;
+      bus.value = ''; bus.dispatchEvent(new Event('input', {bubbles: true})); await esp(30);
+      r.ancho = document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
+      calGuardarTodas(es.slice(0, 5)); pintarListaCal(); await esp(40); r.pocas = q('.cal-fila').length === 5; // con pocas evaluaciones se ven todas de una vez
+      const u = qtUi(); r.tablero = /data-qtagr="zona"/.test(qtEvaluaciones(es)) && (u.agr = 'zona', /class="ag-h ag-h1"/.test(qtListaHtml(es))) && (u.agr = 'fecha', /qt-fila/.test(qtListaHtml(es)) && !/ag-h1/.test(qtListaHtml(es))); u.agr = 'labor';
+    } catch (x) { r.err = String(x && x.message || x); }
+    calGuardarTodas(prev); Object.assign(calFil, fil0); calGuardarFil(); _calBus = ''; calTabV = tab0; pintarListaCal(); return r;
+  });
+  ok('Evaluaciones agrupadas: por labor (zona y finca), por zona, por finca o por fecha; los grupos se abren con un toque y con pocas evaluaciones se ven todas', pag.labor && pag.abre && pag.cierra && pag.zona && pag.finca && pag.fecha && pag.pocas && pag.ancho, JSON.stringify(pag));
+  ok('Evaluaciones: filtros de zona, finca y resultado, buscador, y el cumplimiento de cada grupo ponderado por el área del lote; el tablero en línea agrupa igual', pag.pond && pag.filZona && pag.filRes && pag.busca && pag.tablero, JSON.stringify(pag));
   ok('Mapa de despoblación: cada muestra con GPS se parte en tramos de 20 m con sus vacíos; las zonas suman el área del lote y salen en la hoja, el mapa y el KMZ', pm2.zTramos && pm2.zZonas && pm2.zSalidas, JSON.stringify(pm2));
   ok('Despoblación: el margen del resultado (±, 95 %) sale de la variación real entre las muestras y es informativo', pm2.zMargen, JSON.stringify(pm2));
   ok('Plan de muestreo: en surcos cortos las muestras son más cortas y son más (mismos metros); las evaluaciones anteriores siguen con 4 por hectárea', pm2.pCorto && pm2.pLargo && pm2.pVieja, JSON.stringify(pm2));

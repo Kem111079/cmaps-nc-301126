@@ -1099,6 +1099,18 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .mpl-info p{margin:0 0 10px}
 .mpl-pt{background:#002f5f;color:#fff;border:2px solid #fff;border-radius:50%;display:flex!important;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.45);font:800 12px/1 system-ui,sans-serif}
 .mpl-pt.hecho{background:#0b6b3a}.mpl-pt b{font-variant-numeric:tabular-nums}
+/* Evaluaciones agrupadas (por labor, zona o finca): grupos que se abren con un toque */
+.segmento.ag-sel{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:10px}.ag-sel button{min-width:0;min-height:44px;padding:0 4px;font-size:calc(14px * var(--esc))}
+.ag-rot{margin:0 0 3px;font-size:calc(12.5px * var(--esc));font-weight:700;color:var(--texto2)}.qt-chips.q-res{flex-wrap:nowrap;gap:5px}.qt-chips.q-res button{flex:1;min-width:0;padding:0 2px;min-height:40px;font-size:calc(13px * var(--esc));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag{display:flex;flex-direction:column;gap:8px}.ag-g{border:1px solid var(--linea);border-radius:12px;overflow:hidden;background:var(--sup)}
+.ag-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:var(--sup2);color:var(--texto);text-align:left;padding:9px 10px;min-height:52px}
+.ag-h .ag-n{flex:1;min-width:0}.ag-h b{display:block;font-size:calc(16px * var(--esc));overflow-wrap:anywhere}.ag-h small{display:block;color:var(--texto2);font-size:calc(12.5px * var(--esc));font-weight:500}
+.ag-h .ico{flex:none;color:var(--texto2)}.ag-h .cal-pct{flex:none}
+.ag-h2{background:transparent;border-top:1px solid var(--linea);padding-left:18px;min-height:46px}.ag-h2 .ag-n b{font-size:calc(15px * var(--esc));color:var(--pri)}
+.ag-s.abierto>.ag-h2{background:var(--info-f)}
+.ag-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 26px;border-top:1px solid var(--linea);background:var(--sup2);font-size:calc(14px * var(--esc))}
+.ag-f span{min-width:0}.ag-f b{display:block;overflow-wrap:anywhere}.ag-f small{display:block;color:var(--texto2);font-size:calc(12px * var(--esc))}
+.ag-filas{display:flex;flex-direction:column}.ag-filas .cos-fila{border-top:1px solid var(--linea);padding-left:26px}.ag-s .ag-filas .cos-fila{padding-left:34px}
 /* Zonas de despoblación: barra de niveles, leyenda con hectáreas y tabla por tablón */
 .dz-barra{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--linea);margin:6px 0 8px}.dz-barra i{display:block;height:100%}
 .dz-ley>div{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--linea);font-size:calc(14.5px * var(--esc))}.dz-ley>div:first-child{border-top:0}

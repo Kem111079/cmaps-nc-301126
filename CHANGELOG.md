@@ -1,5 +1,11 @@
 # Cambios
 
+## V231226E · 23-dic-2026 · Calidad: evaluaciones ordenadas y agrupadas
+- **Historial agrupado**: arriba de la lista, «Agrupar por» **Labor** (y dentro, zona y finca), **Zona** (y dentro, finca), **Finca** (y dentro, labor) o **Fecha** (la lista de antes). Cada grupo se abre con un toque y dice cuántas evaluaciones tiene, las hectáreas de sus lotes, cuántas salieron malas y su cumplimiento con color. Con pocas evaluaciones se ven todas de una vez.
+- **Filtros nuevos**: zona, finca y resultado (todas, malas, regulares, buenas), además de labor y período. **Buscador** de lote, finca, responsable o fiscal. Los informes del período salen con el mismo filtro.
+- **Cumplimiento ponderado por área**: el cumplimiento de un grupo (labor, zona, finca o período) ahora es el promedio de sus evaluaciones ponderado por el área de cada lote: un lote de 30 ha pesa más que uno de 2 ha. Aplica a la lista, al resumen, al tablero en línea y a los informes del período. El resultado de cada evaluación no cambia.
+- **Tablero en línea** (Administrador de Calidad): la pestaña «Evaluaciones» agrupa igual, con las evaluaciones de todos los teléfonos.
+- No requiere ningún script en Supabase.
 ## V231226D · 23-dic-2026 · Despoblación: mapa por zonas de color y margen del resultado
 - **Mapa de despoblación por zonas**: cada muestra medida con GPS se parte en **tramos de 20 m** con los vacíos anotados en cada uno; entre muestras se estima por cercanía. El lote queda pintado en cuatro niveles según el máximo permitido: **hasta 5 %, 5 a 10 %, 10 a 20 % y más de 20 %** (con el máximo en 10 %).
 - En la hoja de la evaluación: **hectáreas de cada nivel** y la **despoblación por tablón** (medida y estimada), del más al menos despoblado. «Ver en el mapa» muestra las zonas sobre el lote, con las muestras encima.

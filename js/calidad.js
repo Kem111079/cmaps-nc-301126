@@ -104,7 +104,7 @@ function calUltimaDe(cod) {
 /* El mapa coloreado por Calidad se vuelve a pintar al guardar, eliminar o recalificar. */
 function calRepintarCapa() { if (S.colorear === 'calidad' && typeof prepararTema === 'function') { prepararTema(); restilar(); pintarLeyenda(); } }
 let calB = null, calVista = 'lista', _calBorT = null;
-const calFil = (() => { try { return Object.assign({labor: '', dias: 90}, JSON.parse(localStorage.getItem('casur_calidad_fil') || '{}')); } catch (_) { return {labor: '', dias: 90}; } })();
+const calFil = (() => { const d = {labor: '', dias: 90, zona: '', finca: '', res: '', agr: 'labor'}; try { const x = Object.assign(d, JSON.parse(localStorage.getItem('casur_calidad_fil') || '{}')); ['zona', 'finca', 'res', 'agr'].forEach(k => { if (typeof x[k] !== 'string') x[k] = k === 'agr' ? 'labor' : ''; }); return x; } catch (_) { return d; } })();
 const calClon = x => JSON.parse(JSON.stringify(x));
 const calHay = x => x !== '' && x !== null && x !== undefined;
 
@@ -331,17 +331,60 @@ async function calConFuente(f, fn) { if (calRepOcupado()) return null; _calFuent
 const calCab = sub => `<div class="marca"><img src="./assets/logo_casur.png" alt="CASUR"><div><b>Control de calidad</b><span>${esc(sub)}</span></div></div>`;
 function calFiltradas(todas, sinFecha) {
   const desde = calFil.dias && !sinFecha ? fechaLocalTxt(new Date(Date.now() - calFil.dias * 864e5)) : '', lim = alcanceActivo(), tipo = calTipoDef(calFil.labor) ? calFil.labor : '';
-  return (todas || calTodas()).filter(e => (!tipo || calTipo(e) === tipo) && (!desde || e.fecha >= desde) && (!lim || LOTES[e.cod])).sort(calOrden);
+  return (todas || calTodas()).filter(e => (!tipo || calTipo(e) === tipo) && (!desde || e.fecha >= desde) && (!lim || LOTES[e.cod])
+    && (!calFil.zona || calZonaDe(e) === calFil.zona) && (!calFil.finca || calFincaDe(e) === calFil.finca) && (!calFil.res || (calFil.res === 'sin' ? !e.res : e.res === calFil.res))).sort(calOrden);
 }
 /* Grupos «por labor»: la 1.ª y la 2.ª evaluación de despoblación son filas distintas (cada una con su nombre). */
 const calClaveLabor = e => e.fmt === 'despob' ? 'despob|' + calNom(e) : e.fmt || e.labor + '|' + e.sub;
+/* ── Evaluaciones agrupadas: por labor (› zona › finca), por zona (› finca) o por finca (› labor) ──
+   Cada grupo dice cuántas evaluaciones tiene, las hectáreas de sus lotes, cuántas salieron malas y su cumplimiento.
+   Solo se dibujan las filas de los grupos abiertos (el tablero en línea puede traer miles). */
+const CAL_AGR = [['labor', 'Labor'], ['zona', 'Zona'], ['finca', 'Finca'], ['fecha', 'Fecha']];
+const calZonaDe = e => e.zona || (LOTES[codKey(e.cod)] || {}).zona || 'Sin zona';
+const calFincaDe = e => e.hac || (LOTES[codKey(e.cod)] || {}).hac || 'Sin finca';
+/* Área que representa una evaluación: la del lote (o la anotada en «Datos»). null si no se conoce. */
+const calPeso = e => { const l = LOTES[codKey(e.cod)], a = l && l.area > 0 ? l.area : calNum((e.cab || {}).area); return a > 0 ? a : null; };
+const CAL_NIV = {labor: [[calClaveLabor, calNom], [calZonaDe], [calFincaDe]], zona: [[calZonaDe], [calFincaDe]], finca: [[calFincaDe], [calClaveLabor, calNom]]};
+const _calAbre = new Set(); let _calAbreDe = '', _calBus = '';
+const calAgrOrden = (modo, niv) => { const f = CAL_NIV[modo][niv][0]; return f === calClaveLabor ? (a, b) => CAL_TIPOS.findIndex(L => L.k === calTipo(a.xs[0])) - CAL_TIPOS.findIndex(L => L.k === calTipo(b.xs[0])) || a.nom.localeCompare(b.nom, 'es', {numeric: true}) : (a, b) => a.nom.localeCompare(b.nom, 'es', {numeric: true}); };
+function calAgrGrupos(es, modo, niv) {
+  const [clave, nombre] = CAL_NIV[modo][niv], g = new Map(); es.forEach(e => { const k = String(clave(e)); (g.get(k) || g.set(k, []).get(k)).push(e); });
+  return [...g].map(([k, xs]) => { const ha = new Map(); xs.forEach(e => { const p = calPeso(e); if (p) ha.set(codKey(e.cod), p); });
+    return {k, xs, nom: nombre ? nombre(xs[0]) : k, n: xs.length, ha: [...ha.values()].reduce((s, x) => s + x, 0), malos: xs.filter(e => e.res === 'Malo').length, pct: calProm(xs)}; }).sort(calAgrOrden(modo, niv));
+}
+const calAgrSub = (g, extra) => `${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.ha ? ` · ${nf.format(Math.round(g.ha * 10) / 10)} ha` : ''}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}${extra ? ' · ' + extra : ''}`;
+/* La lista agrupada. fila(e, modo): la fila de una evaluación; todo: abrir todos los grupos (al buscar). */
+function calAgrHtml(es, modo, fila, todo) {
+  if (!es.length) return '';
+  if (!CAL_NIV[modo]) return `<div class="cos-lista">${es.map(e => fila(e, modo)).join('')}</div>`;
+  if (_calAbreDe !== modo) { _calAbre.clear(); _calAbreDe = modo; }
+  todo = todo || es.length <= 8; // con pocas evaluaciones se ven todas de una vez
+  const niveles = CAL_NIV[modo].length, g1 = calAgrGrupos(es, modo, 0), sola = g1.length === 1, chip = g => { const p = g.pct === null ? null : Math.round(g.pct); return calPctChip(p, calResDe(p)); };
+  const cab = (g, k, cls, ab, extra) => `<button type="button" class="ag-h ${cls}" data-agk="${esc(k)}" aria-expanded="${ab}"><span class="ag-n"><b>${esc(g.nom)}</b><small>${esc(calAgrSub(g, extra))}</small></span>${chip(g)}${ico(ab ? 'chevDown' : 'chevRight')}</button>`;
+  const hojas = (xs, niv, pref) => niv >= niveles ? `<div class="ag-filas">${xs.slice().sort(calOrden).map(e => fila(e, modo)).join('')}</div>`
+    : niv === 2 ? calAgrGrupos(xs, modo, niv).map(g => `<div class="ag-f"><span><b>${esc(g.nom)}</b><small>${esc(calAgrSub(g))}</small></span>${chip(g)}</div>${hojas(g.xs, niv + 1, '')}`).join('') // tercer nivel: rótulo fijo
+    : calAgrGrupos(xs, modo, niv).map((g, _i, gs) => { const k = pref + '¦' + g.k, ab = todo || gs.length === 1 || _calAbre.has(k); return `<div class="ag-s${ab ? ' abierto' : ''}">${cab(g, k, 'ag-h2', ab)}${ab ? hojas(g.xs, niv + 1, k) : ''}</div>`; }).join('');
+  return `<div class="ag">${g1.map(g => { const ab = todo || sola || _calAbre.has(g.k);
+    return `<div class="ag-g${ab ? ' abierto' : ''}">${cab(g, g.k, 'ag-h1', ab, modo === 'finca' ? calZonaDe(g.xs[0]) : '')}${ab ? hojas(g.xs, 1, g.k) : ''}</div>`; }).join('')}</div>`;
+}
+const calAgrSelHtml = (sel, attr) => `<p class="ag-rot">Agrupar por</p><div class="segmento ag-sel" role="group" aria-label="Agrupar las evaluaciones">${CAL_AGR.map(([k, t]) => `<button type="button" ${attr}="${k}" class="${sel === k ? 'activo' : ''}" aria-pressed="${sel === k}">${t}</button>`).join('')}</div>`;
+const calAgrFila = (e, modo) => `<button type="button" class="cos-fila cal-fila" data-id="${esc(e.id)}">${calPctChip(e.pct, e.res)}
+  <span class="cos-nom"><b>Lote ${esc(e.cod)}${modo === 'labor' || modo === 'finca' ? '' : ' · ' + esc(calNom(e))}</b><small>${esc(fechaCortaDM(e.fecha))}${modo === 'fecha' && e.hac ? ' · ' + esc(e.hac) : ''}${e.contratista ? ' · ' + esc(e.contratista) : ''}${e.evaluador && modo !== 'fecha' ? ' · ' + esc(e.evaluador) : ''}${e.fuera ? ' · fuera del lote' : ''}</small></span>${ico('chevRight')}</button>`;
+const calBusca = (es, q) => { q = String(q || '').trim().toLowerCase(); return q ? es.filter(e => [e.cod, e.hac, e.contratista, e.evaluador, calNom(e), calZonaDe(e)].join(' ').toLowerCase().includes(q)) : es; };
+function calListaAgrHtml(es) { const xs = calBusca(es, _calBus); return xs.length ? calAgrHtml(xs, calFil.agr, calAgrFila, !!_calBus.trim()) + `<p class="pie">${xs.length} evaluaci${xs.length === 1 ? 'ón' : 'ones'}${xs.length < es.length ? ` de ${es.length}` : ''}.</p>` : '<p class="vacio">Ninguna evaluación coincide con la búsqueda.</p>'; }
 function calGrupos(es, clave, nombre) {
   const g = new Map(); es.forEach(e => { const k = clave(e); (g.get(k) || g.set(k, []).get(k)).push(e); });
   return [...g].map(([k, xs]) => ({k, nom: nombre ? nombre(xs[0]) : k, n: xs.length, lotes: new Set(xs.map(e => e.cod)).size, pct: calProm(xs),
     buenos: xs.filter(e => e.res === 'Bueno').length, regulares: xs.filter(e => e.res === 'Regular').length, malos: xs.filter(e => e.res === 'Malo').length})).sort((a, b) => b.n - a.n || (a.pct ?? 101) - (b.pct ?? 101));
 }
-/* Promedio de cumplimiento: solo de las evaluaciones calificadas (una sin parámetros no cuenta como 0 %). */
-const calProm = xs => { const c = xs.filter(e => typeof e.pct === 'number' && e.res); return c.length ? c.reduce((s, e) => s + e.pct, 0) / c.length : null; };
+/* Cumplimiento de un grupo de evaluaciones: promedio ponderado por el área del lote (un lote de 30 ha pesa más que uno de
+   2 ha). Solo las calificadas (una sin parámetros no cuenta como 0 %); la que no tiene área conocida pesa como el promedio. */
+function calProm(xs) {
+  const c = xs.filter(e => typeof e.pct === 'number' && e.res); if (!c.length) return null;
+  const ws = c.map(calPeso), con = ws.filter(Boolean), med = con.length ? con.reduce((s, x) => s + x, 0) / con.length : 1; let sw = 0, sv = 0;
+  c.forEach((e, i) => { const w = ws[i] || med; sw += w; sv += w * e.pct; });
+  return Math.round(sv / sw * 1e6) / 1e6; // sin ruido de la división: 90 % justo es «Bueno»
+}
 const calPctChip = (pct, res) => `<b class="cal-pct est-${calCls(res)}">${pct === null || pct === undefined ? '—' : nf0.format(pct) + ' %'}</b>`;
 /* Seguimientos que tocan pronto, hoy o ya se pasaron (hasta 30 días de atraso; después solo desde la evaluación). */
 function calPendientes(es) {
@@ -397,8 +440,15 @@ function pintarListaCal() {
   if (!['pend', 'eval', 'res'].includes(calTabV)) calTabV = nPend || !todas ? 'pend' : 'eval';
   const v = calTabV, vista = (k, t, c) => `<button type="button" data-vista="${k}" class="${v === k ? 'activo' : ''}" aria-pressed="${v === k}">${t}${c ? `<i>${c}</i>` : ''}</button>`;
   const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
+  const base = (() => { const z = calFil.zona, f = calFil.finca, r = calFil.res; calFil.zona = calFil.finca = calFil.res = ''; const xs = calFiltradas(todasA); calFil.zona = z; calFil.finca = f; calFil.res = r; return xs; })(); // las del período y la labor: de ahí salen las zonas y fincas que se pueden elegir
+  const uniq = xs => [...new Set(xs)].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), zonas = uniq(base.map(calZonaDe)), fincas = uniq(base.filter(e => !calFil.zona || calZonaDe(e) === calFil.zona).map(calFincaDe));
+  const opc = (vals, sel) => vals.concat(sel && !vals.includes(sel) ? [sel] : []).map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const fil2 = `<label><span>Zona</span><select id="calFilZona"><option value="">Todas las zonas</option>${opc(zonas, calFil.zona)}</select></label>
+    <label><span>Finca</span><select id="calFilFinca"><option value="">Todas las fincas</option>${opc(fincas, calFil.finca)}</select></label>`;
+  const rb = (k, t) => `<button type="button" data-calres="${k}" class="${calFil.res === k ? 'activo' : ''}" aria-pressed="${calFil.res === k}">${t}</button>`;
+  const filRes = `<div class="qt-chips qt-res q-res" role="group" aria-label="Resultado">${rb('', 'Todas')}${rb('Malo', 'Malas')}${rb('Regular', 'Regulares')}${rb('Bueno', 'Buenas')}</div>`;
   const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
-    <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
+    <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fil2}</div>${filRes}`;
   const exp = !todas ? '' : adm ? `<div class="q-exp"><button type="button" class="btn pri" id="calBase">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>`
     : `<div class="q-exp"><button type="button" class="btn pri" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar PDF por WhatsApp</button></div>`;
   const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
@@ -407,16 +457,17 @@ function pintarListaCal() {
       ${pend.length ? `<h3>Seguimientos que tocan <small>germinación, calicatas, efectividad y 2.ª despoblación</small></h3><div class="cos-lista cal-segs">${pend.map(p => calSegFila(p, true)).join('')}</div>` : ''}
       ${aviso}${typeof qtRespaldoHtml === 'function' ? qtRespaldoHtml() : ''}
       ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>${CAL_MANUAL}`}`
-    : v === 'eval' ? `${fil}${n ? `<div class="cos-lista">${es.map(e => calEvalFila(e, true)).join('')}</div>` : sinFiltro}${exp}${papel ? `<button type="button" class="btn ter ancho" id="calPapel">${ico('trash')} Papelera de Calidad (${papel})</button>` : ''}`
+    : v === 'eval' ? `${calAgrSelHtml(calFil.agr, 'data-calagr')}${fil}${n ? `<div class="qt-bus"><input type="search" id="calBus" placeholder="Buscar lote, finca, responsable o fiscal" value="${esc(_calBus)}" autocomplete="off" aria-label="Buscar evaluaciones"></div><div id="calLista">${calListaAgrHtml(es)}</div>` : sinFiltro}${exp}${papel ? `<button type="button" class="btn ter ancho" id="calPapel">${ico('trash')} Papelera de Calidad (${papel})</button>` : ''}`
     : `${fil}<div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
       ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, calClaveLabor, calNom).map(barra).join('')}</div>
       ${calDet('Por responsable de la labor', 'contratistas, frentes y cuadrillas', `<div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>`, 'users')}` : sinFiltro}
-      ${calDet('Cómo se calcula', 'Bueno, Regular y Malo', `<p>Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>`, 'ruler')}
+      ${calDet('Cómo se calcula', 'Bueno, Regular y Malo', `<p>Fichas: % de parámetros que cumplen. Cosecha y otras labores: % de mediciones dentro de la meta. Bueno ≥ 90 % · Regular 75–89 % · Malo &lt; 75 %. El cumplimiento de un grupo (labor, zona, finca o período) es el promedio de sus evaluaciones ponderado por el área de cada lote.${sinCal ? ` ${sinCal} evaluaci${sinCal === 1 ? 'ón' : 'ones'} sin calificar (sin parámetros) no entra${sinCal === 1 ? '' : 'n'} en el promedio.` : ''}</p>`, 'ruler')}
       ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>${CAL_MANUAL}`;
   $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
     ${typeof qtModoHtml === 'function' ? qtModoHtml() : ''}${calAquiHtml()}${typeof qcTardeHtml === 'function' ? qcTardeHtml() : ''}
     <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}</div>
     <section class="ejec cal">${cuerpo}</section>`;
+  const bus = $('calBus'); if (bus) bus.oninput = () => { _calBus = bus.value; const l = $('calLista'); if (l) l.innerHTML = calListaAgrHtml(calFiltradas()); };
 }
 
 /* ── Formulario: campos de las listas (cosecha y otras labores) ── */
@@ -1486,6 +1537,9 @@ function enlazarCal(el) {
     const t = e.target.closest('button'); if (!t) return;
     if (typeof qtClic === 'function' && calVista === 'lista' && qtClic(t)) return;
     if (t.dataset.vista) { calTabV = t.dataset.vista; return pintarListaCal(); }
+    if (t.dataset.agk !== undefined && $('calLista') && $('calLista').contains(t)) { _calAbre.has(t.dataset.agk) ? _calAbre.delete(t.dataset.agk) : _calAbre.add(t.dataset.agk); $('calLista').innerHTML = calListaAgrHtml(calFiltradas()); return; }
+    if (t.dataset.calagr) { calFil.agr = CAL_AGR.some(x => x[0] === t.dataset.calagr) ? t.dataset.calagr : 'labor'; calGuardarFil(); return pintarListaCal(); }
+    if (t.dataset.calres !== undefined) { calFil.res = t.dataset.calres; calGuardarFil(); return pintarListaCal(); }
     if (t.dataset.qct && typeof qcTardeClic === 'function') return qcTardeClic(t); // muestras del equipo que llegaron tarde (calcomp.js)
     if (t.id === 'calAqui') return abrirCalLote(t.dataset.cod);
     if (t.id === 'calMapa') return mostrarTab('mapa');
@@ -1639,6 +1693,8 @@ function enlazarCal(el) {
     if (typeof qtCambio === 'function' && qtCambio(t)) return;
     if (t.id === 'calDias') { calFil.dias = Number(t.value); calGuardarFil(); return pintarListaCal(); }
     if (t.id === 'calFilLab') { calFil.labor = t.value; calGuardarFil(); return pintarListaCal(); }
+    if (t.id === 'calFilZona') { calFil.zona = t.value; calFil.finca = ''; calGuardarFil(); return pintarListaCal(); }
+    if (t.id === 'calFilFinca') { calFil.finca = t.value; calGuardarFil(); return pintarListaCal(); }
     if (t.dataset.foto !== undefined && t.files && t.files[0] && calB) {
       // La foto tarda en comprimirse: si mientras tanto la evaluación se guardó o se descartó, no se pega a otra.
       // Fuera del lote la foto no lleva coordenadas (no son las del lote). La que se reemplaza se borra solo si nada más la usa.
