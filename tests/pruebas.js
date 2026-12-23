@@ -1091,6 +1091,19 @@ async function suite(nav, disp, extra) {
   ok('Muestras que llegaron tarde: aviso una vez, «Revisar y agregar» abre la corrección con ellas marcadas y al guardar desaparece', pe3.pide && pe3.aviso && pe3.unaVez && pe3.corr && pe3.notaOk && pe3.guarda && pe3.hecho && pe3.noVuelve, JSON.stringify(pe3));
   ok('Muestras que llegaron tarde: «No agregarlas» las deja fuera y a los 3 días se deja de revisar', pe3.hayOtra && pe3.noAgrega && pe3.vence, JSON.stringify(pe3));
 
+  // ── Resumen › Análisis: Excel de todos los lotes con los dos escenarios ──
+  const xt = await p.evaluate(() => {
+    masVista = 'analisis'; mostrarTab('mas'); const r = {boton: !!document.getElementById('xlTodos')};
+    const b = libroLotes(), [lo, z, f] = b.hojas, tz = z.filas.find(x => x.tot).v, t = datosAna('', 'variedad').total, o0 = esOpt();
+    r.hojas = b.hojas.map(h => h.nombre).join('|'); r.todos = lo.filas.length === Object.keys(LOTES).length && b.n === lo.filas.length;
+    r.cols = ['TCH estimado 26/27', 'Toneladas estimadas', 'TCH optimista 26/27', 'Toneladas optimistas'].every(c => lo.cols.some(k => k.t === c));
+    r.igualResumen = tz[1] === t.n && Math.abs(tz[2] - t.area) < 0.01; // mismo criterio que el Resumen
+    cambiarEscenario(esOpt() ? 'est' : 'opt'); const b2 = libroLotes(); r.sinEscenario = JSON.stringify(b2.hojas[1].filas) === JSON.stringify(z.filas); cambiarEscenario(o0 ? 'opt' : 'est'); r.vuelve = esOpt() === o0; document.querySelectorAll('.toast').forEach(x => x.remove());
+    r.ordenFinca = f.filas.length > 0 && f.total; r.blob = crearXlsx(b.hojas).size > 20000;
+    return r;
+  });
+  ok('Resumen › Análisis: Excel de todos los lotes con TCH estimado y optimista, totales por zona y finca iguales al Resumen', xt.boton && xt.hojas === 'Lotes|Totales por zona|Totales por finca' && xt.todos && xt.cols && xt.igualResumen && xt.sinEscenario && xt.ordenFinca && xt.blob && xt.vuelve, JSON.stringify(xt));
+
   // ── Entrega 5: medir un área caminando con GPS (Mapa › Capas y herramientas) ──
   const ag = await p.evaluate(async () => {
     const r = {}; mostrarTab('mapa'); cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
