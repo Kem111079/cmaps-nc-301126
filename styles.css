@@ -1087,6 +1087,19 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .med .nota{font-size:calc(14.5px * var(--esc))}
 .btn.med-ok{background:var(--verde);color:var(--pri-t);margin-top:12px}
 .med-acc{margin-top:8px}.med .pie{text-align:center;margin-top:8px}
+/* Vacíos que se anotan mientras se camina: 4 botones por fila, grandes para tocar sin mirar mucho */
+.med-vac{border-top:1px solid var(--linea);margin-top:10px;padding-top:8px}
+.med-vac h4{margin:0 0 8px;font-size:calc(16px * var(--esc));color:var(--pri)}.med-vac h4 i{font-style:normal;font-weight:600;color:var(--texto2);font-size:calc(13px * var(--esc));margin-left:4px}
+.med-vacs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:6px}
+.med-vacs>button{min-height:54px;border-radius:12px;border:2px solid transparent;background:var(--sup2);color:var(--pri);font:inherit;font-weight:800;font-size:calc(19px * var(--esc));font-variant-numeric:tabular-nums;padding:4px 0;touch-action:manipulation}
+.med-vacs>button:active{background:var(--pri);color:var(--pri-t)}
+.med-vacs>.med-otro-b{grid-column:span 2;background:var(--sup);border-color:var(--pri);font-size:calc(16px * var(--esc))}
+.med-otro{grid-column:span 2;display:flex;gap:6px;min-width:0}.med-otro input{flex:1;min-width:0;width:100%;min-height:54px;border-radius:12px;border:2px solid var(--pri);background:var(--sup);color:var(--texto);font:inherit;font-weight:800;font-size:calc(19px * var(--esc));text-align:center;padding:0 6px}
+.med-otro .btn{min-height:54px;padding:0 10px;margin:0}
+.med-vf{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:6px 2px 2px;font-size:calc(15px * var(--esc))}.med-vf b{font-variant-numeric:tabular-nums}
+.med-fin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px;margin-top:8px}.med-fin .btn{margin:0;min-height:50px;padding:6px 8px;font-size:calc(15px * var(--esc));line-height:1.15}
+.med{scroll-margin-top:112px}.med.mid .med-num{font-size:calc(32px * var(--esc));margin:6px 0 0}.med.mid .med-sub{margin-bottom:4px}.med.mid .med-barra{height:12px;margin:4px 0 0}
+.med-llego-caja .btn{margin-top:4px}
 .med-llego-caja{display:flex;flex-direction:column;gap:4px;text-align:center;align-items:center;background:var(--bien-f);color:var(--texto);border:3px solid var(--verde);border-radius:var(--r);padding:12px;margin:6px 0 10px}
 .med-llego-caja b{font-size:calc(22px * var(--esc));color:var(--bien);display:flex;align-items:center;gap:6px}
 .f-raplargo{margin-top:8px}

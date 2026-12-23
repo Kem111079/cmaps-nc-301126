@@ -1,5 +1,12 @@
 # Cambios
 
+## V231226B · 23-dic-2026 · Despoblación: anotar los vacíos mientras se camina
+- **Medir la muestra con GPS** ahora trae los botones para anotar cada vacío al encontrarlo, medido con cinta: **1.20, 1.40, 1.60 … hasta 3.80 m** (de 20 en 20 cm) y **«Otro valor…»** para escribir uno distinto. Ya no hay que caminar el surco dos veces.
+- La pantalla muestra solo el total («4 · suma 6.40 m») y cuánto va («10.3 % en 62 m»), sin la lista de cada vacío. **«Deshacer»** quita un toque equivocado.
+- **Al llegar** al largo de la muestra (o al tocar **«El surco terminó aquí»**), la muestra **se guarda sola**: suma de vacíos ÷ metros caminados. Si no anotó ninguno, se ofrece «No hubo vacíos: guardar 0 m» o escribir el total como antes.
+- **Cada vacío queda con su punto GPS** y los metros desde el inicio de la muestra (para el mapa de despoblación que viene en una próxima entrega). Pesa muy poco y sube con la evaluación.
+- Solo se anotan vacíos de 1 m o más, y no pueden sumar más que el largo de la muestra.
+- **En equipo**: para que los puntos de cada vacío lleguen al responsable hay que correr una vez en Supabase el script `docs/supabase_v17_calidad_vacios.sql` (después del v16). Sin él todo funciona igual y llega el total de cada muestra, pero no el punto de cada vacío.
 ## V231226A · 23-dic-2026 · Excel de todos los lotes con TCH estimado y optimista
 - **Resumen › Análisis › «Excel de todos los lotes · TCH optimista y estimado»**: un libro con los dos escenarios lado a lado, sin importar el escenario elegido en pantalla.
 - Hoja **Lotes**: todos los lotes, uno por fila (ordenados por zona, finca y lote), con código, código de finca, finca, zona, tenencia, clasificación, variedad, riego, corte, edad, último corte, área, TCH 25/26, **TCH estimado y toneladas estimadas**, **TCH optimista y toneladas optimistas**, la diferencia en toneladas, la cosecha programada, si ya se cosechó y si entra en el aforo del Resumen. Al final, la fila de totales.
