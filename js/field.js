@@ -1690,6 +1690,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Excel de todos los lotes', 'En Resumen › Análisis: «Excel de todos los lotes · TCH optimista y estimado». Trae cada lote en una fila con sus datos generales y los dos escenarios lado a lado (TCH y toneladas), más los totales por zona y por finca.'],
   ['Medir un área caminando con GPS', 'En Mapa › Capas y herramientas: «Medir área caminando (GPS)». Camine el borde (puede pausar y marcar esquinas), toque «Cerrar y calcular» y elija qué área es: pendiente de corte, de siembra, de resiembra, quemada, encharcada u otra. Sale en hectáreas, manzanas y % del lote; se guarda en la Bitácora, se ve en el mapa con su color y se comparte por WhatsApp. Funciona sin señal de internet.'],
   ['Sin el aviso de TCH a validar', 'El TCH del aforo cargado es el correcto: ya no sale «a validar (posible dato provisional)» ni «Dato a validar». La oferta «¿Va sin señal? Guarde el mapa…» de la tarjeta del lote solo la ven quienes usan Control de calidad.'],
   ['Calidad: muestras que llegan tarde y tomar la evaluación', 'Si al responsable le llegan muestras del equipo después de guardar, la lista de Calidad lo avisa: «Revisar y agregar» abre la corrección con ellas marcadas. Si el responsable no se conecta hace 2 horas (perdió el teléfono), otro del equipo puede tocar «Tomar la evaluación» y seguir como responsable.'],
@@ -1792,6 +1793,8 @@ function analisisHtml() {
     <h3 class="h-ley">${esc(ANA_DIMS.find(d => d[0] === anaDim)[1])} <span><i></i>26/27 <s></s>25/26</span></h3>
     <div class="rank" id="anaFilas">${filas.map(fila).join('')}</div>
     <button type="button" class="btn sec ancho" onclick="excelAnalisis()">${ico('download')} Excel del análisis completo (6 hojas)</button>
+    <button type="button" class="btn pri ancho" id="xlTodos" onclick="excelTodosLotes()">${ico('download')} Excel de todos los lotes · TCH optimista y estimado</button>
+    <p class="pie">${nf0.format(Object.keys(LOTES).length)} lotes, uno por fila, con los dos escenarios lado a lado.</p>
   </section>`;
 }
 function enlazarAnalisis() {
@@ -1833,6 +1836,46 @@ function excelAnalisis() {
   });
   descargarBlob(`analisis_aforo_${escNom()}_${fechaLocalTxt(new Date())}.xlsx`, crearXlsx(hojas));
   toast('Excel del análisis generado.', {tipo: 'bien'});
+}
+/* Libro de todos los lotes con los dos escenarios lado a lado (no depende del escenario elegido en pantalla).
+   Hoja 1: un lote por fila. Hojas 2 y 3: totales por zona y por finca con el mismo criterio del Resumen
+   (lotes de molienda con aforo; la Caña Intercambio va aparte). */
+const tonEsc = (l, opt) => { const t = opt ? l.tonOptN : l.tonEstN, h = opt ? l.tchOptN : l.tchEstN; return t > 0 ? t : h > 0 && l.areaAforo > 0 ? h * l.areaAforo : null; };
+function totalesEsc(ls) {
+  const area = ls.reduce((s, l) => s + (l.areaAforo || 0), 0), est = ls.reduce((s, l) => s + (tonEsc(l, false) || 0), 0), opt = ls.reduce((s, l) => s + (tonEsc(l, true) || 0), 0);
+  return [ls.length, area, est, area ? est / area : null, opt, area ? opt / area : null, opt - est];
+}
+function libroLotes() {
+  const ord = (a, b) => (!a.zona && !a.inter) - (!b.zona && !b.inter) || !!a.inter - !!b.inter || String(a.zona).localeCompare(String(b.zona), 'es', {numeric: true}) || String(a.hac).localeCompare(String(b.hac), 'es') || a.cod.localeCompare(b.cod, 'es', {numeric: true});
+  const ls = Object.values(LOTES).sort(ord), enAforo = new Set([...lotesAforo(), ...lotesAforo(true)].map(l => l.cod));
+  const hoy = new Date(), sub = subXlsx(`${nf0.format(ls.length)} lotes · aforo zafra 26/27 · escenarios estimado y optimista · el total de CASUR del Resumen está en «Totales por zona»`);
+  const lotes = {nombre: 'Lotes', titulo: 'Lotes y aforo zafra 26/27 · TCH estimado y optimista', sub,
+    cols: [{t: 'Lote', w: 9}, {t: 'Cód. finca', w: 9}, {t: 'Finca', w: 28}, {t: 'Zona', w: 14}, {t: 'Tenencia', w: 13}, {t: 'Clasificación', w: 14}, {t: 'Variedad', w: 13}, {t: 'Riego', w: 12}, {t: 'Corte', w: 7},
+      {t: 'Edad (meses)', w: 9, f: 'd1'}, {t: 'Último corte', w: 11, f: 'fecha'}, {t: 'Área (ha)', w: 10, f: 'd2'}, {t: 'TCH 25/26', w: 9, f: 'd1'},
+      {t: 'TCH estimado 26/27', w: 11, f: 'd1'}, {t: 'Toneladas estimadas', w: 12, f: 'int'}, {t: 'TCH optimista 26/27', w: 11, f: 'd1'}, {t: 'Toneladas optimistas', w: 12, f: 'int'}, {t: 'Diferencia (t) optimista − estimado', w: 13, f: 'int'},
+      {t: 'Cosecha programada', w: 12, f: 'fecha'}, {t: 'Estado', w: 12}, {t: 'En el aforo del Resumen', w: 10}],
+    filas: ls.map(l => { const te = tonEsc(l, false), to = tonEsc(l, true), ed = edadMeses(l);
+      return [l.cod, /^\d+$/.test(l.codFinca) ? Number(l.codFinca) : l.codFinca, l.hac, l.inter ? 'Caña Intercambio' : l.zona, rotulo(l.tenencia), rotulo(l.clas), rotulo(l.variedad), rotulo(l.riego), ncCorto(l),
+        ed !== null ? Math.round(ed * 10) / 10 : null, parseISO(l.fCorte) || '', l.area || 0, l.tchPrev > 0 ? l.tchPrev : null,
+        l.tchEstN > 0 ? l.tchEstN : null, te !== null ? Math.round(te * 10) / 10 : null, l.tchOptN > 0 ? l.tchOptN : null, to !== null ? Math.round(to * 10) / 10 : null, te !== null && to !== null ? Math.round((to - te) * 10) / 10 : null,
+        parseISO(l.fProg) || '', l.cosechado ? 'Cosechado' : 'Pendiente', enAforo.has(l.cod) ? 'Sí' : 'No']; }),
+    total: ['Total', '', `${nf0.format(ls.length)} lotes`, '', '', '', '', '', '', '', '', 'sum', '', {f: 'IFERROR(O{r}/SUMIFS(L5:L{fin},N5:N{fin},">0"),"")'}, 'sum', {f: 'IFERROR(Q{r}/SUMIFS(L5:L{fin},P5:P{fin},">0"),"")'}, 'sum', 'sum', '', '', '']};
+  const colsT = pri => [...pri, {t: 'Lotes', w: 8, f: 'int'}, {t: 'Área (ha)', w: 11, f: 'd1'}, {t: 'Toneladas estimadas', w: 13, f: 'int'}, {t: 'TCH estimado', w: 10, f: 'd1'}, {t: 'Toneladas optimistas', w: 13, f: 'int'}, {t: 'TCH optimista', w: 10, f: 'd1'}, {t: 'Diferencia (t)', w: 12, f: 'int'}];
+  const subT = 'mismo criterio del Resumen: lotes de molienda con aforo · TCH = toneladas / ha · Caña Intercambio aparte';
+  const casur = lotesAforo(), inter = lotesAforo(true), grupos = (arr, k) => { const g = new Map(); arr.forEach(l => { const c = k(l); (g.get(c) || g.set(c, []).get(c)).push(l); }); return g; };
+  const zonas = [...grupos(casur, l => l.zona || 'Sin zona')].sort((a, b) => a[0].localeCompare(b[0], 'es', {numeric: true}));
+  const porZona = {nombre: 'Totales por zona', titulo: 'Aforo 26/27 por zona · estimado y optimista', sub: subXlsx(subT), cols: colsT([{t: 'Zona', w: 22}]),
+    filas: [...zonas.map(([z, arr]) => [z, ...totalesEsc(arr)]), {tot: true, v: ['Total CASUR', ...totalesEsc(casur)]}].concat(inter.length ? [['Caña Intercambio', ...totalesEsc(inter)], {tot: true, v: ['Total con intercambio', ...totalesEsc(casur.concat(inter))]}] : [])};
+  const fincas = [...grupos(casur.concat(inter), l => (l.inter ? 'Caña Intercambio' : l.zona || 'Sin zona') + '\u0000' + l.hac)].sort((a, b) => a[0].localeCompare(b[0], 'es', {numeric: true}));
+  const porFinca = {nombre: 'Totales por finca', titulo: 'Aforo 26/27 por finca · estimado y optimista', sub: subXlsx(subT), cols: colsT([{t: 'Zona', w: 16}, {t: 'Finca', w: 30}]),
+    filas: fincas.map(([k, arr]) => [...k.split('\u0000'), ...totalesEsc(arr)]),
+    total: ['Total', '', 'sum', 'sum', 'sum', {f: 'IFERROR(E{r}/D{r},"")'}, 'sum', {f: 'IFERROR(G{r}/D{r},"")'}, 'sum']};
+  return {nombre: `lotes_aforo_2627_${fechaLocalTxt(hoy)}.xlsx`, hojas: [lotes, porZona, porFinca], n: ls.length};
+}
+function excelTodosLotes() {
+  const b = libroLotes();
+  descargarBlob(b.nombre, crearXlsx(b.hojas));
+  toast(`Excel con los ${nf0.format(b.n)} lotes: TCH estimado y optimista.`, {tipo: 'bien'});
 }
 /* ── Resumen ejecutivo: cómo vamos frente a 25/26, avance de zafra, ranking y preguntas rápidas ── */
 const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

@@ -1,5 +1,9 @@
 # Cambios
 
+## V231226A · 23-dic-2026 · Excel de todos los lotes con TCH estimado y optimista
+- **Resumen › Análisis › «Excel de todos los lotes · TCH optimista y estimado»**: un libro con los dos escenarios lado a lado, sin importar el escenario elegido en pantalla.
+- Hoja **Lotes**: todos los lotes, uno por fila (ordenados por zona, finca y lote), con código, código de finca, finca, zona, tenencia, clasificación, variedad, riego, corte, edad, último corte, área, TCH 25/26, **TCH estimado y toneladas estimadas**, **TCH optimista y toneladas optimistas**, la diferencia en toneladas, la cosecha programada, si ya se cosechó y si entra en el aforo del Resumen. Al final, la fila de totales.
+- Hojas **Totales por zona** y **Totales por finca**: lotes, área, toneladas y TCH de cada escenario con el mismo criterio del Resumen (lotes de molienda con aforo); la Caña Intercambio va aparte.
 ## V201226B · 20-dic-2026 · Medir un área caminando con GPS
 - **Mapa › Capas y herramientas › «Medir área caminando (GPS)»**, para todos los usuarios. Se camina el borde del área: el primer punto con buena señal es el inicio (punto verde) y cada 3 m se suma un punto (solo lecturas de ±15 m o mejor; los saltos del GPS se ignoran). La barra de abajo muestra el lote, las hectáreas hasta ahora, lo caminado y la precisión, con **Pausar**, **Marcar esquina** y **Cerrar y calcular**. Si se cierra lejos del inicio (más de 30 m) se pregunta antes de unir con una recta.
 - El recorrido se guarda en el teléfono a cada punto: funciona sin internet y, si la app se cierra, se ofrece seguir (queda en pausa) durante 24 horas.
