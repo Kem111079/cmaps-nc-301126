@@ -570,11 +570,12 @@ function fSecHtml(sec, b, P) {
   if (sec.prods) return fProdsHtml(sec, b);
   if (sec.tipo === 'campos') return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3>${sec.todo ? `<button type="button" class="btn ter f-todo" data-todo="${sec.k}">${ico('check')} Todo «${esc(sec.todo)}»</button>` : ''}</div>${nota}
     ${sec.todo ? `<div class="f-chks">${sec.campos.map(c => fChkHtml(c, b.cab[c.k])).join('')}</div>` : fCamposGrid(sec.campos, sec.cls, (c, sola) => fCampoHtml(c, b.cab[c.k], 'c', b, P, false, sola))}</div>`;
+  if (sec.medir && typeof plFijar === 'function') plFijar(b); // el plan de muestreo al día con el área y el largo de «Datos»
   const rows = b.est[sec.k] || (b.est[sec.k] = []), base = calBase(sec, b), con = rows.filter(filaCon).length, sug = calSug(sec, b, base), max = base ? base.length : sec.max || 40, uno = sec.uno.toLowerCase(), bloq = calBloq(b);
   if (base && !base.length) return `<div class="q-sec"><div class="q-sec-t"><h3>${esc(sec.t)}</h3></div><p class="vacio">La evaluación no tiene ${calVarios(sec.uno)} con datos.</p></div>`;
   const tit = sec.medir ? `Muestras de ${nf.format(despLargo(null, b.cab))} m` : sec.t;
   const equipo = sec.modo === 'rapido' && typeof qcTarjetaHtml === 'function' ? qcTarjetaHtml(b, sec) + qcTardeNotaHtml(b) : ''; // en equipo, o lo que llegó tarde (corrección)
-  const cab = `<div class="q-sec-t"><h3>${esc(tit)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}${equipo}`;
+  const cab = `<div class="q-sec-t"><h3>${esc(tit)}</h3><span class="q-cuenta"><b data-con="${sec.k}">${con}</b> de ${sug}</span></div>${nota}${sec.medir && typeof plHtml === 'function' ? plHtml(b) : ''}${equipo}`;
   if (sec.modo === 'rapido') { const m = sec.medir && typeof medDe === 'function' ? medDe(b, sec.k) : null, llego = !!m && m.est === 'llego';
     // La muestra que se corrige se busca por su identificador (en equipo llegan muestras de otros y los números cambian).
     const c = sec.grupos[0].campos[0], no = rows.length >= max || (bloq && !llego), ei = m ? -1 : calRapIdx(b, sec.k), er = ei >= 0 ? rows[ei] : null, ed = er && !calRem(b, er) ? ei : -1;
@@ -744,6 +745,7 @@ async function iniciarEvalCal(cod, tipo, sub = '', pre = null) {
   if (b.fmt === 'herbicida') b.herbViejo = false; // formato nuevo (la migración solo marca borradores sin esta clave)
   if (b.fmt) calPrellenar(b);
   if (pre) Object.assign(b.cab, pre);
+  if (b.fmt === 'despob' && typeof plFijar === 'function') { b.cab.plan = '1'; plFijar(b); } // plan de muestreo con tope estadístico (calplan.js)
   calNuevoBor(b);
 }
 /* Valores de partida de una ficha y datos que ya trae el lote (fecha del último corte, área). */
@@ -1441,11 +1443,12 @@ function calRapAdd(sk, valor) {
   // Una muestra medida con GPS que empezó dentro del lote se agrega aunque su final quede en la orilla (queda en el medio del tramo).
   const m = sec.medir && typeof medDe === 'function' && medDe(b, sk), med = m && m.est === 'llego' ? m : null;
   if (calBloq(b) && !med) { toast('Las muestras se agregan dentro del lote, con su ubicación. Lo anotado queda guardado sin agregar.', {tipo: 'mal'}); return false; }
-  const err = calRapErr(b, v, med ? med.largo : undefined); if (err) { toast(err, {tipo: v === null ? '' : 'mal'}); if (inp) inp.focus(); return false; }
+  const err = calRapErr(b, v, med ? med.largo : sec.medir && typeof plLargoAqui === 'function' ? plLargoAqui(b) : undefined); if (err) { toast(err, {tipo: v === null ? '' : 'mal'}); if (inp) inp.focus(); return false; }
   if (rows.length >= (sec.max || 40)) { toast(`Ya tiene ${sec.max || 40} ${calVarios(sec.uno)}.`); return false; }
   const f = calFix(), fila = {v: {[c.k]: String(v)}, t: Date.now(), sid: calSid()};
   if (b.comp) Object.assign(fila, {de: b.comp.letra, o: b.comp.o = (b.comp.o || 0) + 1}); // en equipo: «B3» (letra del teléfono y su número)
   if (med) Object.assign(fila, medFila(b, med)); else if (f) Object.assign(fila, f, {ge: calGeoDe(b).est});
+  if (!med && sec.medir && typeof plLargoAqui === 'function') { const lg = plLargoAqui(b); if (lg !== despLargo(null, b.cab)) fila.largo = lg; } // con cinta en un tablón de surcos cortos: su largo
   rows.push(fila);
   if (med) medTerminar(b);
   if (b.rapPend) delete b.rapPend[sk];
@@ -1542,6 +1545,7 @@ function enlazarCal(el) {
       xs.splice(i, 1); b.cab.prods = xs; calGuardarBor(); pintarFormCal(); pintarPasosCal();
       if (con) toast(`${(p.n || '').trim() || 'Producto'} quitado.`, {accion: 'Deshacer', alAccion: calDeshacerOp(b.id, y => { const ps = (Array.isArray(y.cab.prods) ? y.cab.prods : []).slice(); ps.splice(Math.min(i, ps.length), 0, quitado); y.cab.prods = ps; })}); return; }
     if (t.closest('[data-medacc]') && typeof medClic === 'function') return medClic(t.closest('[data-medacc]'));
+    if (t.closest('[data-plan]') && typeof plClic === 'function') return plClic(t.closest('[data-plan]'));
     if (t.dataset.rapadd) return calRapAdd(t.dataset.rapadd);
     if (t.dataset.qc && typeof qcClic === 'function') return qcClic(t); // trabajar en equipo (calcomp.js)
     if (t.dataset.rapsel !== undefined) { const sk = t.dataset.sec, rows = b.est[sk] || [], i = t.dataset.sid ? rows.findIndex(r => r && r.sid === t.dataset.sid) : Number(t.dataset.rapsel), r = rows[i]; if (!r) return;

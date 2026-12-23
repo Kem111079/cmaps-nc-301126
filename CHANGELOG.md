@@ -1,5 +1,12 @@
 # Cambios
 
+## V231226C · 23-dic-2026 · Despoblación: plan de muestreo con tope estadístico
+- **Cuántas muestras**: en lotes chicos siguen siendo 4 de 100 m por hectárea. En lotes grandes el número ya no crece con el área: llega a un **tope estadístico de unas 30** (95 % de confianza, margen de ± 2.5 puntos, suponiendo una variación de 7 puntos entre muestras). Ejemplos: 5 ha → 20; 10 ha → 29; 20 ha o más → 30 (antes 80 a 100).
+- **Reparto por tablón**: las muestras se reparten según el área de cada tablón; todo tablón de media hectárea o más lleva al menos una.
+- **Puntos en el mapa**: en «Muestras» hay una tarjeta **Plan de muestreo** con el avance (muestras y metros), el **punto sin medir más cercano** (con el GPS activo) y **«Ver los puntos en el mapa»**: puntos numerados, en verde los ya medidos. El mismo lote da siempre los mismos puntos, en todos los teléfonos del equipo. El punto es una guía: la muestra empieza en el surco más cercano.
+- **Surcos cortos**: si en un tablón no caben los 100 m, sus muestras son más cortas (de 30 a 90 m) y son más, para evaluar al menos los mismos metros. «Medir la muestra con GPS» avisa al llegar a ese largo. El resultado se calcula igual: suma de vacíos ÷ suma de metros.
+- Las evaluaciones hechas antes de esta versión **no cambian**: siguen con 4 por hectárea. El informe indica el método usado.
+- No requiere ningún script en Supabase.
 ## V231226B · 23-dic-2026 · Despoblación: anotar los vacíos mientras se camina
 - **Medir la muestra con GPS** ahora trae los botones para anotar cada vacío al encontrarlo, medido con cinta: **1.20, 1.40, 1.60 … hasta 3.80 m** (de 20 en 20 cm) y **«Otro valor…»** para escribir uno distinto. Ya no hay que caminar el surco dos veces.
 - La pantalla muestra solo el total («4 · suma 6.40 m») y cuánto va («10.3 % en 62 m»), sin la lista de cada vacío. **«Deshacer»** quita un toque equivocado.

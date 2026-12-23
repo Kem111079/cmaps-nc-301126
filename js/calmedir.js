@@ -24,6 +24,8 @@ const medVacN = m => { const n = medVacs(m).length; return n ? `${n} · suma ${m
 const medVacVa = m => { const d = MED.dS === null ? 0 : MED.dS, n = medVacs(m).length; return n && d >= 5 ? `${nf.format(Math.round(medVacSum(m) / d * 1000) / 10)} % en ${medM(d)} m` : ''; };
 const medVacUlt = m => { const v = medVacs(m); return v.length ? `Deshacer (${v[v.length - 1][0].toFixed(2)} m)` : 'Deshacer'; };
 
+/* Largo de la muestra que se va a medir: el del tablón donde está (surcos cortos, calplan.js) o el de «Datos». */
+const medLargoAqui = b => typeof plLargoAqui === 'function' ? plLargoAqui(b) : despLargo(null, b.cab);
 const medDe = (b, sk) => b && b.medir && b.medir.sk === sk ? b.medir : null;
 const medActivo = () => typeof calB !== 'undefined' && !!calB && !!calB.medir && typeof calVista !== 'undefined' && calVista === 'form' && document.body.dataset.tab === 'calidad';
 const medDist = (a, p) => haversineM(a.lng, a.lat, p.lng, p.lat);
@@ -72,7 +74,7 @@ function medAbrir(sk) {
   if ((b.est[sk] || []).length >= (sec.max || 40)) { toast(`Ya tiene ${sec.max || 40} ${calVarios(sec.uno)}.`); return; }
   medAudio(); delete b.eRap;
   const pend0 = (b.rapPend || {})[sk]; if (b.rapPend) delete b.rapPend[sk]; // lo anotado con cinta no se mezcla con la muestra medida
-  b.medir = {sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()}; if (pend0) b.medir.pend0 = pend0;
+  b.medir = {sk, largo: medLargoAqui(b), est: 'fijando', t0: Date.now()}; if (pend0) b.medir.pend0 = pend0;
   MED.lect = []; MED.dS = null; MED.okN = 0;
   if (typeof GPS !== 'undefined' && GPS.watch === null && typeof iniciarGps === 'function') iniciarGps(false);
   calGuardarBor(); pintarFormCal(); medEncender(); medLeer();
@@ -180,7 +182,7 @@ async function medClic(t) {
   if (q === 'reset') {
     if (m.est !== 'fijando' && !await preguntar('¿Empezar de nuevo?', `Se borra${medVacs(m).length ? 'n los vacíos anotados y' : ''} el inicio marcado. Párese otra vez al inicio del surco.`, 'Empezar de nuevo', 'Cancelar')) return;
     if (calB !== b || b.medir !== m) return;
-    b.medir = Object.assign({sk: m.sk, largo: despLargo(null, b.cab), est: 'fijando', t0: Date.now()}, m.pend0 ? {pend0: m.pend0} : {}); MED.lect = []; MED.dS = null; MED.okN = 0; MED.otro = false; MED.otroTxt = '';
+    b.medir = Object.assign({sk: m.sk, largo: medLargoAqui(b), est: 'fijando', t0: Date.now()}, m.pend0 ? {pend0: m.pend0} : {}); MED.lect = []; MED.dS = null; MED.okN = 0; MED.otro = false; MED.otroTxt = '';
     calGuardarBor(); pintarFormCal(); return;
   }
   if (q === 'cancelar') {
@@ -257,7 +259,7 @@ const medLlegoHtml = (b, sec, m) => `<div class="med-llego-caja" role="status"><
   <button type="button" class="btn sec" data-medacc="cero">No hubo vacíos: guardar 0 m</button>
   <button type="button" class="enlace" data-medacc="cancelar">No agregar esta medición</button></div>`;
 const medBotonHtml = (b, sec, n) => `<div class="med-ini"><button type="button" class="btn pri grande ancho" data-medacc="abrir" data-sec="${sec.k}">${ico('ruler')} Medir la ${esc(sec.uno.toLowerCase())} ${n} con GPS</button>
-  <p class="pie">Párese al inicio del surco (cabecera) y toque el botón: mientras camina anota cada vacío y la app le avisa al llegar a los ${medM(despLargo(null, b.cab))} m.</p><p class="med-o">o anote una ${esc(sec.uno.toLowerCase())} medida con cinta:</p></div>`;
+  <p class="pie">Párese al inicio del surco (cabecera) y toque el botón: mientras camina anota cada vacío y la app le avisa al llegar a los ${medM(medLargoAqui(b))} m${medLargoAqui(b) < despLargo(null, b.cab) ? ' (tablón de surcos cortos)' : ''}.</p><p class="med-o">o anote una ${esc(sec.uno.toLowerCase())} medida con cinta${medLargoAqui(b) < despLargo(null, b.cab) ? ` (aquí, de ${medM(medLargoAqui(b))} m)` : ''}:</p></div>`;
 /* Actualiza solo los números (cada lectura y cada segundo): el teclado y el foco no se tocan. */
 function medPintar() {
   const b = calB, m = b && b.medir, el = document.querySelector('#tabCalidad [data-medv]'); if (!m || !el || m.est === 'llego') return;

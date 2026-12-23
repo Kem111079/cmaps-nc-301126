@@ -229,7 +229,7 @@ const despVentana = n => /^1/.test(n || '') ? [17, 23] : /^2/.test(n || '') ? [1
 const despLargo = (r, c) => { const x = calNum(r && r.largo), y = calNum((c || {}).largo); return x > 0 ? x : y > 0 ? y : 100; };
 function calcDespob(e, P) {
   const c = e.cab || {}, rs = fFilas(e, 'mue').filter(r => fV(r, 'v') !== null), xs = rs.map(r => fV(r, 'v')), ls = rs.map(r => despLargo(r, c)), area = calNum(c.area);
-  const sug = area > 0 ? Math.min(100, Math.ceil(area * 4)) : null, dias = c.fCorte && e.fecha && parseISO(c.fCorte) && parseISO(e.fecha) ? Math.round((parseISO(e.fecha) - parseISO(c.fCorte)) / 864e5) : null;
+  const pl = typeof plResumen === 'function' ? plResumen(e) : null, sug = pl ? pl.n : area > 0 ? Math.min(100, Math.ceil(area * 4)) : null, dias = c.fCorte && e.fecha && parseISO(c.fCorte) && parseISO(e.fecha) ? Math.round((parseISO(e.fecha) - parseISO(c.fCorte)) / 864e5) : null;
   // El resultado es el % de despoblación del lote (suma de vacíos ÷ suma de los metros evaluados) frente al máximo, como en el instructivo.
   // Cada muestra cuenta con su largo: una medida con GPS que terminó antes (surco corto) pesa sus metros reales.
   const pct = xs.length ? fSum(xs) / fSum(ls) * 100 : null, sobre = P.despMax == null ? 0 : xs.filter((x, i) => x / ls[i] * 100 > P.despMax + 1e-9).length, v = despVentana(c.nEval), fuera = v && dias !== null && (dias < v[0] || dias > v[1]);
@@ -237,7 +237,7 @@ function calcDespob(e, P) {
   return [
     fInd('Despoblación del lote', pct, '%', null, P.despMax, null, {de: 'lote', clave: true, det: xs.length && P.despMax != null ? `${sobre} de ${xs.length} muestra${xs.length === 1 ? '' : 's'} sobre ${nf.format(P.despMax)} %` : ''}),
     fInfo('Espacios vacíos por muestra', fProm(xs), igual ? `m en ${nf.format(ls[0] || despLargo(null, c))} m` : 'm por muestra', {det: igual ? '' : `muestras de ${nf.format(Math.min(...ls))} a ${nf.format(Math.max(...ls))} m · ${nf.format(calRed(fSum(ls)))} m evaluados`}),
-    fInfo('Muestras tomadas', xs.length || null, sug ? `de ${sug} sugeridas` : '', {det: [sug ? (area * 4 > 100 ? '4 por hectárea, con tope de 100 (casillas del formato)' : '4 muestras de 100 m por hectárea') : '', gps ? `${gps} medida${gps === 1 ? '' : 's'} con GPS` : ''].filter(Boolean).join(' · ')}),
+    fInfo('Muestras tomadas', xs.length || null, sug ? `de ${sug} sugeridas` : '', {det: [pl ? `${pl.tope ? 'tope estadístico: 95 % de confianza, margen ± 2.5 puntos' : '4 muestras de 100 m por hectárea'}${pl.corto ? ' · surcos cortos: más muestras, más cortas' : ''} · ${nf.format(calRed(fSum(ls)))} de ${nf.format(pl.metros)} m` : sug ? (area * 4 > 100 ? '4 por hectárea, con tope de 100 (casillas del formato)' : '4 muestras de 100 m por hectárea') : '', gps ? `${gps} medida${gps === 1 ? '' : 's'} con GPS` : ''].filter(Boolean).join(' · ')}),
     fInfo('Días desde el último corte o la siembra', dias, 'días', {det: fuera ? `fuera de la ventana del instructivo (${v[0]} a ${v[1]} días)` : '', aviso: !!fuera})];
 }
 
@@ -325,13 +325,13 @@ const FICHAS = {
       {k: 'din', tipo: 'campos', t: 'Evaluación dinámica', c: 'Dinámica', cls: 'c2', campos: [cNum('haApl', 'Área aplicada (con GPS)', 'ha'), cNum('qqApl', 'Fertilizante aplicado', 'qq')]}],
     segs: [], calc: calcFert},
   despob: {cod: 'CS-CLA-for-014', t: 'Despoblación', ico: 'sparse', resp: 'Responsable de la finca', compartir: true, // varios fiscales a la vez (calcomp.js)
-    metodo: '4 muestras al azar de 100 m de surco por hectárea, empezando en la cabecera. En cada una se suman los metros de los espacios vacíos de 1 m o más.',
+    metodo: 'Muestras de 100 m de surco repartidas en el lote: 4 por hectárea, con un tope estadístico de unas 30 en lotes grandes (95 % de confianza, margen ± 2.5 puntos). En cada una se suman los metros de los espacios vacíos de 1 m o más.',
     secs: [
       {k: 'cab', tipo: 'campos', t: 'Datos de la evaluación', cls: 'c2', campos: [
         {k: 'nEval', t: 'Evaluación', tipo: 'opc', ops: ['1.ª · 20 días', '2.ª · 150–160 días'], ancho: true, ayuda: 'La primera, 20 días después del corte (± 3). La segunda, entre 150 y 160 días.'},
         {k: 'fCorte', t: 'Fecha del último corte o de la siembra', tipo: 'fecha', lote: l => fechaEdad(l) || null, ayuda: 'Se toma del lote (último corte o siembra); corríjala si no es la del campo.'}, cNum('area', 'Área', 'ha', {lote: l => l.areaAforo || l.areaShape}), Object.assign({}, cSuelo, {ancho: true}),
         cNum('largo', 'Largo de cada muestra', 'm', {def: '100', ops: ['100', '50'], ayuda: 'El instructivo pide 100 m. Con «Medir con GPS» la app le avisa dónde terminan.'})]},
-      {k: 'mue', tipo: 'est', modo: 'rapido', medir: true, t: 'Muestras de 100 m', c: 'Muestras', uno: 'Muestra', max: 100, n: e => { const a = calNum((e.cab || {}).area); return a > 0 ? Math.min(100, Math.ceil(a * 4)) : 4; },
+      {k: 'mue', tipo: 'est', modo: 'rapido', medir: true, t: 'Muestras de 100 m', c: 'Muestras', uno: 'Muestra', max: 100, n: e => typeof plSug === 'function' ? plSug(e) : 4,
         grupos: [{campos: [cNum('v', 'Metros vacíos en la muestra', 'm')]}]}],
     segs: [], calc: calcDespob}
 };
