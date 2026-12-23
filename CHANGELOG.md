@@ -1,5 +1,12 @@
 # Cambios
 
+## V231226D · 23-dic-2026 · Despoblación: mapa por zonas de color y margen del resultado
+- **Mapa de despoblación por zonas**: cada muestra medida con GPS se parte en **tramos de 20 m** con los vacíos anotados en cada uno; entre muestras se estima por cercanía. El lote queda pintado en cuatro niveles según el máximo permitido: **hasta 5 %, 5 a 10 %, 10 a 20 % y más de 20 %** (con el máximo en 10 %).
+- En la hoja de la evaluación: **hectáreas de cada nivel** y la **despoblación por tablón** (medida y estimada), del más al menos despoblado. «Ver en el mapa» muestra las zonas sobre el lote, con las muestras encima.
+- **Margen del resultado**: junto al % del lote sale su margen (±, 95 % de confianza), calculado con la variación real entre las muestras. Ejemplo: «7.4 % ± 2.4 puntos: el lote está entre 5 y 9.9 %». Es informativo: no cambia si el lote cumple. La tarjeta del plan lo muestra mientras se mide.
+- **Informe PDF**: el mapa pasa a ser el de zonas, con las hectáreas por nivel y el % por tablón. **Excel**: tablas «Zonas de despoblación» y «Despoblación por tablón». **KMZ**: los tramos de 20 m con el color de su nivel.
+- Si el total de una muestra se corrigió a mano, sus vacíos se ajustan a ese total. Las muestras anotadas con cinta (sin GPS) entran como un punto. Con menos de 3 muestras con ubicación no hay zonas.
+- **En equipo**: las zonas usan las muestras de todos. Para que lleguen los vacíos de cada ayudante hace falta el script `docs/supabase_v17_calidad_vacios.sql` (el de la entrega anterior). Esta versión no trae script nuevo.
 ## V231226C · 23-dic-2026 · Despoblación: plan de muestreo con tope estadístico
 - **Cuántas muestras**: en lotes chicos siguen siendo 4 de 100 m por hectárea. En lotes grandes el número ya no crece con el área: llega a un **tope estadístico de unas 30** (95 % de confianza, margen de ± 2.5 puntos, suponiendo una variación de 7 puntos entre muestras). Ejemplos: 5 ha → 20; 10 ha → 29; 20 ha o más → 30 (antes 80 a 100).
 - **Reparto por tablón**: las muestras se reparten según el área de cada tablón; todo tablón de media hectárea o más lleva al menos una.

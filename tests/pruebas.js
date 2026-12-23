@@ -920,6 +920,18 @@ async function suite(nav, disp, extra) {
       const q = P3.pts.find(x => x.L < 100), b2 = {fmt: 'despob', cod: '105', cab: {area: String(a3), largo: '100', plan: '1'}, est: {mue: [{v: {v: '2'}, lat: q.lat, lng: q.lng}]}};
       alPosicion({coords: {latitude: q.lat, longitude: q.lng, accuracy: 4, speed: 0, heading: null}, timestamp: Date.now()}); await __esp(40);
       const A = plAvance(b2, plDe(b2)); r.pLargo = plLargoAqui(b2) === q.L && A.hecho.has(P3.pts.indexOf(q)) && A.n === 1 && /Punto más cercano sin medir/.test(plCercaTxt(b2, plDe(b2), A)); r.pDet = `${P1.n}/${P3.n}x${P3.metros}/${q.L}`; }
+    // Mapa de despoblación por zonas y margen del resultado
+    { const a = LOTES['15901'].areaAforo || 28.7, P = plCalc('15901', a, 100), mk = (q, v, vac) => ({v: {v: String(v)}, lat: q.lat, lng: q.lng, largo: 100, med: {ini: {lat: q.lat - 0.00045, lng: q.lng, acc: 4}, fin: {lat: q.lat + 0.00045, lng: q.lng, acc: 4}, d: 100}, vac});
+      const rows = P.pts.slice(0, 8).map((q, i) => i < 4 ? mk(q, 2, [[2, 50]]) : mk(q, 14, [[3.5, 10], [3.5, 30], [3.5, 50], [3.5, 70]]));
+      const ev = {id: 'zz1', fmt: 'despob', cod: '15901', hac: 'x', fecha: '2026-12-23', cab: {area: String(a), largo: '100', plan: '1'}, est: {mue: rows}, seg: {}};
+      const tr = dpTramos(ev), Z = dpZonas(ev), mg = dpMargen(ev), R = fichaRes(ev), v0 = calMapaVars(ev)[0], c1 = dpTramos({cab: {largo: '100'}, est: {mue: [mk(P.pts[0], 4, [[2, 50]]), mk(P.pts[1], 5)]}});
+      r.zTramos = tr.length === 40 && tr.find(t => t.n === 1 && t.j === 2).vac === 2 && tr.filter(t => t.n === 1).reduce((s, t) => s + t.vac, 0) === 2 && Math.abs(tr.find(t => t.n === 5 && t.j === 0).val - 17.5) < 1e-9 && tr.find(t => t.n === 5 && t.j === 4).val === 0
+        && c1[2].vac === 4 && c1.slice(5).every(t => Math.abs(t.vac - 1) < 1e-9); // el total corregido a mano ajusta los vacíos; sin vacíos anotados se reparte parejo
+      r.zZonas = !!Z && Math.abs(Z.cl.reduce((s, x) => s + x.ha, 0) + Z.sinHa - a) < 0.01 && Z.cl[0].ha > 0 && Z.cl[2].ha > 0 && Z.tabs.length === P.est.length && Z.tabs.some(x => x.n > 0 && x.med !== null) && dpZonas(Object.assign({}, ev, {est: {mue: rows.slice(0, 2)}})) === null;
+      r.zMargen = !!mg && mg.n === 8 && Math.abs(mg.pct - 8) < 1e-9 && Math.abs(mg.m - 5.35) < 0.03 && R.ind.some(x => /Margen del resultado/.test(x.t) && x.val === Math.round(mg.m * 10) / 10 && x.kpi === null) && dpMargen({cab: {}, est: {mue: rows.slice(0, 2)}}) === null;
+      let kml = ''; try { kml = kmlEval(ev); } catch (x) { kml = 'err ' + x.message; } const im = Z ? dpImagen(Z) : null;
+      r.zSalidas = v0.cortes.join() === '5,10,20' && v0.fuentes.length === 40 && (kml.match(/#dz\d/g) || []).length === 40 && /Zonas de despoblación/.test(dpHtml(ev)) && /Por tablón/.test(dpHtml(ev)) && !!im && im.cv.width === Z.grid.gw && im.bounds[1][0] > im.bounds[0][0];
+      r.zDet = `${tr.length}/${mg ? mg.m.toFixed(2) : ''}/${Z ? Z.cl.map(x => x.ha.toFixed(1)).join(',') : ''}/${kml.slice(0, 40)}`; }
     calB = null; delete calBorMapa()[b.id]; calBorEscribir(); calVista = 'lista'; renderCalidad(); return r;
   }, pm1.ini);
   await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
@@ -929,6 +941,8 @@ async function suite(nav, disp, extra) {
   ok('Vacíos mientras se camina: al llegar la muestra se guarda sola (suma ÷ metros caminados), viaja al equipo con sus puntos y sin vacíos se guarda 0 m', pm2.vSola && pm2.vEquipo && pm2.vCeroB && pm2.vCero, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
   ok('Plan de muestreo: 4 por hectárea en lotes chicos y tope estadístico de 30 en los grandes; los puntos caen dentro del lote, repartidos por tablón y siempre los mismos', pm2.pN && pm2.pGrande && pm2.pBor, JSON.stringify(pm2));
+  ok('Mapa de despoblación: cada muestra con GPS se parte en tramos de 20 m con sus vacíos; las zonas suman el área del lote y salen en la hoja, el mapa y el KMZ', pm2.zTramos && pm2.zZonas && pm2.zSalidas, JSON.stringify(pm2));
+  ok('Despoblación: el margen del resultado (±, 95 %) sale de la variación real entre las muestras y es informativo', pm2.zMargen, JSON.stringify(pm2));
   ok('Plan de muestreo: en surcos cortos las muestras son más cortas y son más (mismos metros); las evaluaciones anteriores siguen con 4 por hectárea', pm2.pCorto && pm2.pLargo && pm2.pVieja, JSON.stringify(pm2));
   // Despoblación en equipo (v15): el servidor se simula. Responsable: código, muestras de otro, excluir, corregir y guardar; ayudante: datos solo para ver, entregar.
   await p.evaluate(AYU); await gpsCal(true); await espera(200);
@@ -1258,7 +1272,7 @@ async function suite(nav, disp, extra) {
     r.lin = v.filas.filter(f => f.lin).length === 3 && v.filas[3].lin === null && rgSeg2(0, 5, 0, 0, 10, 0) === 25 && rgSeg2(13, 4, 0, 0, 10, 0) === 25;
     const cv = rgMapaCanvas(e, v, 800, 600); r.canvas = cv.width === 800 && cv.radio >= 30;
     // Sobre la línea de la muestra 2 (20 %: no cumple) el mapa es rojo; el centro de la muestra 1 (2 %) es verde
-    const kml = kmlDoc('x', kmlEval(e)); r.kml = (kml.match(/<LineString>/g) || []).length === 3 && /<LineStyle><color>/.test(kml);
+    const kml = kmlDoc('x', kmlEval(e)); r.kml = (kml.match(/<\/Point><LineString>/g) || []).length === 3 && /<LineStyle><color>/.test(kml); // la línea de cada muestra (los tramos de 20 m van aparte, en su carpeta)
     return r; });
   ok('Muestra medida con GPS: es una línea en el mapa, la interpolación usa toda la línea y el KML la dibuja', pmL.lin && pmL.canvas && pmL.kml, JSON.stringify(pmL));
   const pb3 = await p.evaluate(async () => {
