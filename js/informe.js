@@ -136,7 +136,7 @@ function calSegsPorHacerDe(es) {
 function calInformeGeneral(es) {
   const filas = [], n = es.length, prom = calProm(es), res = calResDe(prom), cuenta = r => es.filter(e => e.res === r).length, porHacer = calSegsPorHacerDe(es);
   const fs = es.map(e => e.fecha).filter(Boolean).sort(), lotes = new Set(es.map(e => e.cod)).size, pct = {fmt: '0" %"'};
-  rpCabeza(filas, 'Control de calidad de labores agrícolas', `Informe ejecutivo · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${(t => t ? ' · ' + t.t : '')(calTipoDef(_calFuente ? _calFuente.labor : calFil.labor))}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`);
+  rpCabeza(filas, 'Control de calidad de labores agrícolas', `${(t => t ? `Informe de ${t.t.charAt(0).toLowerCase()}${t.t.slice(1)}` : 'Informe del período')(calTipoDef(_calFuente ? _calFuente.labor : calFil.labor))} · ${fs[0] === fs[fs.length - 1] ? fechaCorta(fs[0]) : `del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}`}${_calFuente && _calFuente.linea ? ' · tablero en línea' : ''}`);
   rpCifras(filas, [{t: 'EVALUACIONES', v: n, d: `en ${lotes} lote${lotes === 1 ? '' : 's'}`}, {t: 'CUMPLIMIENTO', v: prom === null ? '—' : Math.round(prom), fmt: '0" %"', d: res || 'sin calificar', col: rpCol(res)[0], bg: rpCol(res)[1], span: 2},
     {t: 'BUENAS', v: cuenta('Bueno'), d: '≥ 90 %', col: XC.bien, span: 2}, {t: 'REGULARES', v: cuenta('Regular'), d: '75–89 %', col: XC.medio, span: 2}, {t: 'MALAS', v: cuenta('Malo'), d: '< 75 %', col: XC.mal, span: 2}, {t: 'SEGUIMIENTOS', v: porHacer.filter(p => p.x.estado !== 'espera').length, d: 'ya tocan', span: 2}]);
   const grupo = (t, gs, rot) => { rpSeccion(filas, t);
@@ -218,6 +218,13 @@ function calInformeEval(e, fotos) {
           ss.map(s => { const c = fertConclusion(s.pct, P.salidaTol), malo = c && c !== 'Dentro de lo permitido'; return [{v: s.nom, s: {b: 1}}, {v: s.teo === null ? '' : calRed(s.teo), s: f2}, {v: calRed(s.real), s: f2}, {v: s.dif === null ? '' : calRed(s.dif), s: f2}, {v: s.pct === null ? '' : calRed(s.pct), s: Object.assign({b: 1, col: c ? malo ? XC.mal : XC.bien : XC.texto}, {fmt: '0.0'})}, {v: c, s: c ? rpChip(malo ? 'Malo' : 'Bueno') : {}}]; })
             .concat((() => { const teo = ss.every(s => s.teo !== null) ? fSum(ss.map(s => s.teo)) : null, real = fSum(ss.map(s => s.real)), dif = teo !== null ? real - teo : null, pc = teo ? dif / teo * 100 : null;
               return [[{v: 'Total', s: {b: 1}}, {v: teo === null ? '' : calRed(teo), s: Object.assign({b: 1}, f2)}, {v: calRed(real), s: Object.assign({b: 1}, f2)}, {v: dif === null ? '' : calRed(dif), s: Object.assign({b: 1}, f2)}, {v: pc === null ? '' : calRed(pc), s: {b: 1, fmt: '0.0'}}, {v: ''}]]; })())); } }
+    if (e.fmt === 'despob' && typeof dpZonas === 'function') { const Z = dpZonas(e), r1 = x => Math.round(x * 10) / 10, f1 = {fmt: '0.0'};
+      if (Z) { rpSeccion(filas, 'Zonas de despoblación', `estimadas entre las muestras${Z.tramos ? ` · tramos de ${DP_TRAMO} m con los vacíos anotados` : ''}`);
+        rpTabla(filas, [{t: 'Nivel', span: 5, h: 'l'}, {t: 'Hectáreas', span: 3}, {t: '% del lote', span: 3}], Z.cl.map((x, i) => [{v: dpClaseTxt(i, Z.cor), s: {b: 1}}, {v: r1(x.ha), s: f1}, {v: r1(x.pct), s: f1}])
+          .concat(Z.sinHa > 0.05 ? [[{v: 'sin estimar (lejos de las muestras)', s: {col: XC.gris}}, {v: r1(Z.sinHa), s: f1}, {v: r1(Z.sinHa / Z.area * 100), s: f1}]] : []));
+        if (Z.tabs.length > 1) { rpSeccion(filas, 'Despoblación por tablón', 'medido: vacíos ÷ metros de las muestras del tablón · estimado: promedio de su zona');
+          rpTabla(filas, [{t: 'Tablón', span: 3, h: 'l'}, {t: 'Área (ha)', span: 2}, {t: 'Muestras', span: 2}, {t: 'Medido (%)', span: 2}, {t: 'Estimado (%)', span: 2}],
+            Z.tabs.map(x => [{v: x.tab || '—', s: {b: 1}}, {v: r1(x.ha), s: f1}, {v: x.n}, {v: x.med === null ? '' : r1(x.med), s: f1}, {v: x.est === null ? '' : r1(x.est), s: {fmt: '0.0', b: 1, col: x.est > Z.cor[1] ? XC.mal : XC.texto}}])); } } }
     const cab = e.cab || {};
     F.secs.forEach(s => s.tipo === 'campos' ? rpCampos(filas, s, cab) : rpEstaciones(filas, s, (e.est || {})[s.k], P, '', cab, e.fmt, e));
     fichaSegs(e).forEach(x => { const h = x.hecho; if (!h) return; const t = `${x.s.t} · ${fechaCorta(h.fecha)}${h.evaluador ? ' · ' + h.evaluador : ''}`;

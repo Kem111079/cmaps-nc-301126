@@ -1099,6 +1099,13 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .mpl-info p{margin:0 0 10px}
 .mpl-pt{background:#002f5f;color:#fff;border:2px solid #fff;border-radius:50%;display:flex!important;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.45);font:800 12px/1 system-ui,sans-serif}
 .mpl-pt.hecho{background:#0b6b3a}.mpl-pt b{font-variant-numeric:tabular-nums}
+/* Zonas de despoblación: barra de niveles, leyenda con hectáreas y tabla por tablón */
+.dz-barra{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--linea);margin:6px 0 8px}.dz-barra i{display:block;height:100%}
+.dz-ley>div{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--linea);font-size:calc(14.5px * var(--esc))}.dz-ley>div:first-child{border-top:0}
+.dz-ley i{flex:none;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.18)}.dz-ley span{flex:1}.dz-ley b{font-variant-numeric:tabular-nums;white-space:nowrap}.dz-ley small{min-width:42px;text-align:right;color:var(--texto2);font-variant-numeric:tabular-nums}
+.dz-tabs>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--linea);font-size:calc(14.5px * var(--esc))}
+.dz-tabs span small{display:block;color:var(--texto2);font-size:calc(12.5px * var(--esc))}.dz-c{flex:none;min-width:64px;text-align:center;padding:4px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.est-bar .dz-chips{display:flex!important;flex-wrap:wrap;gap:2px 10px;margin-top:3px}.dz-chips span{white-space:nowrap}.dz-chips em{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}
 /* Vacíos que se anotan mientras se camina: 4 botones por fila, grandes para tocar sin mirar mucho */
 .med-vac{border-top:1px solid var(--linea);margin-top:10px;padding-top:8px}
 .med-vac h4{margin:0 0 8px;font-size:calc(16px * var(--esc));color:var(--pri)}.med-vac h4 i{font-style:normal;font-weight:600;color:var(--texto2);font-size:calc(13px * var(--esc));margin-left:4px}

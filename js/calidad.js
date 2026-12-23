@@ -1759,7 +1759,7 @@ function abrirFichaCal(e) {
     <div class="nota est-${calCls(R.res)} cal-res">${R.tot ? `<b>${R.res}: ${nf0.format(R.pct)} % de cumplimiento</b><span>${calResTxt(R, true)}</span>` : '<span>Sin calificar: ningún resultado tiene parámetro.</span>'}<small>${esc([e.hac, fechaCorta(e.fecha), e.evaluador].filter(Boolean).join(' · '))}</small></div>${calFueraHtml(e)}${calParSinHtml(e)}
     ${calAccionesHtml(e)}
     <h4>Resultados</h4>${fIndsHtml(R.ind) || '<p class="vacio">Sin resultados.</p>'}
-    ${e.fmt === 'fert' ? fertSalidasHtml(e) : ''}
+    ${e.fmt === 'fert' ? fertSalidasHtml(e) : ''}${e.fmt === 'despob' && typeof dpHtml === 'function' ? dpHtml(e) : ''}
     ${segs.length ? `<h4>Seguimientos</h4><div class="cos-lista">${segs.map(x => `<button type="button" class="cos-fila" ${e._nube ? 'disabled' : `data-segk="${x.s.k}"`}><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>${esc(x.s.t)}</b><small>${x.hecho ? `Anotado el ${esc(fechaCorta(x.hecho.fecha))}${x.hecho.fueraVentana ? ' · fuera de la ventana' : ''}${e._nube ? '' : ' · toque para corregir'}` : x.estado === 'espera' ? `Toca el ${esc(fechaCorta(x.toca))} · se anota desde el ${esc(fechaCorta(x.desde))}` : `Toca el ${esc(fechaCorta(x.toca))}${e._nube ? '' : ' · toque para anotarlo'}`}</small></span>${e._nube ? '' : ico('chevRight')}</button>`).join('')}</div>` : ''}
     <h4 class="cal-det-t">Detalle <small>también está en el informe PDF</small></h4>
     ${calDet('Datos de la evaluación', [F.resp, 'fiscal', 'zona'].join(', ').toLowerCase(), datos)}
