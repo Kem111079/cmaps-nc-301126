@@ -680,14 +680,14 @@ async function suite(nav, disp, extra) {
       r.hoja = !!$('calPdfUna') && !!$('calWaUna') && !$('calXlUna') && !$('calKmzUna') && /PDF por WhatsApp/.test($('calWaUna').textContent) && !!$('calCorregir');
       r.arriba = hb.innerHTML.indexOf('calPdfUna') < hb.innerHTML.indexOf('cal-det"') && hb.querySelectorAll('details.cal-det').length >= 2 && ![...hb.querySelectorAll('details.cal-det')].some(d => d.open) && /Datos de la evaluación/.test(hb.textContent);
       cerrarHoja(); mostrarTab('calidad'); calVista = 'lista'; calTabV = 'res'; pintarListaCal(); const t = $('tabCalidad');
-      r.lista = !!t.querySelector('#calPdf') && !!t.querySelector('#calWa') && !t.querySelector('#calBase') && !t.querySelector('#calXl') && !t.querySelector('#calKmz') && !t.querySelector('#calZip') && !t.querySelector('[data-calexp]');
+      r.lista = !t.querySelector('#calPdf') && !t.querySelector('#calWa') && !!t.querySelector('.q-solo-adm') && !t.querySelector('[data-vista="rep"]') && !t.querySelector('[data-rep]') && !t.querySelector('#calBase') && !t.querySelector('#calXl') && !t.querySelector('#calKmz') && !t.querySelector('#calZip') && !t.querySelector('[data-calexp]');
       r.resumen = !!t.querySelector('details.cal-det') && /Por responsable de la labor/.test(t.querySelector('details.cal-det').textContent) && !t.querySelector('details.cal-det').open;
       // WhatsApp del fiscal: solo el PDF
       const o = window.compartirArchivos; let fs = null; window.compartirArchivos = async x => { fs = x.map(f => f.nombre); return true; };
       try { await calEnviarWa(id); } finally { window.compartirArchivos = o; } r.wa = !!fs && fs.length === 1 && /\.pdf$/.test(fs[0]);
       localStorage.setItem(CALADM_KEY, '1'); abrirEvalCal(id); await new Promise(res => setTimeout(res, 300)); r.adm = !!$('calXlUna'); cerrarHoja(); localStorage.removeItem(CALADM_KEY); calTabV = 'eval'; pintarListaCal();
       return r; }, fs1.id);
-    ok('Fiscal: solo Informe PDF y Enviar PDF por WhatsApp (solo el PDF); Excel, KMZ y la base de datos solo el administrador', fz.hoja && fz.lista && fz.wa && fz.adm, JSON.stringify(fz));
+    ok('Fiscal: solo el PDF y el WhatsApp de cada evaluación; los informes del período, el reporte gerencial, Excel, KMZ y la base de datos solo el administrador', fz.hoja && fz.lista && fz.wa && fz.adm, JSON.stringify(fz));
     ok('Hoja de la evaluación y Resumen: resultado y botones arriba, el detalle agrupado y plegado', fz.arriba && fz.resumen, JSON.stringify(fz)); }
   // Protección de lo anotado: varias evaluaciones en curso (una por lote), copia de seguridad, muestras sin agregar,
   // papelera de 30 días con Deshacer, y corrección fuera del lote (los valores sí; las coordenadas no) con registro.
@@ -977,6 +977,45 @@ async function suite(nav, disp, extra) {
   });
   ok('Evaluaciones agrupadas: por labor (zona y finca), por zona, por finca o por fecha; los grupos se abren con un toque y con pocas evaluaciones se ven todas', pag.labor && pag.abre && pag.cierra && pag.zona && pag.finca && pag.fecha && pag.pocas && pag.ancho, JSON.stringify(pag));
   ok('Evaluaciones: filtros de zona, finca y resultado, buscador, y el cumplimiento de cada grupo ponderado por el área del lote; el tablero en línea agrupa igual', pag.pond && pag.filZona && pag.filRes && pag.busca && pag.tablero, JSON.stringify(pag));
+  // Reporte gerencial: solo el Administrador de Calidad; indicador global ponderado por área, cobertura, zonas, fincas y zona × labor
+  const prg = await p.evaluate(async () => {
+    const r = {}, prev = calTodas(), fil0 = Object.assign({}, calFil), tab0 = calTabV, adm0 = localStorage.getItem(CALADM_KEY), esp = ms => new Promise(x => setTimeout(x, ms));
+    const porZ = {}; Object.values(LOTES).forEach(l => { if (!l.zona || !l.hac || !(l.area > 1)) return; const z = porZ[l.zona] || (porZ[l.zona] = {}); (z[l.hac] || (z[l.hac] = [])).push(l); });
+    const fmts = ['despob', 'siembra', 'herbicida', 'riego'], es = []; let k = 0;
+    Object.keys(porZ).sort().slice(0, 3).forEach((z, zi) => Object.keys(porZ[z]).sort().slice(0, 2).forEach((h, hi) => porZ[z][h].slice(0, 2).forEach((l, li) => { const fmt = fmts[(zi + hi + li) % 4], pct = [95, 80, 60][(zi + li) % 3], d = fechaLocalTxt(new Date(Date.now() - (k + 1) * 864e5));
+      es.push({id: 'rg' + (k++), cod: l.cod, hac: l.hac, zona: l.zona, fecha: d, contratista: 'Frente 1', evaluador: 'Fiscal A', obs: '', fotos: [], creado: Date.now() - k, guardado: Date.now(), fmt, cab: {}, est: {}, seg: {}, par: calPar(fmt), parSin: true, ok: 1, tot: 1, pct, res: calResDe(pct)}); })));
+    try {
+      calGuardarTodas(es); Object.assign(calFil, {labor: '', dias: 90, zona: '', finca: '', res: 'Malo', agr: 'labor'}); calVista = 'lista';
+      // Fiscal: ni la pestaña, ni el reporte, ni los archivos
+      localStorage.removeItem(CALADM_KEY); const sinAdm = !calAdminOk(); calTabV = 'rep'; mostrarTab('calidad'); pintarListaCal(); await esp(40);
+      const tt = []; const t0 = window.toast; window.toast = (m, o) => { tt.push(String(m)); };
+      try { r.fiscal = sinAdm && calTabV !== 'rep' && !document.querySelector('[data-vista="rep"]') && !document.querySelector('.rep') && repHtml(es, {}) === '' && (await pdfRepGer(true)) === null && (await xlRepGer(true)) === null && tt.filter(m => /solo el Administrador de Calidad/.test(m)).length === 2; } finally { window.toast = t0; }
+      // Administrador de Calidad
+      localStorage.setItem(CALADM_KEY, '1'); calTabV = 'rep'; pintarListaCal(); await esp(40);
+      const D = repDatos(es, {}), G = D.G, areas = new Map(es.map(e => [codKey(e.cod), LOTES[codKey(e.cod)].area])), haEv = [...areas.values()].reduce((s, x) => s + x, 0), haTot = Object.values(LOTES).reduce((s, l) => s + (l.area > 0 ? l.area : 0), 0);
+      const pond = es.reduce((s, e) => s + e.pct * areas.get(codKey(e.cod)), 0) / es.reduce((s, e) => s + areas.get(codKey(e.cod)), 0);
+      r.global = Math.abs(G.pct - pond) < 1e-3 && G.n === es.length && G.lotes === areas.size && Math.abs(G.ha - haEv) < 1e-6 && Math.abs(G.cob - haEv / haTot * 100) < 1e-6 && G.lotesMal === new Set(es.filter(e => e.res === 'Malo').map(e => e.cod)).size;
+      const zs = [...new Set(es.map(e => e.zona))], fsn = [...new Set(es.map(e => e.hac))];
+      r.zonas = D.zonas.length === zs.length && D.zonas.reduce((s, z) => s + z.n, 0) === es.length && D.zonas.every((z, i) => !i || D.zonas[i - 1].pct <= z.pct) && D.zonas.every(z => z.cob > 0 && z.cob <= 100 && z.haTot > 0);
+      r.fincas = D.fincas.length === fsn.length && D.fincas.every((f, i) => !i || D.fincas[i - 1].pct <= f.pct) && D.fincas.every(f => zs.includes(f.zona)) && D.aten.length === D.fincas.filter(f => Math.round(f.pct) < 90).length && D.aten.every(f => f.labs.length >= 1);
+      r.matriz = D.matriz.length === zs.length && D.matriz.every(f => f.c.length === D.labores.length) && D.matriz.reduce((s, f) => s + f.c.reduce((a, c) => a + (c ? c.n : 0), 0), 0) === es.length;
+      const R = document.querySelector('.rep');
+      r.pantalla = !!R && !!document.querySelector('[data-vista="rep"].activo') && /Indicador global de calidad/.test(R.textContent) && R.querySelector('.rep-g b').textContent.replace(/\D/g, '') === String(Math.round(G.pct)) && R.querySelectorAll('.rep-mx tbody tr').length === zs.length
+        && R.querySelectorAll('.rep-mx thead th').length === D.labores.length + 2 && !!R.querySelector('[data-rep="pdf"]') && !!R.querySelector('[data-rep="xl"]') && R.querySelectorAll('details .rep-f').length === fsn.length && !document.getElementById('calFilZona')
+        && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
+      r.sinRes = repFuente().es.length === es.length; // el filtro de resultado del historial no recorta el reporte
+      const pdf = await pdfRepGer(true), txt = new TextDecoder('latin1').decode(pdf);
+      r.pdf = pdf && pdf.length > 3000 && /\(Reporte gerencial de calidad\)/.test(txt) && /Indicador por zona/.test(txt) && /Indicador por finca/.test(txt) && /Fincas que requieren atenci/.test(txt);
+      const x = await xlRepGer(true); r.xl = !!x && x.libro.size > 4000 && x.D.fincas.length === fsn.length;
+      calFil.labor = 'despob'; const D2 = repDatos(repFuente().es, repFuente().o); r.labor = repFuente().es.every(e => e.fmt === 'despob') && D2.labores.length === 1 && /^Reporte gerencial de despoblaci/.test(repTitulo(calTipoDef('despob'))); calFil.labor = '';
+      r.tablero = QT_TABS.includes('rep');
+    } catch (x) { r.err = String(x && x.stack || x); }
+    if (adm0) localStorage.setItem(CALADM_KEY, adm0); else localStorage.removeItem(CALADM_KEY);
+    calGuardarTodas(prev); Object.assign(calFil, fil0); calGuardarFil(); calTabV = tab0 === 'rep' ? 'eval' : tab0; pintarListaCal(); return r;
+  });
+  ok('Reporte gerencial: solo el Administrador de Calidad lo ve y lo genera; el fiscal no tiene la pestaña ni los archivos', prg.fiscal && prg.pantalla && prg.tablero, JSON.stringify(prg));
+  ok('Reporte gerencial: indicador global ponderado por área, cobertura, zonas y fincas de menor a mayor, zona × labor y fincas que requieren atención', prg.global && prg.zonas && prg.fincas && prg.matriz && prg.sinRes && prg.labor, JSON.stringify(prg));
+  ok('Reporte gerencial: sale en PDF y en Excel (Reporte, Zona x labor, Fincas y Evaluaciones)', prg.pdf && prg.xl, JSON.stringify(prg));
   ok('Mapa de despoblación: cada muestra con GPS se parte en tramos de 20 m con sus vacíos; las zonas suman el área del lote y salen en la hoja, el mapa y el KMZ', pm2.zTramos && pm2.zZonas && pm2.zSalidas, JSON.stringify(pm2));
   ok('Despoblación: el margen del resultado (±, 95 %) sale de la variación real entre las muestras y es informativo', pm2.zMargen, JSON.stringify(pm2));
   ok('Plan de muestreo: en surcos cortos las muestras son más cortas y son más (mismos metros); las evaluaciones anteriores siguen con 4 por hectárea', pm2.pCorto && pm2.pLargo && pm2.pVieja, JSON.stringify(pm2));
@@ -2278,7 +2317,7 @@ async function suite(nav, disp, extra) {
       localStorage.setItem(QT_UI, JSON.stringify({modo: 'linea', per: '30', tab: 'ind'})); _qtUi = null; r.migra = qtUi().tab === 'vivo'; qtUi().tab = 'ind'; qtUiGuardar(); _qtUi = null; r.migra = r.migra && qtUi().tab === 'ind';
       localStorage.removeItem(QT_UI); _qtUi = null; localStorage.setItem(CALADM_KEY, '1'); qtUi().modo = 'linea'; llam.length = 0; pintarListaCal(); await esp(600); await qtVivoBajar(true); await esp(150);
       const tv = $('tabCalidad'), cur = [...tv.querySelectorAll('.qt-cur')], k3 = [...tv.querySelectorAll('.qt-kpi')].find(k => /En curso ahora/i.test(k.textContent));
-      r.vivo = qtUi().tab === 'vivo' && tv.querySelectorAll('.qt-tabs button').length === 3 && !!tv.querySelector('.qt-envivo.on') && tv.querySelectorAll('.qt-kpi').length === 4 && !!k3 && k3.querySelector('b').textContent.trim() === '3'
+      r.vivo = qtUi().tab === 'vivo' && tv.querySelectorAll('.qt-tabs button').length === 4 && !!tv.querySelector('.qt-tabs [data-qttab="rep"]') && !!tv.querySelector('.qt-envivo.on') && tv.querySelectorAll('.qt-kpi').length === 4 && !!k3 && k3.querySelector('b').textContent.trim() === '3'
         && cur.length === 3 && /Lote 1301 · Siembra/.test(cur[0].textContent) && /6 de 10 estaciones/.test(cur[0].textContent) && /83 % parcial/.test(cur[0].textContent) && /hace 2 min/.test(cur[0].textContent) && !cur[0].classList.contains('pausa')
         && /Lote 905 · Germinación/.test(cur[1].textContent) && /en pausa/.test(cur[1].textContent) && /sin resultado/.test(cur[1].textContent) && cur[1].classList.contains('pausa');
       const rara = cur[2] || document.createElement('div'), prog = rara.querySelector('.qt-prog');

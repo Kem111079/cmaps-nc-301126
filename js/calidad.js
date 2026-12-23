@@ -430,27 +430,29 @@ function calAquiHtml() {
 /* Una evaluación en curso en las listas: continuar o descartar (a la papelera). */
 const calCursoHtml = b => `<div class="q-curso" data-borid="${esc(b.id)}">${ico('rotate')}<span><b>${esc(calBorTit(b))}</b><small>${esc(calBorSub(b))}${b.mod ? ' · ' + esc(calHaceTxt(b.mod)) : ''}</small></span><button type="button" class="btn pri" data-borir="${esc(b.id)}">Continuar</button><button type="button" class="enlace" data-bordesc="${esc(b.id)}">Descartar</button></div>`;
 const calHaceTxt = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} día${Math.round(m / 1440) === 1 ? '' : 's'}`; };
+/* Las evaluaciones del período y la labor elegidos, sin los filtros de zona, finca ni resultado (para el reporte gerencial y las listas de filtros). */
+function calFiltradasBase(todas) { const z = calFil.zona, f = calFil.finca, r = calFil.res; calFil.zona = calFil.finca = calFil.res = ''; try { return calFiltradas(todas); } finally { calFil.zona = z; calFil.finca = f; calFil.res = r; } }
 function pintarListaCal() {
   if (typeof qtEnLinea === 'function' && qtEnLinea()) return qtPinta(); // Administrador de Calidad: tablero en línea
   $('tabCalidad').classList.remove('qt-on');
   const bors = calBorLista(), todasA = calTodas(), todas = todasA.length, es = calFiltradas(todasA), n = es.length, pend = calPendientes(todasA), nPend = pend.length + bors.length, papel = calPapel().length;
   const prom = calProm(es), cuenta = r => es.filter(e => e.res === r).length, sinCal = es.filter(e => !e.res).length;
-  const adm = calAdminOk(); // las descargas en Excel, KMZ y la copia en ZIP son solo del administrador; el fiscal: PDF y WhatsApp
+  const adm = calAdminOk(); // los informes del período y el reporte gerencial son solo del administrador; el fiscal: el PDF y el WhatsApp de cada evaluación
   const aviso = todas && adm ? avisoExportarHtml(sinExportar('cal', todasA.map(e => e.guardado || e.creado)), ['evaluación', 'evaluaciones', true], '<button type="button" class="enlace" data-calexp="1">Exportar Excel y fotos</button>') : '';
-  if (!['pend', 'eval', 'res'].includes(calTabV)) calTabV = nPend || !todas ? 'pend' : 'eval';
+  if (!['pend', 'eval', 'res'].concat(adm ? ['rep'] : []).includes(calTabV)) calTabV = nPend || !todas ? 'pend' : 'eval';
   const v = calTabV, vista = (k, t, c) => `<button type="button" data-vista="${k}" class="${v === k ? 'activo' : ''}" aria-pressed="${v === k}">${t}${c ? `<i>${c}</i>` : ''}</button>`;
   const barra = g => `<div class="cal-g"><span class="cal-g-nom">${esc(g.nom)}<small>${g.n} evaluaci${g.n === 1 ? 'ón' : 'ones'}${g.malos ? ` · ${g.malos} mala${g.malos === 1 ? '' : 's'}` : ''}</small></span><span class="cal-barra"><i class="est-${calCls(calResDe(g.pct))}" style="width:${Math.max(2, g.pct || 0).toFixed(1)}%"></i></span>${calPctChip(g.pct, calResDe(g.pct))}</div>`;
-  const base = (() => { const z = calFil.zona, f = calFil.finca, r = calFil.res; calFil.zona = calFil.finca = calFil.res = ''; const xs = calFiltradas(todasA); calFil.zona = z; calFil.finca = f; calFil.res = r; return xs; })(); // las del período y la labor: de ahí salen las zonas y fincas que se pueden elegir
+  const base = calFiltradasBase(todasA); // las del período y la labor: de ahí salen las zonas y fincas que se pueden elegir
   const uniq = xs => [...new Set(xs)].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), zonas = uniq(base.map(calZonaDe)), fincas = uniq(base.filter(e => !calFil.zona || calZonaDe(e) === calFil.zona).map(calFincaDe));
   const opc = (vals, sel) => vals.concat(sel && !vals.includes(sel) ? [sel] : []).map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const fil2 = `<label><span>Zona</span><select id="calFilZona"><option value="">Todas las zonas</option>${opc(zonas, calFil.zona)}</select></label>
     <label><span>Finca</span><select id="calFilFinca"><option value="">Todas las fincas</option>${opc(fincas, calFil.finca)}</select></label>`;
   const rb = (k, t) => `<button type="button" data-calres="${k}" class="${calFil.res === k ? 'activo' : ''}" aria-pressed="${calFil.res === k}">${t}</button>`;
   const filRes = `<div class="qt-chips qt-res q-res" role="group" aria-label="Resultado">${rb('', 'Todas')}${rb('Malo', 'Malas')}${rb('Regular', 'Regulares')}${rb('Bueno', 'Buenas')}</div>`;
-  const fil = `<div class="q-fil"><label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
-    <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fil2}</div>${filRes}`;
+  const filLP = `<label><span>Labor</span><select id="calFilLab"><option value="">Todas las labores</option>${CAL_TIPOS.map(L => `<option value="${L.k}" ${calFil.labor === L.k ? 'selected' : ''}>${esc(L.t)}</option>`).join('')}</select></label>
+    <label><span>Período</span><select id="calDias">${[[30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año'], [0, 'Todo']].map(([d, t]) => `<option value="${d}" ${Number(calFil.dias) === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`, fil = `<div class="q-fil">${filLP}${fil2}</div>${filRes}`;
   const exp = !todas ? '' : adm ? `<div class="q-exp"><button type="button" class="btn pri" id="calBase">${ico('download')} Base de datos y tableros (Excel)</button><button type="button" class="btn sec" id="calXl">${ico('download')} Informe en Excel (${nf0.format(n)})</button><button type="button" class="btn sec" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar por WhatsApp</button>${es.some(e => calFilasGeo(e).length) ? `<button type="button" class="btn ter" id="calKmz">${ico('download')} Estaciones en KMZ</button>` : ''}${es.some(e => (e.fotos || []).some(Boolean)) ? `<button type="button" class="btn ter" id="calZip">${ico('download')} Excel y fotos (ZIP)</button>` : ''}</div>`
-    : `<div class="q-exp"><button type="button" class="btn pri" id="calPdf">${ico('download')} Informe PDF (${nf0.format(n)})</button><button type="button" class="btn sec cal-wa" id="calWa">${ico('share')} Enviar PDF por WhatsApp</button></div>`;
+    : `<p class="nota q-solo-adm">${ico('file')} El informe de cada evaluación (PDF y WhatsApp) se saca al abrirla. Los informes del período y el reporte gerencial los genera el Administrador de Calidad.</p>`;
   const sinFiltro = `<p class="vacio">${todas ? 'No hay evaluaciones con este filtro.' : 'Todavía no hay evaluaciones en este teléfono.'}</p>`;
   const cuerpo = v === 'pend' ? `
       ${bors.length ? `<h3>En curso${bors.length > 1 ? ` <small>${bors.length} evaluaciones sin terminar, una por lote</small>` : ''}</h3>${bors.map(calCursoHtml).join('')}` : ''}
@@ -458,6 +460,7 @@ function pintarListaCal() {
       ${aviso}${typeof qtRespaldoHtml === 'function' ? qtRespaldoHtml() : ''}
       ${nPend || aviso ? '' : todas ? `<p class="vacio">${ico('check')} Nada pendiente: no hay evaluaciones en curso ni seguimientos por anotar.</p>` : `<h3>Cómo se evalúa</h3><ol class="q-guia"><li><b>Vaya al lote.</b> Con el GPS encendido, la app reconoce el lote donde está.</li><li><b>Toque el lote en el mapa</b> y elija «Calidad» en su tarjeta.</li><li><b>Elija la labor y anote.</b> Cada estación queda con su ubicación; el resultado se calcula solo.</li></ol>${CAL_MANUAL}`}`
     : v === 'eval' ? `${calAgrSelHtml(calFil.agr, 'data-calagr')}${fil}${n ? `<div class="qt-bus"><input type="search" id="calBus" placeholder="Buscar lote, finca, responsable o fiscal" value="${esc(_calBus)}" autocomplete="off" aria-label="Buscar evaluaciones"></div><div id="calLista">${calListaAgrHtml(es)}</div>` : sinFiltro}${exp}${papel ? `<button type="button" class="btn ter ancho" id="calPapel">${ico('trash')} Papelera de Calidad (${papel})</button>` : ''}`
+    : v === 'rep' ? `<div class="q-fil">${filLP}</div>${todas ? repHtml(base, repFuente().o) : sinFiltro}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>`
     : `${fil}<div class="cifras c4">${cifra('Evaluaciones', nf0.format(n))}${cifra('Cumplimiento', prom === null ? '—' : conUnidad(nf0.format(prom), ' %'), prom === null ? '' : 'c-est')}${cifra('Buenas', nf0.format(cuenta('Bueno')))}${cifra('Malas', nf0.format(cuenta('Malo')))}</div>
       ${n ? `<h3>Por labor</h3><div class="cal-gs">${calGrupos(es, calClaveLabor, calNom).map(barra).join('')}</div>
       ${calDet('Por responsable de la labor', 'contratistas, frentes y cuadrillas', `<div class="cal-gs">${calGrupos(es, e => e.contratista || 'Sin dato').map(barra).join('')}</div>`, 'users')}` : sinFiltro}
@@ -465,7 +468,7 @@ function pintarListaCal() {
       ${exp}<button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>${CAL_MANUAL}`;
   $('tabCalidad').innerHTML = `${calCab('Calidad agrícola · registros en este teléfono')}
     ${typeof qtModoHtml === 'function' ? qtModoHtml() : ''}${calAquiHtml()}${typeof qcTardeHtml === 'function' ? qcTardeHtml() : ''}
-    <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}</div>
+    <div class="segmento q-vistas" role="group" aria-label="Vista">${vista('pend', 'Pendientes', nPend)}${vista('eval', 'Historial')}${vista('res', 'Resumen')}${adm ? vista('rep', 'Reporte') : ''}</div>
     <section class="ejec cal">${cuerpo}</section>`;
   const bus = $('calBus'); if (bus) bus.oninput = () => { _calBus = bus.value; const l = $('calLista'); if (l) l.innerHTML = calListaAgrHtml(calFiltradas()); };
 }
@@ -1536,6 +1539,7 @@ function enlazarCal(el) {
   el.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (typeof qtClic === 'function' && calVista === 'lista' && qtClic(t)) return;
+    if (t.dataset.rep && typeof repClic === 'function') return repClic(t); // reporte gerencial (calrep.js)
     if (t.dataset.vista) { calTabV = t.dataset.vista; return pintarListaCal(); }
     if (t.dataset.agk !== undefined && $('calLista') && $('calLista').contains(t)) { _calAbre.has(t.dataset.agk) ? _calAbre.delete(t.dataset.agk) : _calAbre.add(t.dataset.agk); $('calLista').innerHTML = calListaAgrHtml(calFiltradas()); return; }
     if (t.dataset.calagr) { calFil.agr = CAL_AGR.some(x => x[0] === t.dataset.calagr) ? t.dataset.calagr : 'labor'; calGuardarFil(); return pintarListaCal(); }
@@ -1547,7 +1551,7 @@ function enlazarCal(el) {
     if (t.dataset.bordesc) return descartarEvalCal(t.dataset.bordesc);
     if (t.id === 'calPapel') return abrirPapelCal();
     if (['calXl', 'calPdf', 'calWa', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (calRepOcupado()) return; }
-    if (['calBase', 'calXl', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (!calAdminOk()) return; }
+    if (['calBase', 'calXl', 'calPdf', 'calWa', 'calKmz', 'calZip'].includes(t.id) || t.dataset.calexp) { if (!calAdminOk()) return; } // los informes del período son solo del administrador
     if (t.id === 'calBase') return calBaseDialogo(false);
     if (t.id === 'calXl') return excelCalidad();
     if (t.id === 'calPdf') return calConEspera(t, () => pdfCalidad());

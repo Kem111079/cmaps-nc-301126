@@ -1111,6 +1111,24 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .ag-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 26px;border-top:1px solid var(--linea);background:var(--sup2);font-size:calc(14px * var(--esc))}
 .ag-f span{min-width:0}.ag-f b{display:block;overflow-wrap:anywhere}.ag-f small{display:block;color:var(--texto2);font-size:calc(12px * var(--esc))}
 .ag-filas{display:flex;flex-direction:column}.ag-filas .cos-fila{border-top:1px solid var(--linea);padding-left:26px}.ag-s .ag-filas .cos-fila{padding-left:34px}
+/* Reporte gerencial de calidad (solo Administrador de Calidad) */
+.rep-g{display:flex;align-items:center;gap:14px;border:1px solid var(--linea);border-left:8px solid var(--texto2);border-radius:14px;padding:12px 14px;background:var(--sup);margin-bottom:10px}
+.rep-g>b{flex:none;font-size:calc(44px * var(--esc));line-height:1;font-weight:900;font-variant-numeric:tabular-nums}.rep-g>b small{font-size:.5em;margin-left:2px}
+.rep-g span{min-width:0}.rep-g strong{display:block;font-size:calc(16.5px * var(--esc))}.rep-g span small{display:block;color:var(--texto2);font-size:calc(12.5px * var(--esc));margin-top:2px}
+.rep-g.g-bien{border-left-color:var(--bien)}.rep-g.g-bien>b{color:var(--bien)}.rep-g.g-medio{border-left-color:var(--medio)}.rep-g.g-medio>b{color:var(--medio)}.rep-g.g-mal{border-left-color:var(--mal)}.rep-g.g-mal>b{color:var(--mal)}
+.rep-ks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.rep-k{border:1px solid var(--linea);border-radius:12px;padding:9px 10px;background:var(--sup2)}.rep-k b{display:block;font-size:calc(21px * var(--esc));font-variant-numeric:tabular-nums}.rep-k span{display:block;color:var(--texto2);font-size:calc(12px * var(--esc));line-height:1.25}
+.rep-k.k-mal b{color:var(--mal)}.rep-k.k-medio b{color:var(--medio)}
+.rep h3 small{font-weight:500;color:var(--texto2);font-size:.78em;margin-left:6px}
+.rep-mx-w{overflow-x:auto;border:1px solid var(--linea);border-radius:12px;margin-bottom:6px}
+.rep-mx{border-collapse:collapse;width:100%;font-size:calc(13.5px * var(--esc));font-variant-numeric:tabular-nums}
+.rep-mx th,.rep-mx td{padding:7px 8px;text-align:center;border-top:1px solid var(--linea)}.rep-mx thead th{background:var(--pri);color:var(--pri-t);border-top:0;font-size:calc(12px * var(--esc));min-width:64px;line-height:1.2}
+.rep-mx th:first-child{text-align:left;position:sticky;left:0;white-space:nowrap}.rep-mx tbody th{background:var(--sup);font-weight:800}
+.rep-mx td{font-weight:700}.rep-mx .c-tot{border-left:2px solid var(--linea);font-weight:900}.rep-mx .c-bien{background:var(--bien-f);color:var(--bien)}.rep-mx .c-medio{background:var(--medio-f);color:var(--medio)}.rep-mx .c-mal{background:var(--mal-f);color:var(--mal)}.rep-mx .c-nada,.rep-mx .c-neutro{color:var(--texto2);font-weight:500}
+.rep-fs{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:12px;overflow:hidden;background:var(--sup)}
+.rep-f{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-top:1px solid var(--linea)}.rep-f:first-child{border-top:0}
+.rep-f span{min-width:0}.rep-f b{display:block;overflow-wrap:anywhere}.rep-f small{display:block;color:var(--texto2);font-size:calc(12.5px * var(--esc))}.rep-f .cal-pct{flex:none}
+.q-solo-adm{display:flex;gap:8px;align-items:flex-start;background:var(--sup2);color:var(--texto2);font-weight:500}.q-solo-adm .ico{flex:none}
 /* Zonas de despoblación: barra de niveles, leyenda con hectáreas y tabla por tablón */
 .dz-barra{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--linea);margin:6px 0 8px}.dz-barra i{display:block;height:100%}
 .dz-ley>div{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--linea);font-size:calc(14.5px * var(--esc))}.dz-ley>div:first-child{border-top:0}

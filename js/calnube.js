@@ -186,7 +186,7 @@ let _qtE = null, _qtEsp = null, _qtBajando = false, _qtErr = '', _qtUi = null, _
 let _qtV = null, _qtVBaj = false, _qtVErr = '', _qtVIntT = 0, _qtVAltoT = 0; // «En vivo»: evaluaciones en curso que se bajaron, y cuándo
 const _qtDet = new Map(); // evaluaciones completas ya bajadas (detalle e informes)
 const qtPuede = () => typeof calAdminOk === 'function' && calAdminOk() && typeof nubeLista === 'function' && nubeLista();
-const QT_TABS = ['vivo', 'ind', 'eval'];
+const QT_TABS = ['vivo', 'ind', 'eval', 'rep'];
 function qtUi() {
   if (!_qtUi) {
     let x = null; try { x = JSON.parse(localStorage.getItem(QT_UI) || 'null'); } catch (_) {}
@@ -531,8 +531,8 @@ function qtPinta() {
     ${_qtErr ? `<p class="nota est-medio qt-err">${ico('alert')} ${esc(_qtErr)}</p>` : ''}
     <div class="qt-chips" role="group" aria-label="${vivo ? 'Filtros' : 'Período'}">${vivo ? `<span class="qt-hoy">Hoy · ${esc(fechaCortaDM(qtHoy()))}</span>` : QT_PER.map(([k, t]) => `<button type="button" data-qtper="${k}" class="${u.per === k ? 'activo' : ''}" aria-pressed="${u.per === k}">${t}</button>`).join('')}<button type="button" class="fil${nFil ? ' activo' : ''}" id="qtFil" aria-expanded="${!!u.fil}">Filtros${nFil ? ` (${nFil})` : ''}</button></div>
     ${fil}
-    <div class="qt-tabs" role="group" aria-label="Vista del tablero"><button type="button" data-qttab="vivo" class="${vivo ? 'activo' : ''}" aria-pressed="${vivo}">En vivo</button><button type="button" data-qttab="ind" class="${u.tab === 'ind' ? 'activo' : ''}" aria-pressed="${u.tab === 'ind'}">Indicadores</button><button type="button" data-qttab="eval" class="${u.tab === 'eval' ? 'activo' : ''}" aria-pressed="${u.tab === 'eval'}">Evaluaciones${es.length ? ` <i>${nf0.format(es.length)}</i>` : ''}</button></div>
-    <div class="qt-cuerpo">${!_qtE ? '<p class="vacio">Cargando el tablero…</p>' : vivo ? qtVivo(F) : u.tab === 'ind' ? qtIndicadores(F, es, desde) : qtEvaluaciones(es)}</div>
+    <div class="qt-tabs" role="group" aria-label="Vista del tablero"><button type="button" data-qttab="vivo" class="${vivo ? 'activo' : ''}" aria-pressed="${vivo}">En vivo</button><button type="button" data-qttab="ind" class="${u.tab === 'ind' ? 'activo' : ''}" aria-pressed="${u.tab === 'ind'}">Indicadores</button><button type="button" data-qttab="eval" class="${u.tab === 'eval' ? 'activo' : ''}" aria-pressed="${u.tab === 'eval'}">Evaluaciones${es.length ? ` <i>${nf0.format(es.length)}</i>` : ''}</button><button type="button" data-qttab="rep" class="${u.tab === 'rep' ? 'activo' : ''}" aria-pressed="${u.tab === 'rep'}">Reporte</button></div>
+    <div class="qt-cuerpo">${!_qtE ? '<p class="vacio">Cargando el tablero…</p>' : vivo ? qtVivo(F) : u.tab === 'ind' ? qtIndicadores(F, es, desde) : u.tab === 'rep' ? repHtml(es, repFuente().o) : qtEvaluaciones(es)}</div>
     <button type="button" class="btn ter ancho" id="calPar">${ico('ruler')} Parámetros de calidad</button>`;
   const b = $('qtBus'); if (b) b.oninput = () => { _qtBus = b.value; _qtVer = 60; const l = $('qtLista'); if (l) l.innerHTML = qtListaHtml(qtDelPeriodo(qtDelFiltro(), qtDesde())); };
   const g = $('qtGraf'); if (g) { // tocar o pasar el puntero por la gráfica dice el dato de ese día
