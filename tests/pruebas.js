@@ -909,6 +909,17 @@ async function suite(nav, disp, extra) {
     if (b.est.mue.length > n0) b.est.mue.splice(n0, 1);
     // La evaluación guardada no lleva el estado del medidor
     const e = calClon(b); r.vieja = (() => { const v = {fmt: 'despob', fecha: e.fecha, cab: {area: '1', largo: '100'}, est: {mue: [{v: {v: '3'}}, {v: {v: '5'}}]}}; const x = fichaRes(v).ind[0].val; return Math.abs(x - 4) < 1e-9; })();
+    // Plan de muestreo: tope estadístico, reparto por tablón, puntos dentro del lote y siempre los mismos, surcos cortos
+    { const a1 = LOTES['15901'].areaAforo || 28.7, a3 = LOTES['105'].areaAforo || 3.5, P1 = plCalc('15901', a1, 100), P2 = plCalc('15901', a1, 100), P3 = plCalc('105', a3, 100);
+      const dentro = (P, cod) => P.pts.every(q => LOTES[cod].feats.some(f => contiene(f, q.lng, q.lat)));
+      r.pN = [plN(2), plN(5), plN(10), plN(20), plN(60)].join() === '8,20,29,30,30';
+      r.pGrande = P1.n === 30 && P1.tope && !P1.corto && P1.pts.length === 30 && dentro(P1, '15901') && JSON.stringify(P1.pts) === JSON.stringify(P2.pts) && P1.est.filter(x => x.ha >= 0.5).every(x => x.k >= 1);
+      r.pCorto = P3.corto && !P3.tope && P3.n > P3.n100 && P3.metros >= P3.n100 * 100 && P3.pts.length === P3.n && P3.pts.every(q => q.L >= 30 && q.L <= 100) && dentro(P3, '105');
+      const h = plHtml(b); r.pBor = /^1\|\d+\|\d+\|[th]\|[01]$/.test(b.cab.plan || '') && plSug(b) === plDe(b).n && /Plan de muestreo/.test(h) && /data-plan="mapa"/.test(h) && /data-plan="info"/.test(h);
+      r.pVieja = plSug({fmt: 'despob', cab: {area: '20'}}) === 80 && plHtml({fmt: 'despob', cod: '15901', cab: {area: '20'}, est: {}}) === '' && plSug({fmt: 'despob', cod: '15901', cab: {area: '20', plan: '1|30|3000|t|0'}}) === 30;
+      const q = P3.pts.find(x => x.L < 100), b2 = {fmt: 'despob', cod: '105', cab: {area: String(a3), largo: '100', plan: '1'}, est: {mue: [{v: {v: '2'}, lat: q.lat, lng: q.lng}]}};
+      alPosicion({coords: {latitude: q.lat, longitude: q.lng, accuracy: 4, speed: 0, heading: null}, timestamp: Date.now()}); await __esp(40);
+      const A = plAvance(b2, plDe(b2)); r.pLargo = plLargoAqui(b2) === q.L && A.hecho.has(P3.pts.indexOf(q)) && A.n === 1 && /Punto más cercano sin medir/.test(plCercaTxt(b2, plDe(b2), A)); r.pDet = `${P1.n}/${P3.n}x${P3.metros}/${q.L}`; }
     calB = null; delete calBorMapa()[b.id]; calBorEscribir(); calVista = 'lista'; renderCalidad(); return r;
   }, pm1.ini);
   await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
@@ -917,6 +928,8 @@ async function suite(nav, disp, extra) {
   ok('Vacíos mientras se camina: 14 botones de 1.20 a 3.80 m y «Otro valor»; cada vacío queda con sus metros, su distancia y su punto GPS', pm2.vBot && pm2.vAnota && pm2.vOtro && pm2.vDeshace, JSON.stringify(pm2));
   ok('Vacíos mientras se camina: al llegar la muestra se guarda sola (suma ÷ metros caminados), viaja al equipo con sus puntos y sin vacíos se guarda 0 m', pm2.vSola && pm2.vEquipo && pm2.vCeroB && pm2.vCero, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
+  ok('Plan de muestreo: 4 por hectárea en lotes chicos y tope estadístico de 30 en los grandes; los puntos caen dentro del lote, repartidos por tablón y siempre los mismos', pm2.pN && pm2.pGrande && pm2.pBor, JSON.stringify(pm2));
+  ok('Plan de muestreo: en surcos cortos las muestras son más cortas y son más (mismos metros); las evaluaciones anteriores siguen con 4 por hectárea', pm2.pCorto && pm2.pLargo && pm2.pVieja, JSON.stringify(pm2));
   // Despoblación en equipo (v15): el servidor se simula. Responsable: código, muestras de otro, excluir, corregir y guardar; ayudante: datos solo para ver, entregar.
   await p.evaluate(AYU); await gpsCal(true); await espera(200);
   const peq = await p.evaluate(async () => {

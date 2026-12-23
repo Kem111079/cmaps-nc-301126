@@ -204,6 +204,7 @@ function alPosicion(pos) {
   const primera = !GPS.fix, G = giroCfg(), aqui = {lat, lng};
   GPS.fix = {lat, lng, acc, v, t, reloj: Date.now()};
   if (typeof medTick === 'function') medTick(); // Calidad: medir la muestra con GPS
+  if (typeof plTick === 'function') plTick(); // Calidad: punto del plan de muestreo más cercano
   if (typeof agTick === 'function') agTick(); // Mapa: medir un área caminando
   // Rumbo estable para el mapa: se recalcula cada vez que se avanza la distancia base con buena precisión.
   GPS.movN = v !== null && v >= G.vMin ? (GPS.movN || 0) + 1 : 0;

@@ -1690,6 +1690,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Despoblación: plan de muestreo', 'En lotes grandes ya no son 4 muestras por hectárea sin límite: el número llega a un tope estadístico de unas 30. En «Muestras» la tarjeta «Plan de muestreo» dice cuántas van, cuál es el punto más cercano y muestra los puntos numerados en el mapa. Si en un tablón no caben 100 m, las muestras son más cortas y son más.'],
   ['Despoblación: anote los vacíos mientras camina', 'En «Medir la muestra con GPS» ahora hay botones de 1.20 a 3.80 m (y «Otro valor») para tocar cada vacío al medirlo con la cinta. La app los suma y, al llegar, guarda la muestra sola: ya no hay que caminar el surco dos veces. Cada vacío queda con su punto GPS.'],
   ['Excel de todos los lotes', 'En Resumen › Análisis: «Excel de todos los lotes · TCH optimista y estimado». Trae cada lote en una fila con sus datos generales y los dos escenarios lado a lado (TCH y toneladas), más los totales por zona y por finca.'],
   ['Medir un área caminando con GPS', 'En Mapa › Capas y herramientas: «Medir área caminando (GPS)». Camine el borde (puede pausar y marcar esquinas), toque «Cerrar y calcular» y elija qué área es: pendiente de corte, de siembra, de resiembra, quemada, encharcada u otra. Sale en hectáreas, manzanas y % del lote; se guarda en la Bitácora, se ve en el mapa con su color y se comparte por WhatsApp. Funciona sin señal de internet.'],

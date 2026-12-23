@@ -1087,6 +1087,18 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .med .nota{font-size:calc(14.5px * var(--esc))}
 .btn.med-ok{background:var(--verde);color:var(--pri-t);margin-top:12px}
 .med-acc{margin-top:8px}.med .pie{text-align:center;margin-top:8px}
+/* Plan de muestreo de la despoblación: tarjeta en «Muestras» y puntos numerados en el mapa */
+.mpl{border:1px solid var(--linea);border-left:5px solid var(--pri);border-radius:var(--r);background:var(--sup);padding:10px 12px;margin:6px 0 10px}
+.mpl-t{display:flex;align-items:center;justify-content:space-between;gap:8px}.mpl-t b{display:flex;align-items:center;gap:6px;color:var(--pri);font-size:calc(16px * var(--esc))}.mpl-t .enlace{font-size:calc(13.5px * var(--esc));display:inline-block;padding:0;min-height:36px;white-space:nowrap;flex:none}
+.mpl-n{display:flex;align-items:center;gap:10px;margin:6px 0 4px}.mpl-n>b{font-size:calc(38px * var(--esc));font-weight:900;line-height:1;color:var(--pri);font-variant-numeric:tabular-nums}
+.mpl-n span{font-weight:700;font-size:calc(16px * var(--esc));line-height:1.2}.mpl-n small{display:block;font-weight:500;color:var(--texto2);font-size:calc(13px * var(--esc))}
+.mpl-barra{height:10px;border-radius:6px;background:var(--sup2);border:1px solid var(--linea);overflow:hidden;margin:6px 0 4px}.mpl-barra i{display:block;height:100%;background:var(--verde)}
+.mpl-av{margin:0 0 4px;font-size:calc(14.5px * var(--esc))}.mpl-cerca{margin:0 0 8px;font-size:calc(14.5px * var(--esc));font-weight:700;color:var(--pri)}
+.mpl .btn{margin:2px 0 4px}.mpl-det{margin-top:6px}.mpl-det summary{font-weight:700;color:var(--pri);cursor:pointer;padding:6px 0;font-size:calc(14.5px * var(--esc))}
+.mpl-f{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--linea);font-size:calc(14px * var(--esc))}.mpl-f b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.mpl-info p{margin:0 0 10px}
+.mpl-pt{background:#002f5f;color:#fff;border:2px solid #fff;border-radius:50%;display:flex!important;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.45);font:800 12px/1 system-ui,sans-serif}
+.mpl-pt.hecho{background:#0b6b3a}.mpl-pt b{font-variant-numeric:tabular-nums}
 /* Vacíos que se anotan mientras se camina: 4 botones por fila, grandes para tocar sin mirar mucho */
 .med-vac{border-top:1px solid var(--linea);margin-top:10px;padding-top:8px}
 .med-vac h4{margin:0 0 8px;font-size:calc(16px * var(--esc));color:var(--pri)}.med-vac h4 i{font-style:normal;font-weight:600;color:var(--texto2);font-size:calc(13px * var(--esc));margin-left:4px}
