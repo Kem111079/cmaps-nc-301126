@@ -1690,6 +1690,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Calidad: evaluaciones agrupadas', 'El historial de Calidad ahora se agrupa por labor, zona o finca: cada grupo dice cuántas evaluaciones tiene, sus hectáreas, cuántas salieron malas y su cumplimiento. Hay filtros de zona, finca y resultado, y un buscador de lote. El cumplimiento de cada grupo se pondera por el área del lote.'],
   ['Despoblación: mapa por zonas de color', 'La evaluación ahora muestra el lote pintado en cuatro niveles (hasta 5 %, 5 a 10 %, 10 a 20 % y más de 20 %), con las hectáreas de cada uno y la despoblación por tablón. También sale el margen del resultado (por ejemplo, 7.4 % ± 2.4 puntos). Todo va en el informe PDF, el Excel y el KMZ.'],
   ['Despoblación: plan de muestreo', 'En lotes grandes ya no son 4 muestras por hectárea sin límite: el número llega a un tope estadístico de unas 30. En «Muestras» la tarjeta «Plan de muestreo» dice cuántas van, cuál es el punto más cercano y muestra los puntos numerados en el mapa. Si en un tablón no caben 100 m, las muestras son más cortas y son más.'],
   ['Despoblación: anote los vacíos mientras camina', 'En «Medir la muestra con GPS» ahora hay botones de 1.20 a 3.80 m (y «Otro valor») para tocar cada vacío al medirlo con la cinta. La app los suma y, al llegar, guarda la muestra sola: ya no hay que caminar el surco dos veces. Cada vacío queda con su punto GPS.'],

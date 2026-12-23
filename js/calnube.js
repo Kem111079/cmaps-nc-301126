@@ -190,7 +190,8 @@ const QT_TABS = ['vivo', 'ind', 'eval'];
 function qtUi() {
   if (!_qtUi) {
     let x = null; try { x = JSON.parse(localStorage.getItem(QT_UI) || 'null'); } catch (_) {}
-    const u = Object.assign({modo: 'tel', per: '30', tab: 'vivo', labor: '', zona: '', fiscal: '', res: '', fil: false}, x && typeof x === 'object' ? x : {});
+    const u = Object.assign({modo: 'tel', per: '30', tab: 'vivo', labor: '', zona: '', fiscal: '', res: '', fil: false, agr: 'labor'}, x && typeof x === 'object' ? x : {});
+    if (typeof CAL_AGR === 'undefined' || !CAL_AGR.some(a => a[0] === u.agr)) u.agr = 'labor';
     if (x && typeof x === 'object' && !x.v2) u.tab = 'vivo'; u.v2 = 1; // quien venía de la versión anterior también abre en «En vivo»
     if (!['tel', 'linea'].includes(u.modo)) u.modo = 'tel'; if (!['hoy', '7', '30', 'zafra'].includes(u.per)) u.per = '30'; if (!QT_TABS.includes(u.tab)) u.tab = 'vivo';
     ['labor', 'zona', 'fiscal', 'res'].forEach(k => { if (typeof u[k] !== 'string') u[k] = ''; });
@@ -496,14 +497,17 @@ function qtIndicadores(F, es, desde) {
 const qtSegsTarj = segs => qtTarj('o5', 'Seguimientos', segs.length ? `${qtPl(segs.length, 'por hacer', 'por hacer')}` : '', segs.length
   ? `<div class="cos-lista">${segs.slice(0, 8).map(({e, x}) => `<button type="button" class="cos-fila qt-fila" data-qtid="${esc(e.id)}"><b class="cal-pct est-${segCls(x)}">${segCuando(x)}</b><span class="cos-nom"><b>Lote ${esc(e.cod)} · ${esc(x.s.t)}</b><small>${esc(calNom(e))} del ${esc(fechaCortaDM(e.fecha))} · ${esc(qtFiscal(e))}</small></span>${ico('chevRight')}</button>`).join('')}</div>${segs.length > 8 ? `<p class="pie">Y ${nf0.format(segs.length - 8)} más.</p>` : ''}`
   : `<p class="vacio">${ico('check')} Ningún seguimiento por hacer en estos días.</p>`);
+const qtAgrFila = (e, modo) => `<button type="button" class="cos-fila qt-fila" data-qtid="${esc(e.id)}">${calPctChip(e.pct, e.res)}
+  <span class="cos-nom"><b>Lote ${esc(e.cod)}${modo === 'zona' ? ' · ' + esc(calNom(e)) : ''}</b><small>${esc(fechaCortaDM(e.fecha))}${e.contratista ? ' · ' + esc(e.contratista) : ''}${e.fuera ? ' · fuera del lote' : ''}</small><small>Fiscal: ${esc(qtFiscal(e))}</small></span>${ico('chevRight')}</button>`;
 function qtListaHtml(es) {
   const u = qtUi(), q = _qtBus.trim().toLowerCase(), xs = es.filter(e => (!u.res || (u.res === 'sin' ? !e.res : e.res === u.res)) && (!q || [e.cod, e.hac, e.contratista, qtFiscal(e), calNom(e), e.zona].join(' ').toLowerCase().includes(q)));
+  if (xs.length && u.agr !== 'fecha') return calAgrHtml(xs, u.agr, qtAgrFila, !!q) + `<p class="pie">${qtPl(xs.length, 'evaluación', 'evaluaciones')}.</p>`; // agrupadas: solo se dibujan las filas de los grupos abiertos
   return xs.length ? `<div class="cos-lista">${xs.slice(0, _qtVer).map(e => qtEvalFila(e, false)).join('')}</div>${xs.length > _qtVer ? `<button type="button" class="btn ter ancho" data-qtver="mas">Ver más (${nf0.format(xs.length - _qtVer)})</button>` : `<p class="pie">${qtPl(xs.length, 'evaluación', 'evaluaciones')}.</p>`}`
     : '<p class="vacio">No hay evaluaciones en línea con este filtro.</p>';
 }
 function qtEvaluaciones(es) {
   const u = qtUi(), r = (k, t) => `<button type="button" data-qtres="${k}" class="${u.res === k ? 'activo' : ''}" aria-pressed="${u.res === k}">${t}</button>`;
-  return `<div class="qt-bus"><input type="search" id="qtBus" placeholder="Buscar lote, finca, responsable o fiscal" value="${esc(_qtBus)}" autocomplete="off" aria-label="Buscar evaluaciones"></div>
+  return `${calAgrSelHtml(u.agr, 'data-qtagr')}<div class="qt-bus"><input type="search" id="qtBus" placeholder="Buscar lote, finca, responsable o fiscal" value="${esc(_qtBus)}" autocomplete="off" aria-label="Buscar evaluaciones"></div>
     <div class="qt-chips qt-res" role="group" aria-label="Resultado">${r('', 'Todas')}${r('Malo', 'Malas')}${r('Regular', 'Regulares')}${r('Bueno', 'Buenas')}</div>
     <div id="qtLista">${qtListaHtml(es)}</div>`;
 }
@@ -548,6 +552,8 @@ function qtClic(t) {
   if (d.qtper) { if (QT_PER.some(p => p[0] === d.qtper)) u.per = d.qtper; _qtVer = 60; return listo(); }
   if (d.qttab) { u.tab = QT_TABS.includes(d.qttab) ? d.qttab : 'ind'; _qtVer = 60; return listo(); }
   if (d.qtres !== undefined) { u.res = d.qtres; _qtVer = 60; return listo(); }
+  if (d.qtagr) { u.agr = CAL_AGR.some(a => a[0] === d.qtagr) ? d.qtagr : 'labor'; _qtVer = 60; return listo(); }
+  if (d.agk !== undefined && $('qtLista') && $('qtLista').contains(t)) { _calAbre.has(d.agk) ? _calAbre.delete(d.agk) : _calAbre.add(d.agk); $('qtLista').innerHTML = qtListaHtml(qtDelPeriodo(qtDelFiltro(), qtDesde())); return true; }
   if (t.id === 'qtFil') { u.fil = !u.fil; return listo(); }
   if (t.id === 'qtAct') { qtBajar(true); if (u.tab === 'vivo') qtVivoBajar(true); return true; }
   if (d.qtver === 'hoy') { u.tab = 'eval'; u.per = 'hoy'; u.res = ''; _qtBus = ''; _qtVer = 60; qtUiGuardar(); pintarListaCal(); $('tabCalidad').scrollTop = 0; return true; }
