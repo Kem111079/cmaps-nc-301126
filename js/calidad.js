@@ -1600,6 +1600,7 @@ function enlazarCal(el) {
       if (cont) { if (ok === null) cont.removeAttribute('data-ok'); else cont.dataset.ok = ok ? '1' : '0'; }
       pintarResCal(); return calGuardarBorLuego();
     }
+    if (t.dataset.medotro && typeof MED !== 'undefined') { MED.otroTxt = t.value.trim(); return; }
     if (t.dataset.rap) { b.rapPend = b.rapPend || {}; if (t.value.trim()) b.rapPend[t.dataset.rap] = t.value.trim(); else delete b.rapPend[t.dataset.rap]; return calGuardarBorLuego(); }
     if (t.dataset.rapedit) { if (b.eRap) b.eRap.v = t.value.trim(); return calGuardarBorLuego(); }
     if (t.dataset.raplargo) { if (b.eRap) b.eRap.l = t.value.trim(); return calGuardarBorLuego(); }
@@ -1620,6 +1621,7 @@ function enlazarCal(el) {
   /* Intro: en la muestra rápida agrega; en los demás campos pasa al siguiente (o cierra el teclado en el último). */
   el.addEventListener('keydown', e => {
     const t = e.target; if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT') return;
+    if (t.dataset.medotro && typeof medOtro === 'function') { e.preventDefault(); return medOtro(); }
     if (t.dataset.rap) { e.preventDefault(); return calRapAdd(t.dataset.rap); }
     if (t.dataset.rapedit) { e.preventDefault(); return calRapGuardar(t.dataset.rapedit); }
     if (t.dataset.raplargo) { e.preventDefault(); return calRapGuardar(t.dataset.raplargo); }

@@ -48,6 +48,7 @@ function qcFilaEnv(r) {
   ['t', 'lat', 'lng', 'acc', 'ge', 'o', 'largo'].forEach(k => { if (r[k] !== undefined && r[k] !== null && r[k] !== '') f[k] = r[k]; });
   if (r.med && typeof r.med === 'object') { const p = x => x && typeof x === 'object' ? {lat: x.lat, lng: x.lng, acc: x.acc} : undefined;
     f.med = Object.assign({ini: p(r.med.ini), fin: p(r.med.fin), d: r.med.d}, r.med.corto ? {corto: true} : {}); }
+  if (Array.isArray(r.vac) && r.vac.length) f.vac = r.vac.slice(0, 80).filter(Array.isArray).map(x => x.slice(0, 4)); // cada vacío con su punto (requiere la v17 en el servidor; sin ella no viaja)
   return f;
 }
 const qcHuella = r => typeof qtHash === 'function' ? qtHash(JSON.stringify(qcFilaEnv(r))) : JSON.stringify(qcFilaEnv(r));

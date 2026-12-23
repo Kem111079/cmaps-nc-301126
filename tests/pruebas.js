@@ -863,6 +863,33 @@ async function suite(nav, disp, extra) {
     if (!r.reabre) return r;
     document.querySelector('#tabCalidad [data-medacc="cancelar"]').click(); await __si(1); await __esp(60);
     r.cancela = !b.medir && !!document.querySelector('#tabCalidad [data-medacc="abrir"]');
+    // Vacíos mientras se camina: 14 botones (1.20 a 3.80) y «Otro valor»; cada uno con su punto GPS; al llegar la muestra se guarda sola
+    { const nA = b.est.mue.length, q = x => document.querySelector('#tabCalidad ' + x), txt = k => (q(`[data-med="${k}"]`) || {}).textContent || '';
+      const g = d => alPosicion({coords: {latitude: ini.lat + d / 110574, longitude: ini.lng, accuracy: 5, speed: 0.8, heading: null}, timestamp: Date.now()}); // el surco, hacia el norte desde el inicio
+      q('[data-medacc="abrir"]').click(); await __esp(40);
+      for (let i = 0; i < 4; i++) { g(0); await __esp(40); } for (let i = 0; i < 3; i++) { g(30); await __esp(30); }
+      const bt = [...document.querySelectorAll('#tabCalidad [data-medacc="vac"]')];
+      r.vBot = bt.length === 14 && bt[0].textContent === '1.20' && bt[13].textContent === '3.80' && !!q('[data-medacc="otro"]') && q('[data-medacc="vacx"]').disabled && /El surco terminó aquí/.test(q('[data-medacc="llegue"]').textContent);
+      bt[2].click(); await __esp(20); for (let i = 0; i < 3; i++) { g(60); await __esp(30); } bt[4].click(); await __esp(20);
+      const v = b.medir.vac || [];
+      r.vAnota = v.length === 2 && v[0][0] === 1.6 && Math.abs(v[0][1] - 30) <= 4 && v[0].length === 4 && Math.abs(v[0][2] - b.medir.ini.lat) < 0.001 && v[1][0] === 2 && Math.abs(v[1][1] - 60) <= 4
+        && txt('vacn') === '2 · suma 3.60 m' && /^\d+([.,]\d+)? % en \d+ m$/.test(txt('vacp')) && /Deshacer \(2\.00 m\)/.test(txt('vacx'));
+      q('[data-medacc="otro"]').click(); await __esp(30); __escribir('#tabCalidad input[data-medotro]', '4,5'); q('[data-medacc="otrook"]').click(); await __esp(30);
+      r.vOtro = b.medir.vac.length === 3 && b.medir.vac[2][0] === 4.5 && !q('input[data-medotro]') && !!q('[data-medacc="otro"]') && medVacAdd(b, 0.8) === false && medVacAdd(b, 99) === false && b.medir.vac.length === 3;
+      q('[data-medacc="vacx"]').click(); await __esp(20);
+      r.vDeshace = b.medir.vac.length === 2 && txt('vacn') === '2 · suma 3.60 m' && JSON.parse(localStorage.getItem('casur_calidad_borradores')).m[b.id].medir.vac.length === 2;
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      for (let i = 0; i < 4 && b.medir; i++) { g(101 + i); await __esp(60); } await __esp(120);
+      const f = b.est.mue[nA] || {}, R = fichaRes(b);
+      r.vSola = !b.medir && b.est.mue.length === nA + 1 && f.v && f.v.v === '3.6' && f.largo === 100 && !!f.med && Array.isArray(f.vac) && f.vac.length === 2 && !(b.rapPend || {}).mue
+        && /guardada: 2 vacíos · 3\.60 m en 100 m = 3[.,]6 %/.test((document.querySelector('.toast') || {}).textContent || '') && !!q('[data-medacc="abrir"]');
+      r.vEquipo = JSON.stringify(qcFilaEnv(f).vac) === JSON.stringify(f.vac) && qcFilaEnv(b.est.mue[0]).vac === undefined;
+      // Llegar sin vacíos anotados: se puede guardar 0 m con un toque
+      q('[data-medacc="abrir"]').click(); await __esp(40);
+      for (let i = 0; i < 4; i++) { g(0); await __esp(40); } for (let i = 0; i < 4 && b.medir && b.medir.est !== 'llego'; i++) { g(101 + i); await __esp(60); } await __esp(80);
+      const cero = q('[data-medacc="cero"]'); r.vCeroB = !!b.medir && b.medir.est === 'llego' && !!cero; if (cero) cero.click(); await __esp(60);
+      const f0 = b.est.mue[nA + 1] || {}; r.vCero = !b.medir && f0.v && f0.v.v === '0' && !!f0.med && f0.vac === undefined;
+      b.est.mue.splice(nA, 2); for (let i = 0; i < 3; i++) { g(0); await __esp(30); } calGuardarBor(); pintarFormCal(); document.querySelectorAll('.toast').forEach(t => t.remove()); }
     // Terminar con una medición a medias: pregunta
     document.querySelector('#tabCalidad [data-medacc="abrir"]').click(); await __esp(40);
     r.pend = await (async () => { const pr = calRapPendientes(b); await __esp(200); const t = (document.querySelector('.pregunta') || {}).textContent || ''; const c = document.querySelector('.pregunta [data-r="0"]'); if (c) c.click(); await pr; return /Está midiendo la muestra 4/.test(t); })();
@@ -887,6 +914,8 @@ async function suite(nav, disp, extra) {
   await p.context().setGeolocation(GPS); await gpsCal(false); await espera(200);
   ok('Medir con GPS: tras recargar sigue la misma medición; cancelar y terminar a medias preguntan', pm2.reabre && pm2.cancela && pm2.pend && pm2.sigue, JSON.stringify(pm2));
   ok('Medir con GPS: lo anotado con cinta vuelve al cancelar y la muestra que llegó en la orilla se agrega al terminar', pm2.pend0 && pm2.fuera && pm2.orilla, JSON.stringify(pm2));
+  ok('Vacíos mientras se camina: 14 botones de 1.20 a 3.80 m y «Otro valor»; cada vacío queda con sus metros, su distancia y su punto GPS', pm2.vBot && pm2.vAnota && pm2.vOtro && pm2.vDeshace, JSON.stringify(pm2));
+  ok('Vacíos mientras se camina: al llegar la muestra se guarda sola (suma ÷ metros caminados), viaja al equipo con sus puntos y sin vacíos se guarda 0 m', pm2.vSola && pm2.vEquipo && pm2.vCeroB && pm2.vCero, JSON.stringify(pm2));
   ok('Despoblación: las evaluaciones sin largo por muestra dan el mismo % que antes', pm2.vieja, JSON.stringify(pm2));
   // Despoblación en equipo (v15): el servidor se simula. Responsable: código, muestras de otro, excluir, corregir y guardar; ayudante: datos solo para ver, entregar.
   await p.evaluate(AYU); await gpsCal(true); await espera(200);

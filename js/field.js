@@ -1690,6 +1690,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 /* Novedades de la versión, en lenguaje sencillo (se consultan desde Ajustes). */
 const NOVEDADES = [
+  ['Despoblación: anote los vacíos mientras camina', 'En «Medir la muestra con GPS» ahora hay botones de 1.20 a 3.80 m (y «Otro valor») para tocar cada vacío al medirlo con la cinta. La app los suma y, al llegar, guarda la muestra sola: ya no hay que caminar el surco dos veces. Cada vacío queda con su punto GPS.'],
   ['Excel de todos los lotes', 'En Resumen › Análisis: «Excel de todos los lotes · TCH optimista y estimado». Trae cada lote en una fila con sus datos generales y los dos escenarios lado a lado (TCH y toneladas), más los totales por zona y por finca.'],
   ['Medir un área caminando con GPS', 'En Mapa › Capas y herramientas: «Medir área caminando (GPS)». Camine el borde (puede pausar y marcar esquinas), toque «Cerrar y calcular» y elija qué área es: pendiente de corte, de siembra, de resiembra, quemada, encharcada u otra. Sale en hectáreas, manzanas y % del lote; se guarda en la Bitácora, se ve en el mapa con su color y se comparte por WhatsApp. Funciona sin señal de internet.'],
   ['Sin el aviso de TCH a validar', 'El TCH del aforo cargado es el correcto: ya no sale «a validar (posible dato provisional)» ni «Dato a validar». La oferta «¿Va sin señal? Guarde el mapa…» de la tarjeta del lote solo la ven quienes usan Control de calidad.'],
