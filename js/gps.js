@@ -575,6 +575,7 @@ async function guardarZonaOffline() {
   const trabajador = async () => { while (i < urls.length) { const u = urls[i++]; try { const r = await fetch(u, {mode: 'cors'}); if (r.ok) ok++; } catch (_) {} if (aviso) aviso.firstChild.textContent = `Guardando mapa: ${ok} / ${urls.length}`; } };
   await Promise.all(Array.from({length: 6}, trabajador));
   aviso && aviso.remove();
+  if (typeof topoGuardarCaja === 'function') topoGuardarCaja(b).catch(() => {}); // con Topografía, también las curvas de la zona
   toast(`Zona guardada: ${ok} de ${urls.length} cuadros hasta zoom ${zMax}.`, {tipo: ok ? 'bien' : 'mal'});
 }
 

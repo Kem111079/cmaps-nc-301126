@@ -1111,6 +1111,10 @@ body[data-tab=calidad]:has(#tabCalidad .q-pie) #toasts{bottom:calc(var(--nav) + 
 .ag-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 26px;border-top:1px solid var(--linea);background:var(--sup2);font-size:calc(14px * var(--esc))}
 .ag-f span{min-width:0}.ag-f b{display:block;overflow-wrap:anywhere}.ag-f small{display:block;color:var(--texto2);font-size:calc(12px * var(--esc))}
 .ag-filas{display:flex;flex-direction:column}.ag-filas .cos-fila{border-top:1px solid var(--linea);padding-left:26px}.ag-s .ag-filas .cos-fila{padding-left:34px}
+/* Topografía: lienzo de las curvas de nivel y su aviso sobre el mapa */
+.topo-cv{position:absolute;left:0;top:0;pointer-events:none}
+.chip-topo{min-height:36px;border:0;border-radius:18px;padding:4px 13px;box-shadow:var(--sombra);background:#3a2a12;color:#ffd27a;font-weight:800;font-size:calc(13px * var(--esc))}
+.chip-topo.aviso{background:var(--medio-f);color:var(--medio)}
 /* Reporte gerencial de calidad (solo Administrador de Calidad) */
 .rep-g{display:flex;align-items:center;gap:14px;border:1px solid var(--linea);border-left:8px solid var(--texto2);border-radius:14px;padding:12px 14px;background:var(--sup);margin-bottom:10px}
 .rep-g>b{flex:none;font-size:calc(44px * var(--esc));line-height:1;font-weight:900;font-variant-numeric:tabular-nums}.rep-g>b small{font-size:.5em;margin-left:2px}

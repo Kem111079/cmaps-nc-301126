@@ -123,6 +123,7 @@ function initMap() {
   // Se agrega con la vista ya definida y antes de cualquier selección, para quedar bajo el resaltado y sobre los lotes.
   capaVelo = L.rectangle([[5, -95], [18, -78]], {interactive: false, stroke: false, fillColor: '#ffffff', fillOpacity: 0}).addTo(map);
   actualizarEtiquetas(); pintarLeyenda(); leyArmar(); giroManual();
+  if (typeof topoAplicar === 'function') topoAplicar(); // curvas de nivel, si el teléfono tiene Topografía y las dejó encendidas
 }
 let _vistaT = null;
 /* Tocar el mapa fuera de los lotes: la tarjeta completa se pliega a compacta; la compacta se cierra y se quita el velo.
@@ -143,6 +144,7 @@ function setBase(nombre, repintar = true) {
   tileErrores = 0; actualizarRed(); // la cuenta de cuadros fallidos es de la capa base que se ve
   document.body.dataset.base = nombre;
   if (repintar && capaLotes) { restilar(); actualizarEtiquetas(); }
+  if (typeof topoRepinta === 'function') topoRepinta(); // las curvas cambian de color según el mapa base
 }
 
 /* ── Capas temáticas: una sola variable a la vez, rampa única y leyenda con hectáreas ── */
@@ -884,6 +886,7 @@ function abrirCapas(grupo) {
       ${plg('opBase', 'base', 'Mapa base', [['claro', 'Calles', S.base === 'claro'], ['satelite', 'Satélite', S.base === 'satelite'], ['ninguno', 'Sin mapa', S.base === 'ninguno']])}
       ${plg('opSel', 'sel', 'Al tocar el mapa', [['lote', 'Lote completo', S.selModo !== 'tablon'], ['tablon', 'Tablón', S.selModo === 'tablon']], 'col')}
       ${plg('opColor', 'color', 'Colorear lotes por', Object.entries(TEMAS).filter(([k]) => temaVisible(k)).map(([k, t]) => [k, t.t, S.colorear === k]), 'col')}
+      ${typeof topoPlgOps === 'function' && topoOk() ? plg('opTopo', 'topo', 'Curvas de nivel', topoPlgOps()) : ''}
     </div>
     <label class="interruptor"><input type="checkbox" id="opEtq" ${S.etiquetas ? 'checked' : ''}><span>Mostrar etiquetas (finca · lote · tablón según acercamiento)</span></label>
     <label class="interruptor"><input type="checkbox" id="opNc" ${S.etqNc ? 'checked' : ''}><span>Número de corte en las etiquetas (C6 = corte 6 · PL = plantilla)</span></label>
@@ -904,6 +907,7 @@ function abrirCapas(grupo) {
   capaPorToque('opSel');
   if (typeof grupo === 'string' && $(grupo)) { const g = $(grupo); g.querySelector('.opciones').hidden = false; g.querySelector('.plg-cab').setAttribute('aria-expanded', 'true'); } // desde «Más» de la leyenda: la lista de capas ya abierta
   capaPorToque('opBase'); capaPorToque('opColor');
+  if ($('opTopo')) { capaPorToque('opTopo'); $('opTopo').addEventListener('change', e => { topoPoner(e.target.value); cerrarSiToque(); if (e.target.value !== 'no' && map.getZoom() < TOPO_ZMIN) toast('Curvas de nivel activadas: acérquese a un lote para verlas.'); }); }
   $('opBase').addEventListener('change', e => { const prev = S.base, val = e.target.value; setBase(val); cerrarSiToque(); avisoCambio('Mapa base: ' + BASES_TXT[val], () => { setBase(prev); marcarOpcion('base', prev); }); });
   $('opSel').addEventListener('change', e => { setSelModo(e.target.value); const t = _capaToque; _capaToque = false; if (t) plegarGrupos(); });
   $('opReg').addEventListener('change', e => { S.verRegistros = e.target.checked; guardarAjustes(); pintarRegistros(); });
