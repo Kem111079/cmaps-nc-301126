@@ -1,5 +1,11 @@
 # Cambios
 
+## V241226A · 24-dic-2026 · Topografía: curvas de nivel en el mapa
+- **Permiso «Topografía»**: en el panel de Usuarios, «Dar Topografía» a un teléfono (para APS). Los demás teléfonos no ven la opción ni descargan las curvas. **Requiere ejecutar `docs/supabase_v18_topografia.sql`**; sin él, las curvas solo las ve el administrador con su PIN.
+- **«Curvas de nivel» en Capas**: Apagadas, Cada 0.5 m o Cada 0.1 m. De cerca se ven todas; al alejarse quedan las de 0.5 m y luego las de 1 m; más lejos, un aviso pide acercarse. Las curvas maestras llevan su cota escrita. No estorban los toques sobre los lotes.
+- **Livianas**: el archivo de Topografía (91 mil curvas, 400 MB) quedó en 109 cuadros de unos 2 km (5 MB en total). El teléfono baja solo los cuadros que tiene a la vista.
+- **Sin señal**: los cuadros vistos quedan guardados; además, al guardar el «Mapa sin señal» de una finca (o «Guardar esta zona sin señal») se guardan también sus curvas.
+- **Para actualizar las curvas**: `tools/convertir_topografia.py` convierte el archivo de ArcGIS al formato de la app. La cota se toma del trazo de cada curva.
 ## V231226F · 23-dic-2026 · Calidad: reporte gerencial (solo Administrador de Calidad)
 - **Pestaña «Reporte»** en Calidad, solo para el Administrador de Calidad (en el teléfono y en el tablero en línea, con las evaluaciones de todos los teléfonos):
   - **Indicador global de calidad**, ponderado por el área de cada lote.

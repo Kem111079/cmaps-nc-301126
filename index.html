@@ -28,7 +28,7 @@
         <div id="sugerencias" role="listbox"></div>
       </div>
     </div>
-    <div id="chips"><button id="chipGps" type="button" class="chip-gps" hidden></button><button id="chipVisita" type="button" class="chip-visita" hidden onclick="chipVisitaToque()"></button><span id="chipRed" class="chip-red" role="status" hidden>Sin internet</span></div>
+    <div id="chips"><button id="chipGps" type="button" class="chip-gps" hidden></button><button id="chipVisita" type="button" class="chip-visita" hidden onclick="chipVisitaToque()"></button><span id="chipRed" class="chip-red" role="status" hidden>Sin internet</span><button id="chipTopo" type="button" class="chip-topo" hidden onclick="abrirCapas('opTopo')"></button></div>
     <div id="leyenda" class="leyenda oculta"></div>
     <button id="btnCapas" type="button" class="fab capas" aria-label="Capas y herramientas">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8.5 12 14l10-5.5L12 3z"/><path d="m2 13 10 5.5L22 13"/></svg>
@@ -79,6 +79,7 @@
   <script src="./js/gps.js"></script>
   <script src="./js/field.js"></script>
   <script src="./js/sinsenal.js"></script>
+  <script src="./js/topo.js"></script>
   <script src="./js/cosecha.js"></script>
   <script src="./js/programa.js"></script>
   <script src="./js/avance.js"></script>

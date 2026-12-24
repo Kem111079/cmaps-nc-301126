@@ -115,6 +115,7 @@ async function mfGuardar(finca, actualizar = false) {
       : `Mapa de ${finca} a medias (${nf0.format(B.ok)} de ${nf0.format(B.total)}). Toque «Continuar» para completarlo.`;
   }
   if (!escrito) { txt = 'El teléfono no tiene espacio para anotar el mapa guardado: libere espacio (por ejemplo, exporte y limpie la Bitácora) y vuelva a intentarlo.'; tipo = 'mal'; }
+  if (completa && typeof topoGuardarFinca === 'function') topoGuardarFinca(finca).catch(() => {}); // con Topografía, también las curvas de la finca
   _mfBaja = null; mfPintar();
   toast(txt, {tipo, ms: tipo === 'bien' ? 6000 : 9000});
 }

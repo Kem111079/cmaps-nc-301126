@@ -977,6 +977,35 @@ async function suite(nav, disp, extra) {
   });
   ok('Evaluaciones agrupadas: por labor (zona y finca), por zona, por finca o por fecha; los grupos se abren con un toque y con pocas evaluaciones se ven todas', pag.labor && pag.abre && pag.cierra && pag.zona && pag.finca && pag.fecha && pag.pocas && pag.ancho, JSON.stringify(pag));
   ok('Evaluaciones: filtros de zona, finca y resultado, buscador, y el cumplimiento de cada grupo ponderado por el área del lote; el tablero en línea agrupa igual', pag.pond && pag.filZona && pag.filRes && pag.busca && pag.tablero, JSON.stringify(pag));
+  // Topografía: curvas de nivel solo con el permiso; se bajan por cuadros, se dibujan según el acercamiento y quedan guardadas
+  const tp = await p.evaluate(async () => {
+    const r = {}, esp = ms => new Promise(x => setTimeout(x, ms)), topo0 = S.topo, perm0 = localStorage.getItem(TOPO_KEY), c0 = map.getCenter(), z0 = map.getZoom(), adm = adminOk();
+    const hasta = async (f, ms = 6000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await esp(80); return f(); };
+    const pintado = () => { const cv = document.querySelector('.topo-cv'); if (!cv) return 0; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i]) n++; return n; };
+    try {
+      localStorage.removeItem(TOPO_KEY); S.topo = 'f'; topoAplicar(); abrirCapas();
+      r.sinPermiso = adm || (!topoOk() && topoModo() === 'no' && !$('opTopo') && !document.querySelector('.topo-cv') && $('chipTopo').hidden); cerrarHoja();
+      r.deco = JSON.stringify(tpDecodifica('_p~iF~ps|U_ulLnnqC_mqNvxq`@')) === '[3850000,-12020000,220000,-75000,255200,-550300]';
+      localStorage.setItem(TOPO_KEY, '1'); S.topo = 'no'; const idx = await topoIndice();
+      r.indice = idx.cel === 0.02 && Object.keys(idx.cuadros).length > 50 && idx.curvas > 50000;
+      abrirCapas('opTopo'); r.opcion = !!$('opTopo') && $('opTopo').querySelectorAll('input[name="topo"]').length === 3 && !$('opTopo').querySelector('.opciones').hidden;
+      $('opTopo').querySelector('input[value="f"]').click(); cerrarHoja(); r.elige = S.topo === 'f' && !!document.querySelector('.topo-cv');
+      const b = LOTES['108'].bbox; map.setView([(b[1] + b[3]) / 2, (b[0] + b[2]) / 2], 16, {animate: false}); await hasta(() => _tpEstado === 'f');
+      const nF = _tpCapa._n; r.fino = _tpEstado === 'f' && nF > 200 && _tpCapa._rot >= 3 && $('chipTopo').textContent === 'Curvas cada 0.1 m' && !$('chipTopo').hidden && pintado() > 300 && map.getPane('topo').style.pointerEvents === 'none';
+      const q = [..._tpC.values()].find(x => x.e === 'ok' && x.cs.length > 50); r.cuadro = !!q && q.cs.every(c => Number.isInteger(c.z) && c.z > -1000 && c.z < 20000 && c.p.length >= 4 && c.x1 >= c.x0);
+      topoPoner('m'); await esp(150); r.medio = _tpEstado === 'm' && _tpCapa._n > 20 && _tpCapa._n < nF;
+      map.setZoom(12, {animate: false}); await hasta(() => _tpEstado === 'lejos'); r.lejos = _tpEstado === 'lejos' && /acérquese/.test($('chipTopo').textContent) && pintado() === 0;
+      r.guardado = !('caches' in window) || (await (await caches.open(TOPO_CACHE)).keys()).length >= 2;
+      r.caja = (await topoGuardarCaja(L.latLngBounds([b[1], b[0]], [b[3], b[2]]))) >= 1;
+      if (!adm) { const t0 = window.toast; window.toast = () => {}; try { aplicarTopo(false); } finally { window.toast = t0; } await esp(60);
+        r.quita = !topoOk() && !document.querySelector('.topo-cv') && $('chipTopo').hidden && (!('caches' in window) || !(await caches.has(TOPO_CACHE))) && (await topoGuardarCaja(L.latLngBounds([b[1], b[0]], [b[3], b[2]]))) === 0; } else r.quita = true;
+    } catch (x) { r.err = String(x && x.stack || x); }
+    if (perm0) localStorage.setItem(TOPO_KEY, perm0); else localStorage.removeItem(TOPO_KEY);
+    S.topo = topo0; guardarAjustes(); topoAplicar(); map.setView(c0, z0, {animate: false}); return r;
+  });
+  ok('Topografía: sin el permiso no hay opción, capa ni descarga; al quitarlo se apaga y se borra lo guardado', tp.sinPermiso && tp.quita, JSON.stringify(tp));
+  ok('Topografía: «Curvas de nivel» en Capas; cada 0.1 m de cerca, cada 0.5 m, y de lejos pide acercarse; las cotas van escritas y no estorban los toques', tp.opcion && tp.elige && tp.fino && tp.medio && tp.lejos, JSON.stringify(tp));
+  ok('Topografía: las curvas se bajan por cuadros, se leen bien y quedan guardadas para usarlas sin señal', tp.deco && tp.indice && tp.cuadro && tp.guardado && tp.caja, JSON.stringify(tp));
   // Reporte gerencial: solo el Administrador de Calidad; indicador global ponderado por área, cobertura, zonas, fincas y zona × labor
   const prg = await p.evaluate(async () => {
     const r = {}, prev = calTodas(), fil0 = Object.assign({}, calFil), tab0 = calTabV, adm0 = localStorage.getItem(CALADM_KEY), esp = ms => new Promise(x => setTimeout(x, ms));

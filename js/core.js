@@ -1,6 +1,6 @@
 /* CASUR Maps · núcleo: utilidades, ajustes, almacenamiento local y carga de datos con caché. */
 'use strict';
-const APP_VERSION = 'V231226F';
+const APP_VERSION = 'V241226A';
 const DATA_FILES = {
   geo: './data/poligonos_casur.geojson',
   metricas: './data/metricas_lote.json',
@@ -50,6 +50,7 @@ async function latido(apertura = false) {
     if (r && 'calidad' in r) aplicarCalidad(r.calidad); // base de datos con la v6
     if (r && 'coordinador' in r) aplicarCoord(r.coordinador); // base de datos con la v7
     if (r && 'calidad_admin' in r) aplicarCalAdm(r.calidad_admin); // base de datos con la v12
+    if (r && 'topografia' in r) aplicarTopo(r.topografia); // base de datos con la v18
     enviarErrores(); avisosRevisar();
     if (typeof calParNube === 'function') calParNube(); // parámetros de calidad confirmados (v11)
     if (typeof qtLatido === 'function') qtLatido(); // evaluaciones de Calidad en línea, en curso y tablero (v13 y v14)
@@ -177,7 +178,7 @@ function aplicarAlcance(a) {
 /* ── Módulo Cosecha: oculto salvo para el administrador y los teléfonos a los que él se lo activa en el panel de Usuarios.
    Sin la v5 en Supabase la respuesta no trae «cosecha» y el módulo queda solo para el administrador. ── */
 /* Igual para el módulo Control de calidad (v6). */
-const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok', COORD_KEY = 'casur_coord', CALADM_KEY = 'casur_calidad_adm';
+const COS_KEY = 'casur_cosecha', CALP_KEY = 'casur_calidad_ok', COORD_KEY = 'casur_coord', CALADM_KEY = 'casur_calidad_adm', TOPO_KEY = 'casur_topo';
 const permitidoModulo = k => { try { return localStorage.getItem(k) === '1'; } catch (_) { return false; } };
 const cosechaPermitida = () => permitidoModulo(COS_KEY), calidadPermitida = () => permitidoModulo(CALP_KEY);
 const coordPermitido = () => permitidoModulo(COORD_KEY); // Coordinador de cosecha (v7): cambia el programa y ve Cosecha
@@ -191,6 +192,9 @@ function aplicarModulo(k, ok, nombre) {
   if (!(typeof adminOk === 'function' && adminOk())) toast(v ? `El administrador le activó el módulo ${nombre}.` : `El administrador quitó el módulo ${nombre} de este teléfono.`, {tipo: v ? 'bien' : ''});
 }
 const aplicarCosecha = ok => aplicarModulo(COS_KEY, ok, 'Cosecha'), aplicarCalidad = ok => aplicarModulo(CALP_KEY, ok, 'Control de calidad');
+/* Topografía (v18): curvas de nivel en el mapa, para los teléfonos a los que el administrador les da el permiso (topo.js). */
+const topoPermitida = () => permitidoModulo(TOPO_KEY), topoOk = () => (typeof adminOk === 'function' && adminOk()) || topoPermitida();
+function aplicarTopo(ok) { const antes = topoPermitida(); aplicarModulo(TOPO_KEY, ok, 'Topografía'); if (antes === topoPermitida()) return; if (!topoOk() && typeof topoSinPermiso === 'function') topoSinPermiso(); else if (typeof topoAplicar === 'function') topoAplicar(); }
 /* Administrador de Calidad (v12): un teléfono al que el administrador le da el permiso en el panel de Usuarios. Cambia los
    parámetros de calidad sin la clave del panel; no ve el panel de Usuarios ni nada fuera de Control de calidad.
    Internet lo vuelve a revisar en cada guardado: la marca del teléfono solo decide qué se muestra. */
